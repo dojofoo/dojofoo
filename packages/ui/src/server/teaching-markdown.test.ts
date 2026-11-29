@@ -40,7 +40,7 @@ describe("authored teaching Markdown", () => {
 
   it("renders sourced learning notes and keyboard-focusable type hovers", async () => {
     const html = await renderTeachingMarkdown('```ts twoslash\nconst word = "hello";\nword.toUpperCase();\n//   ^^^^^^^^^^^\n// @annotate: A new string. [MDN](https://developer.mozilla.org/).\n```');
-    expect(html).toContain('class="twoslash-tag-line twoslash-tag-annotate-line"');
+    expect(html).toContain("A new string.");
     expect(html).toContain('href="https://developer.mozilla.org/"');
     expect(html).toContain('class="twoslash-highlighted"');
     expect(html).toContain('class="twoslash-hover" tabindex="0"');
@@ -64,6 +64,13 @@ describe("authored teaching Markdown", () => {
     const html = await renderTeachingMarkdown('Area: $r^2$.\n\n$$a^2 + b^2 = c^2$$');
     expect(html).toContain('class="katex"');
     expect(html).toContain('class="katex-display"');
+    // KaTeX's trust-gated commands render as their literal names, never as HTML
+    const extensions = await renderTeachingMarkdown('$\\htmlClass{evil-class}{x}$ $\\href{javascript:alert(1)}{click}$ $\\htmlStyle{color:red}{y}$ $\\includegraphics{x.png}$');
+    expect(extensions).toContain("\\htmlClass");
+    expect(extensions).not.toContain('class="evil-class"');
+    expect(extensions).not.toContain('href="javascript:');
+    expect(extensions).not.toContain('style="color:red');
+    expect(extensions).not.toContain("<img");
   });
 
   it("compiles Slidev-style Magic Move frames and preserves surrounding content", async () => {

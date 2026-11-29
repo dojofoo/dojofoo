@@ -51,12 +51,14 @@ it("ignores runtime, dependencies and secrets; reconnect gets a fresh notificati
     await writeFile(join(root, directory, "file"), "ignored");
   }
   await writeFile(join(root, ".env"), "fake-fixture-value");
-  await new Promise(resolve => setTimeout(resolve, 500));
-  expect(notices).toHaveLength(1);
+  // A watched write after the ignored ones: its notification is the only one
+  await writeFile(join(root, "DOJO.md"), "# Course");
+  await expect.poll(() => notices.length).toBeGreaterThan(1);
+  expect(notices).toHaveLength(2);
   await stop();
   await writeFile(join(root, "DOJO.md"), "# While disconnected");
   watchers.subscribe(root, event => notices.push(event));
-  await expect.poll(() => notices.length).toBe(2);
+  await expect.poll(() => notices.length).toBe(3);
 });
 
 it("refreshes agent-written evaluation reports without watching private evidence", async () => {
@@ -67,10 +69,10 @@ it("refreshes agent-written evaluation reports without watching private evidence
   await expect.poll(() => notices.length).toBe(1);
   await mkdir(directory, { recursive: true });
   await writeFile(join(directory, "material.json"), "private fixture");
-  await new Promise(resolve => setTimeout(resolve, 500));
-  expect(notices).toHaveLength(1);
+  // The report written after the private evidence is the one notification
   await writeFile(join(directory, "report.json"), JSON.stringify({ status: "running" }));
-  await expect.poll(() => notices.length).toBe(2);
+  await expect.poll(() => notices.length).toBeGreaterThan(1);
+  expect(notices).toHaveLength(2);
   await writeFile(join(directory, "report.json"), JSON.stringify({ status: "passed" }));
   await expect.poll(() => notices.length).toBe(3);
   expect(notices).toEqual(Array.from({ length: 3 }, () => ({ method: "workspace.changed" })));

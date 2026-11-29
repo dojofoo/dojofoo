@@ -92,7 +92,7 @@ describe("check reports", () => {
       method: "POST", headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
       body: JSON.stringify({ sessionId: working.id, idempotencyKey: `${working.id}:t1:settled`, input: { turnId: "t1", outcome: "completed" } }),
     }));
-    await new Promise(resolve => setTimeout(resolve, 100));
+    // Answered, body not yet read: nothing has gone out
     expect(sent).toEqual([]);
     expect(await response.json()).toEqual({ result: { ok: true } });
     await vi.waitFor(() => expect(sent.map(entry => entry.body.idempotencyKey)).toEqual([`check:${working.id}:obs-w`]), { timeout: 10_000 });
@@ -145,9 +145,10 @@ describe("check reports", () => {
     expect(records.find(record => record.id === old.id)?.lifecycle?.heldReport).toBeUndefined();
     await vi.waitFor(() => expect(messages.filter(entry => entry.message.method === "session.replaced").map(entry => entry.message.params))
       .toEqual([{ from: old.id, to: replacedBy }]));
-    // A second settle of the old session finds the same replacement
+    // A second settle of the old session finds the same replacement, and says so again
     await call("turn.settled", old.id, { turnId: "t2", outcome: "failed" });
-    await new Promise(resolve => setTimeout(resolve, 200));
+    await vi.waitFor(() => expect(messages.filter(entry => entry.message.method === "session.replaced").map(entry => entry.message.params))
+      .toEqual([{ from: old.id, to: replacedBy }, { from: old.id, to: replacedBy }]), { timeout: 30_000 });
     expect((await readRecords(target.path)).filter(record => record.courseId === "starter" && record.lessonId === "001-first" && record.id !== old.id)).toHaveLength(1);
   }, 60_000);
 });

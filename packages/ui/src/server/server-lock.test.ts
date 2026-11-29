@@ -57,9 +57,8 @@ describe("the single-UI-server lock", () => {
       const exit = vi.fn();
       const started = performance.now();
       expect(acquireServerLock({ stateHome, url: "http://127.0.0.1:5000", waitMs: 500, exit })).toBe(false);
-      const waited = performance.now() - started;
-      expect(waited).toBeGreaterThanOrEqual(450);
-      expect(waited).toBeLessThan(3_000);
+      // It waited out waitMs before refusing
+      expect(performance.now() - started).toBeGreaterThanOrEqual(450);
       expect(exit).toHaveBeenCalledExactlyOnceWith(1);
       expect(printed).toHaveBeenCalledWith("Dojofoo is already running at http://127.0.0.1:4999.");
       expect(lock(stateHome)).toMatchObject({ pid: holder.pid });

@@ -7,7 +7,8 @@ import { listWorkspaces, observeWorkspacePath, setWorkspaceKind } from "@dojofoo
 import { buildControlRoutes } from "./control/routes";
 import { spawn } from "node:child_process";
 import { recordProcessGroup } from "@dojofoo/harness/persona";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { once } from "node:events";
 import { vi } from "vitest";
 import { backfillWorkspaceKinds, startUiServer } from "./startup";
 import { releaseServerLock } from "./server-lock";
@@ -59,15 +60,16 @@ it("reaps recorded process groups at startup", async () => {
   temporaryPaths.push(stateHome);
   const sleeper = spawn("sleep", ["30"], { detached: true, stdio: "ignore" });
   try {
-    const exited = new Promise(accept => sleeper.once("exit", accept));
+    await once(sleeper, "spawn");
+    const exited = once(sleeper, "exit");
     const record = resolve(stateHome, "state/processes/w1.sensei.jsonl");
-    for (let attempt = 0; attempt < 50 && !(await import("node:fs")).existsSync(record); attempt++) {
-      recordProcessGroup(record, sleeper.pid!);
-      await new Promise(accept => setTimeout(accept, 20));
-    }
+    recordProcessGroup(record, sleeper.pid!);
+    expect(existsSync(record)).toBe(true);
     try { await startUiServer({ stateHome, url: "http://127.0.0.1:4567" }); }
     finally { releaseServerLock(stateHome); }
-    await expect(Promise.race([exited.then(() => "exited"), new Promise(accept => setTimeout(() => accept("running"), 5_000))])).resolves.toBe("exited");
+    await exited;
+    // Killed by the reap, not finished on its own
+    expect(sleeper.signalCode).toBe("SIGKILL");
   } finally { try { process.kill(-sleeper.pid!, "SIGKILL"); } catch {} }
 });
 
