@@ -14,8 +14,8 @@ import {
   recordDojoLifecycle,
   sessionFromEnvironment,
   setSessionLifecycle,
-} from "@dojofoo/config/local-state";
-import { courseInstallations, findInstalledCourse } from "@dojofoo/config/course-installations";
+} from "./local-state";
+import { courseInstallations, findInstalledCourse } from "./course-installations";
 
 describe("local dojo state", () => {
   const paths: string[] = [];
@@ -42,8 +42,8 @@ describe("local dojo state", () => {
     const { root, stateHome } = fixture();
     const before = readFileSync(resolve(root, ".dojorc"), "utf8");
 
-    const first = observeLocalContext(root, { stateHome, now: 100 });
-    const second = observeLocalContext(root, { stateHome, now: 200 });
+    const first = observeLocalContext(root, { stateHome, now: 100 })!;
+    const second = observeLocalContext(root, { stateHome, now: 200 })!;
 
     expect(second).toEqual(first);
     expect(existsSync(resolve(stateHome, "dojofoo.db"))).toBe(true);
@@ -76,7 +76,7 @@ describe("local dojo state", () => {
         nativeId: "thread-123",
         transcriptPath: "/tmp/thread-123.jsonl",
       },
-    });
+    })!;
 
     expect(context.sessionId).toEqual(expect.any(String));
     expect(listSessions({ stateHome })).toEqual([{
@@ -108,7 +108,7 @@ describe("local dojo state", () => {
       stateHome,
       now: 100,
       session: { harness: "codex", nativeId: "thread-123", transcriptPath: "/native/thread.jsonl" },
-    });
+    })!;
     const lifecycleState = {
       type: "resume-session",
       harnessId: "codex",
@@ -133,7 +133,7 @@ describe("local dojo state", () => {
 
   it("records existing dojo lifecycle actions without duplicating run identity", () => {
     const { root, stateHome } = fixture();
-    const context = observeLocalContext(root, { stateHome, now: 100 });
+    const context = observeLocalContext(root, { stateHome, now: 100 })!;
 
     recordDojoLifecycle(root, "effect-ts", "started", "001-hello-effect", { stateHome, now: 200, session: null });
     recordDojoLifecycle(root, "effect-ts", "kata_completed", "001-hello-effect", { stateHome, now: 300, session: null });
@@ -365,13 +365,13 @@ describe("local dojo state", () => {
 
   it("keeps the indexed workspace when its on-disk instance identity changes", () => {
     const { root, stateHome } = fixture();
-    const first = observeLocalContext(root, { stateHome, now: 100 });
+    const first = observeLocalContext(root, { stateHome, now: 100 })!;
     writeFileSync(resolve(root, ".dojo", "instance.json"), JSON.stringify({
       version: 1,
       instanceId: "replacement-instance-id",
     }));
 
-    const second = observeLocalContext(root, { stateHome, now: 200 });
+    const second = observeLocalContext(root, { stateHome, now: 200 })!;
 
     expect(second.workspaceId).toBe(first.workspaceId);
     expect(listWorkspaces({ stateHome })).toEqual([

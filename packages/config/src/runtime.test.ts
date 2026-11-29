@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import { readAgentModel, resolveAgent, writeAgent, writeAgentModel } from "@dojofoo/config/runtime";
+import { readAgentModel, resolveAgent, writeAgent, writeAgentModel } from "./runtime";
 
 const roots: string[] = [];
 afterEach(() => {

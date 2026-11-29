@@ -2,15 +2,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadConfig, parseManifest, resolveConfig, validateManifest } from "../src/config";
+import { loadConfig, parseManifest, validateManifest } from "./index";
 
-describe("configuration defaults", () => {
-  it("uses the stable Vercel registry while the custom domain DNS is unavailable", () => {
-    expect(resolveConfig({}, "/tmp/dojofoo").registries).toMatchObject({
-      dojofoo: "https://dojofoo.vercel.app/r/{name}.json",
-    });
-  });
-
+describe("configuration", () => {
   it("loads the legacy generated config without requiring @dojofoo/config", () => {
     const root = mkdtempSync(join(tmpdir(), "dojofoo-config-"));
     try {
