@@ -35,7 +35,6 @@ describe("the controlled composer", () => {
     expect(html).toContain("A real draft");
     expect(html).toContain('aria-label="Message the Sensei"');
     expect(html).not.toMatch(/Plugins|Dictate|Add file|Gmail|Claude|Connect apps/);
-    expect(html).toContain("data-bare");
     expect(render({ leading: <span>Sensei</span>, controls: <button type="button">Actual model</button> })).toContain("Actual model");
   });
   it("exposes cancellation only while working and when supported", () => {

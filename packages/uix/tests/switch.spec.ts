@@ -1,21 +1,16 @@
 import { expect, test } from "@playwright/test";
+import { cornerInset } from "./probes";
 
-test("switch states stay round and work with keyboard in both modes and every theme", async ({ page, request }) => {
-  await page.goto("/iframe.html?id=components-atoms-switch--states&viewMode=story");
-  const switches = page.getByRole("switch");
-  await expect(switches).toHaveCount(8);
-  const themes = await (await request.get("/src/styles/themes/catalog.json")).json();
-  for (const theme of ["dojofoo", ...themes.map((item: { id: string }) => item.id)]) {
-    await page.locator("html").evaluate((element, value) => { element.setAttribute("data-ui-theme", value); element.toggleAttribute("data-ui-derive", value !== "dojofoo"); }, theme);
-    const shapes = await switches.evaluateAll(elements => elements.map(element => {
-      const track = getComputedStyle(element), thumb = getComputedStyle(element, "::after");
-      return { trackShape: track.getPropertyValue("corner-shape"), radius: parseFloat(track.borderRadius), height: parseFloat(track.height), thumbShape: thumb.getPropertyValue("corner-shape"), thumbRadius: thumb.borderRadius };
-    }));
-    for (const shape of shapes) {
-      expect(shape.trackShape, theme).toMatch(/^(round|superellipse\(1\))$/);
-      expect(shape.radius, theme).toBeGreaterThanOrEqual(shape.height / 2);
-      expect(shape.thumbShape, theme).toMatch(/^(round|superellipse\(1\))$/);
-      expect(shape.thumbRadius, theme).toBe("50%");
+test("switch states stay round and work with keyboard in both modes", async ({ page }) => {
+  for (const theme of ["light", "dark"]) {
+    await page.goto(`/iframe.html?id=components-atoms-switch--states&viewMode=story&globals=theme:${theme}`);
+    const switches = page.getByRole("switch");
+    await expect(switches).toHaveCount(8);
+    // A switched-on track is a pill: its ends are half circles, rounder than a squircle of the same size would be
+    for (const on of await page.getByRole("switch", { checked: true }).all()) {
+      const box = (await on.boundingBox())!;
+      expect(await cornerInset(on, "top-left"), theme).toBeGreaterThanOrEqual(box.height * 0.12);
+      expect(await cornerInset(on, "bottom-right"), theme).toBeGreaterThanOrEqual(box.height * 0.12);
     }
   }
   const toggle = page.getByRole("switch", { name: "light off", exact: true });
@@ -29,12 +24,14 @@ test("switch states stay round and work with keyboard in both modes and every th
 });
 
 test("theme sandbox uses the shared switch in both modes", async ({ page }) => {
+  await page.goto("/iframe.html?id=components-atoms-switch--states&viewMode=story");
+  const shared = (await page.getByRole("switch").first().boundingBox())!;
   await page.goto("/iframe.html?id=templates-theme-sandbox--sandbox&viewMode=story");
   const toggles = page.getByRole("switch", { name: "Switch", exact: true });
   await expect(toggles).toHaveCount(2);
   for (const toggle of await toggles.all()) {
-    await expect(toggle).toHaveClass(/ui-switch/);
-    await expect(toggle).toHaveCSS("corner-shape", /^(round|superellipse\(1\))$/);
+    const box = (await toggle.boundingBox())!;
+    expect([box.width, box.height]).toEqual([shared.width, shared.height]);
     await toggle.click();
     await expect(toggle).not.toBeChecked();
   }

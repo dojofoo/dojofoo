@@ -29,12 +29,15 @@ test("OpenCode lists its own browser sign-ins and no keys", async ({ page }) => 
 });
 
 test("a browser sign-in shows its page, waits, and ends signed in", async ({ page }) => {
+  await page.clock.install();
   await page.goto(story("codex-providers"));
   await page.getByRole("button", { name: "Sign in with ChatGPT" }).click();
   const dialog = page.getByRole("dialog", { name: "Sign in to OpenAI" });
   await expect(dialog.getByRole("link", { name: "Open the sign-in page" })).toHaveAttribute("target", "_blank");
   await expect(dialog.getByText("Waiting for you to finish in the browser…")).toBeVisible();
-  await expect(dialog.getByText("Signed in.")).toBeVisible({ timeout: 10_000 });
+  // The story finishes the sign-in 2.5 seconds after it starts
+  await page.clock.runFor(2_500);
+  await expect(dialog.getByText("Signed in.")).toBeVisible();
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(page.locator("dialog[open]")).toHaveCount(0);
 });

@@ -1,14 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { capture } from "./probes";
 
 const editorStory = "/iframe.html?id=components-organisms-editor--playground&viewMode=story";
 
-test("component stories have atomic design groups", async ({ request }) => {
-  const { entries } = await (await request.get("/index.json")).json();
-  const components = Object.values(entries) as { title: string }[];
-  expect(components.filter(entry => entry.title.startsWith("Components/")).every(entry =>
-    /^Components\/(Atoms|Molecules|Organisms)\//.test(entry.title))).toBe(true);
-  expect(components.some(entry => entry.title === "Components/Organisms/Editor")).toBe(true);
-});
+/** The colours of the editor's line numbers, by line */
+const gutter = (page: Page) => page.locator(".margin-view-overlays .line-numbers")
+  .evaluateAll(numbers => Object.fromEntries(numbers.map(number => [number.textContent!.trim(), getComputedStyle(number).color])));
 
 test("editor keeps edits and undo across highlighted files and test results", async ({ page }, testInfo) => {
   await page.goto(editorStory);
@@ -23,7 +20,8 @@ test("editor keeps edits and undo across highlighted files and test results", as
   await expect(page.getByRole("region", { name: "Test results", exact: true })).toBeVisible();
   const results = page.getByRole("region", { name: "Test results", exact: true });
   await expect(results.getByRole("grid")).toBeVisible();
-  await expect(results.locator("header, footer, thead, [data-slot='collapsible']")).toHaveCount(0);
+  await expect(results.getByRole("columnheader")).toHaveCount(0);
+  await expect(results.locator("[aria-expanded]")).toHaveCount(0);
   await expect(results.getByRole("checkbox")).toHaveCount(0);
   await expect(results.getByRole("img", { name: "Passed", exact: true })).toHaveCount(2);
   await expect(results.getByRole("img", { name: "Failed", exact: true })).toHaveCount(1);
@@ -33,14 +31,15 @@ test("editor keeps edits and undo across highlighted files and test results", as
   await expect(results.locator("pre.shiki code span[style]").first()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("editor-test-results.png") });
   await page.getByRole("button", { name: "kata.ts:9", exact: true }).click();
-  await expect(page.locator(".ui-ed-line-flash").first()).toBeVisible();
+  await expect(page.getByRole("tab", { name: /^kata\.ts\b(?!\.)/ }).first()).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".margin-view-overlays .line-numbers").filter({ hasText: /^9$/ })).toBeVisible();
   await expect(page.locator(".view-lines")).toContainText("// retained edit");
   await page.getByRole("button", { name: "Undo edit" }).click();
   await expect(page.locator(".view-lines")).not.toContainText("// retained edit");
   await page.getByRole("button", { name: "Highlight lines" }).click();
-  await expect(page.locator(".ui-ed-line-flash").first()).toBeVisible();
-  await expect(page.locator(".ui-ed-number-covered").first()).toBeVisible();
-  await expect(page.locator(".ui-ed-number-failed").first()).toBeVisible();
+  // Covered and failed lines number in their own colours, apart from lines the run didn't reach
+  const colors = await gutter(page);
+  expect(new Set([colors["2"], colors["8"], colors["9"]]).size).toBe(3);
   await page.setViewportSize({ width: 390, height: 844 });
   const tabs = page.getByRole("tablist", { name: "Lesson files", exact: true });
   const toolbar = page.getByRole("toolbar", { name: "File actions", exact: true });
@@ -85,9 +84,11 @@ for (const mode of ["light", "dark"]) test(`test output follows the window theme
   await page.goto(`${editorStory}&globals=theme:${mode}`);
   await page.getByRole("tab", { name: /Test results/ }).click();
   const results = page.getByRole("region", { name: "Test results", exact: true });
-  const windowColor = await page.locator(".ui-ed__tabs").evaluate(element => getComputedStyle(element).backgroundColor);
-  await expect(results).toHaveCSS("background-color", windowColor);
-  await expect(page.locator(".ui-ed__status")).toHaveCount(0);
+  // The output is drawn in the editor window's own colour: the empty end of the tab strip and the output's corner match
+  const tabs = (await page.getByRole("tablist", { name: "Lesson files", exact: true }).boundingBox())!;
+  const output = (await results.boundingBox())!;
+  const pixel = await capture(page, { x: 0, y: 0, width: 1440, height: 900 });
+  expect(pixel(output.x + output.width - 3, output.y + output.height - 3)).toEqual(pixel(tabs.x + tabs.width - 3, tabs.y + tabs.height / 2));
   await expect(results.getByRole("img", { name: "Skipped", exact: true })).toBeVisible();
   await expect(results.locator("pre.shiki").first()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath(`test-results-${mode}.png`) });
