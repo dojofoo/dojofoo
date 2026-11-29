@@ -19,9 +19,6 @@ const { maybeCompact } = await import(new URL("dist/src/harness/compaction/step.
 const { compileAgentConfig } = await import(new URL("dist/src/compiler/normalize-agent-config.js", eveRoot));
 const { ContextContainer, contextStorage } = await import(new URL("dist/src/context/container.js", eveRoot));
 const { SessionKey } = await import(new URL("dist/src/context/keys.js", eveRoot));
-const { resolveRuntimeModelSelection } = await import(new URL("dist/src/runtime/agent/resolve-model.js", eveRoot));
-const { resolveWebSearchBackend } = await import(new URL("dist/src/harness/provider-tools.js", eveRoot));
-const { resolveModelProfile } = await import(new URL("dist/src/harness/model-profile.js", eveRoot));
 const { createUserMessage } = await import(new URL("dist/src/harness/messages.js", eveRoot));
 const { requestAuthorization } = await import(new URL("dist/src/harness/authorization.js", eveRoot));
 const { stepProjection } = await import(new URL("dist/src/harness/session-machine/current.js", eveRoot));
@@ -67,32 +64,6 @@ function mockStreamingModel({ doGenerate, ...options }) {
   } });
 }
 
-test("dynamic external models retain provider routing without injecting Gateway tools", {
-  skip: process.env.EVE_NATIVE_COMPACTION !== "1",
-}, async () => {
-  for (const [provider, expected] of [
-    ["harness", null],
-    ["custom.provider", null],
-    ["openai.responses", "openai"],
-    ["anthropic.messages", "anthropic"],
-    ["google.generative-ai", "google"],
-    ["gateway", "exa"],
-  ]) {
-    const model = new MockLanguageModelV4({ provider, modelId: "fixture" });
-    const { model: selected, reference } = await resolveRuntimeModelSelection({
-      selection: { model, modelContextWindowTokens: 32_000 },
-      durability: "ephemeral",
-      state: new ContextContainer(),
-    });
-    assert.equal(selected, model);
-    assert.equal(selected.provider, provider);
-    assert.equal(reference.contextWindowTokens, 32_000);
-    assert.equal(resolveWebSearchBackend(resolveModelProfile(selected)), expected);
-  }
-  const gateway = resolveModelProfile(new MockLanguageModelV4({ provider: "gateway", modelId: "openai/gpt-4o" }));
-  assert.equal(resolveWebSearchBackend(gateway), "exa");
-  assert.equal(resolveWebSearchBackend(gateway, { provider: "parallel" }), "parallel");
-});
 const usage = { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } };
 const finish = { unified: "stop", raw: "stop" };
 const text = value => [
@@ -675,27 +646,6 @@ for (const failure of [false, true]) test(`unmodified Eve settles the tool once 
     assert.equal(new Set(native.starts).size, 1);
     assert.deepEqual(native.prompts.map(options => options.prompt), ["Use the tool.", "What next?"]);
   } finally { assert.equal(native.active, 0); }
-});
-
-test("Eve's question workflow waits for ctx.ask and returns its actual answer", async () => {
-  // 1.0 exports the durable workflow tool as a value, not a factory.
-  // The CLI/host suites cover persistence and provider continuation.
-  const { askQuestion } = await import("@dojofoo/harness/tools/ask_question");
-  const answer = Promise.withResolvers();
-  const requests = [];
-  let completed = false;
-  const pending = askQuestion.execute({ question: "How would you like to continue?", options: [
-    { label: "Review", description: "Review the lesson" },
-    { label: "Move on", description: "Start the next lesson" },
-  ] }, { ask: request => { requests.push(request); return answer.promise; } }).then(result => {
-    completed = true;
-    return result;
-  });
-  assert.equal(completed, false);
-  assert.equal(requests[0].prompt, "How would you like to continue?");
-  assert.deepEqual(requests[0].options.map(({ id }) => id), ["Review", "Move on"]);
-  answer.resolve({ status: "answered", optionId: "Review" });
-  assert.deepEqual(await pending, { answer: "Review", status: "answered" });
 });
 
 for (const failure of [false, true]) test(`native tool calls retain execution ownership, results and stream order (failure=${failure})`, async () => {

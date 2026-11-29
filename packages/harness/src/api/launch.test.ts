@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AgentApiError } from "./runtime";
-import { LAUNCH_TOKEN_HEADER, launchGuard } from "./launch";
+import { AgentApiError, LAUNCH_TOKEN_HEADER, launchGuard } from "./index";
 
 const guard = launchGuard({ token: () => "current-token", origin: request => new URL(request.url).origin });
 const request = (headers: Record<string, string>) => new Request("http://127.0.0.1:4567/api/v1/workspaces/ws/agents/codex/select", { method: "POST", headers });

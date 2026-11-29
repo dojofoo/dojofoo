@@ -3,8 +3,7 @@ import { mkdtemp, readdir, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { AgentAdapter } from "../src/adapters.ts";
-import { oneShot, type OneShotRequest } from "../src/one-shot.ts";
+import { oneShot, type AgentAdapter, type OneShotRequest } from "../src/adapters.ts";
 import { fakeHarness, reply } from "./fake-harness.ts";
 
 const roots: string[] = [];

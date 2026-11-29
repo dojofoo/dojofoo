@@ -3,11 +3,16 @@ import { readStoredCredential } from "@earendil-works/pi-coding-agent";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import { codexAccess, openCodeAccess, piAccess } from "../src/access.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { agentAccess } from "../src/adapters.ts";
 
+// Each agent's sign-in as the UI server asks for it: agentAccess(agent). The agents' CLIs are stand-ins found where the real
+// ones are (CODEX_PATH, OPENCODE_BIN); Pi's is its own model runtime over the agent folder.
 const folders: string[] = [];
-afterEach(async () => { await Promise.all(folders.splice(0).map(folder => rm(folder, { recursive: true, force: true }))); });
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await Promise.all(folders.splice(0).map(folder => rm(folder, { recursive: true, force: true })));
+});
 const folder = async () => { const made = await mkdtemp(join(tmpdir(), "dojo-access-")); folders.push(made); return made; };
 
 /** Answers each question with the next of `answers` and keeps what the sign-in showed */
@@ -22,17 +27,22 @@ function interaction(answers: string[] = [], signal?: AbortSignal) {
   return { value, shown, asked };
 }
 
+it.each(["claude", "cursor", "grok", "fx"] as const)("offers no sign-in for %s, whose own CLI keeps its login", agent => {
+  expect(agentAccess(agent)).toBeUndefined();
+});
+
 describe("Pi's sign-in", () => {
   it("lists Pi's providers with the sign-ins each offers", async () => {
-    const providers = await piAccess(await folder()).providers(AbortSignal.timeout(10_000));
+    const providers = await agentAccess("pi", { PI_CODING_AGENT_DIR: await folder() })!.providers(AbortSignal.timeout(10_000));
     expect(providers.find(item => item.id === "github-copilot")).toMatchObject({
       name: "GitHub Copilot", auth: { apiKey: { login: true }, oauth: { name: "GitHub Copilot" } } });
     expect(providers.find(item => item.id === "mistral")?.auth.oauth).toBeUndefined();
   });
 
-  it("saves an API key in the agent folder's auth.json, where Pi reads it", async () => {
-    const agentDir = await folder();
-    const access = piAccess(agentDir);
+  it("saves an API key in the agent folder's auth.json, where Pi reads it: PI_CODING_AGENT_DIR, else ~/.pi/agent", async () => {
+    const home = await folder();
+    const agentDir = join(home, ".pi", "agent");
+    const access = agentAccess("pi", { HOME: home })!;
     const { value, asked } = interaction(["mistral-key-for-the-test"]);
     await access.login("mistral", "api_key", value);
     expect(asked).toMatchObject([{ type: "secret" }]);
@@ -45,8 +55,8 @@ describe("Pi's sign-in", () => {
 async function fakeCodex(outcome: { success: boolean; error?: string } | "never" = { success: true }) {
   const directory = await folder();
   const accountFile = join(directory, "account.json");
-  const script = join(directory, "app-server.mjs");
-  await writeFile(script, `
+  const script = join(directory, "codex.mjs");
+  await writeFile(script, `#!${process.execPath}
     import { createInterface } from "node:readline";
     import { existsSync, readFileSync, writeFileSync } from "node:fs";
     const send = message => process.stdout.write(JSON.stringify(message) + "\\n");
@@ -69,8 +79,9 @@ async function fakeCodex(outcome: { success: boolean; error?: string } | "never"
         setTimeout(() => send({ jsonrpc: "2.0", method: "account/login/completed", params: { loginId: "login-1", ...outcome } }), 20);
       }
     });
-  `);
-  return codexAccess(process.execPath, [script]);
+  `, { mode: 0o755 });
+  vi.stubEnv("CODEX_PATH", script);
+  return agentAccess("codex")!;
 }
 
 describe("Codex's sign-in", () => {
@@ -146,7 +157,10 @@ require("node:http").createServer(async (request, response) => {
 }).listen(port, "127.0.0.1");
 `, { mode: 0o755 });
   const requests = async () => (await readFile(log, "utf8").catch(() => "")).split("\n").filter(Boolean).map(line => JSON.parse(line));
-  return { access: openCodeAccess({ executable, environment: { PATH: process.env.PATH } }), requests };
+  // Sensei's OpenCode runs in a private home under the user's; neither is the real one here
+  vi.stubEnv("HOME", directory);
+  vi.stubEnv("OPENCODE_BIN", executable);
+  return { access: agentAccess("opencode")!, requests };
 }
 
 describe("OpenCode's sign-in", () => {

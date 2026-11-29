@@ -5,8 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
-import { createPersonaHost, type PersonaHostOptions } from "../src/persona-host.ts";
-import { recordProcessGroup } from "../src/process-groups.ts";
+import { createPersonaHost, recordProcessGroup, type PersonaHostOptions } from "../src/persona.ts";
 
 const roots: string[] = [];
 afterEach(async () => { for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true }); });

@@ -3,7 +3,7 @@ import { mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { createFileGuard, withPathLock, writeFileAtomic } from "../src/file-guard.ts";
+import { createFileGuard, withPathLock, writeFileAtomic } from "../src/persona.ts";
 
 const roots: string[] = [];
 afterEach(async () => { for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true }); });

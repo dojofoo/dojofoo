@@ -7,14 +7,14 @@ import { openCode } from "@ai-sdk/harness-opencode";
 import { pi } from "@ai-sdk/harness-pi";
 import type { AgentId } from "@dojofoo/protocol";
 import { generateText } from "ai";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { execFile } from "node:child_process";
+import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
+import { promisify } from "node:util";
+import { describe, expect, it, vi } from "vitest";
 import { startLoopbackModel } from "../experiments/model-provider/loopback-openai.mjs";
-import { agentAdapter } from "../src/adapters.ts";
-import { experimental_createHarnessModel } from "../src/harness-model.ts";
-import { createLocalSandbox } from "../src/local-runtime.ts";
+import { agentAdapter, createLocalSandbox, experimental_createHarnessModel } from "../src/adapters.ts";
 
 describe("coding-agent adapters", () => {
   it("runs Pi on the providers and models of the agent folder PI_CODING_AGENT_DIR names", async () => {
@@ -69,6 +69,32 @@ describe("coding-agent adapters", () => {
     expect(selected.harnessId).toBe(openCode.harnessId);
     expect(Object.keys(selected)).toEqual(Object.keys(openCode));
     expect(await agentAdapter("opencode")).toBe(selected);
+  });
+
+  it("launches the installed Cursor CLI in the user's home, without copying credentials or running Cursor's installer", async () => {
+    // Preparing the launcher starts no CLI and no model turn; the executable is found on PATH, as discovery finds it
+    const root = await realpath(await mkdtemp(join(tmpdir(), "dojo-cursor-launch-")));
+    try {
+      const folder = join(root, "Cursor Agent");
+      const installed = join(folder, "cursor-agent");
+      await mkdir(folder);
+      await writeFile(installed, '#!/bin/sh\nprintf "%s\\n%s" "$HOME" "$1"\n', { mode: 0o700 });
+      vi.stubEnv("PATH", `${folder}${delimiter}${process.env.PATH}`);
+      const bootstrap = await (await agentAdapter("cursor")).getBootstrap!({});
+      const agent = bootstrap.files?.find(item => item.path.endsWith("home/.local/bin/agent"));
+      expect(agent?.content).toContain(installed);
+      expect(bootstrap.commands?.some(item => item.command === "chmod 700 home/.local/bin/agent")).toBe(true);
+      expect(bootstrap.commands?.some(item => item.command === "bash install.sh")).toBe(false);
+      expect(bootstrap.files?.some(item => item.path.endsWith("install.sh"))).toBe(false);
+      const launcher = join(root, "launcher");
+      await writeFile(launcher, agent!.content);
+      await chmod(launcher, 0o700);
+      const { stdout } = await promisify(execFile)(launcher, ["argument with spaces"], { env: { ...process.env, HOME: join(root, "private-home") } });
+      expect(stdout).toBe(`${homedir()}\nargument with spaces`);
+    } finally {
+      vi.unstubAllEnvs();
+      await rm(root, { recursive: true, force: true });
+    }
   });
 
   it.each(["unknown", "constructor", "__proto__", "toString", "agy"])(

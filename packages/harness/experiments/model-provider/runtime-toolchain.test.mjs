@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, delimiter } from "node:path";
 import { promisify } from "node:util";
 import { test } from "node:test";
-import { prepareHarnessEnvironment } from "../../dist/runtime-toolchain.js";
+import { prepareHarnessEnvironment } from "@dojofoo/harness/adapters";
 
 const execute = promisify(execFile);
 async function directory(t) {

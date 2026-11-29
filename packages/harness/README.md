@@ -26,7 +26,7 @@ uses Eve's shipped JavaScript because its published TypeScript target is absent.
 
 The package includes Eve's pinned `just-bash` engine dependency. Authored
 filesystem tools require no consumer install or runtime auto-install. The packed
-consumer test reads and edits a live course mount, observes human edits, and
+consumer's host test reads and edits a live course mount, observes human edits, and
 reopens private workspace files after shutdown.
 
 The managed authoring host prepares adapter bootstrap tools through mise:
@@ -424,7 +424,7 @@ real Auto model access, and requires explicit opt-in/usage approval.
 | FX | Passed | Passed | Passed | Unsupported (tested) | Passed |
 | Cursor | Passed | Unverified | Passed | Unsupported (tested) | Unverified |
 
-Evidence: `experiments/model-provider/pi.test.mjs`, `opencode-startup.test.mjs`,
+Evidence: `experiments/model-provider/pi.test.mjs`, `opencode.test.mjs`,
 `cli-host.test.mjs`, and the authoring package's `conformance.test.ts` (tier A;
 results per agent in `packages/protocol/src/conformance.json`) and
 `runtime-turn.test.ts`. Cursor startup is covered separately, but its official

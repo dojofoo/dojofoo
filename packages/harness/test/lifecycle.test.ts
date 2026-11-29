@@ -3,10 +3,9 @@ import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { trackHarnessSession } from "../src/harness-sessions.ts";
+import { trackHarnessSession } from "../src/adapters.ts";
 import { startHostPortFixture } from "../src/host-port/fixture.ts";
-import { lifecycleHandlers, type HostPortBinding } from "../src/lifecycle.ts";
-import { readOnlyEnvironment } from "../src/read-only.ts";
+import { lifecycleHandlers, readOnlyEnvironment, type HostPortBinding } from "../src/persona.ts";
 
 const closers: Array<() => Promise<unknown>> = [];
 afterEach(async () => { for (const close of closers.splice(0)) await close(); vi.restoreAllMocks(); });

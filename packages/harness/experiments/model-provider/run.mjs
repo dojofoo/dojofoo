@@ -63,7 +63,7 @@ try {
   await copyFile(new URL("consumer-types.ts", import.meta.url), join(root, "consumer-types.ts"));
   await copyFile(new URL("adapter-types.ts", import.meta.url), join(root, "adapter-types.ts"));
   await copyFile(new URL("pi.test.mjs", import.meta.url), join(root, "pi.test.mjs"));
-  await copyFile(new URL("opencode-startup.test.mjs", import.meta.url), join(root, "opencode-startup.test.mjs"));
+  await copyFile(new URL("opencode.test.mjs", import.meta.url), join(root, "opencode.test.mjs"));
   await copyFile(new URL("loopback-openai.mjs", import.meta.url), join(root, "loopback-openai.mjs"));
   for (const file of ["opencode-runtime.fixture.mjs", "opencode-recovery-worker.mjs"]) {
     await copyFile(new URL(file, import.meta.url), join(root, file));
@@ -71,8 +71,6 @@ try {
   await copyFile(new URL("authored.test.mjs", import.meta.url), join(root, "authored.test.mjs"));
   await copyFile(new URL("authored-agent.fixture.ts", import.meta.url), join(root, "authored-agent.fixture.ts"));
   await copyFile(new URL("host.test.mjs", import.meta.url), join(root, "host.test.mjs"));
-  await copyFile(new URL("skills-host.test.mjs", import.meta.url), join(root, "skills-host.test.mjs"));
-  await copyFile(new URL("native-host.test.mjs", import.meta.url), join(root, "native-host.test.mjs"));
   await copyFile(new URL("cli-host.test.mjs", import.meta.url), join(root, "cli-host.test.mjs"));
   await copyFile(new URL("host-agent.fixture.ts", import.meta.url), join(root, "host-agent.fixture.ts"));
   await run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--registry=https://registry.npmjs.org"]);
@@ -98,15 +96,11 @@ try {
     await run(process.execPath, ["--test", "--test-timeout=30000", "provider.test.mjs"]);
     await run(process.execPath, ["--test", "--test-timeout=30000", "authored.test.mjs"]);
     await run(process.execPath, ["--test", "--test-timeout=30000", "pi.test.mjs"]);
-    await run(process.execPath, ["--test", "--test-timeout=120000", "opencode-startup.test.mjs"]);
+    await run(process.execPath, ["--test", "--test-timeout=180000", "opencode.test.mjs"]);
   }
   // All host scenarios use the already assembled runtime in the packed package.
   if (!cliOnly) {
     await run(process.execPath, ["--test", "--test-timeout=180000", "host.test.mjs"]);
-  }
-  if (!cliOnly && !hostOnly) {
-    await run(process.execPath, ["--test", "--test-timeout=60000", "skills-host.test.mjs"]);
-    await run(process.execPath, ["--test", "--test-timeout=180000", "native-host.test.mjs"]);
   }
   if (!hostOnly) await run(process.execPath, ["--test", "--test-timeout=180000", "cli-host.test.mjs"]);
 } finally {

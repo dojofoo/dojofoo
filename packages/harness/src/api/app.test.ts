@@ -1,9 +1,7 @@
 import { Client } from "@dojofoo/harness/client";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { createAgentApi } from "./app";
 import { startEve, testLaunchToken, testRuntime } from "./fixtures";
-import { AgentApiError, type SessionRecord } from "./runtime";
-import { LAUNCH_TOKEN_HEADER, launchGuard } from "./launch";
+import { AgentApiError, createAgentApi, LAUNCH_TOKEN_HEADER, launchGuard, type SessionRecord } from "./index";
 
 const base = "http://local/api/v1/workspaces/ws-1";
 
