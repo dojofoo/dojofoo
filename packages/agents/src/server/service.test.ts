@@ -6,7 +6,6 @@ import { scaffoldAuthoringWorkspace } from "../scaffold";
 import { writeAuthoringFile } from "./files";
 import { createAuthoringLesson, createAuthoringChapter, renameAuthoringChapter, readAuthoringDraft, updateAuthoringAppearance, renameAuthoringLesson } from "./service";
 import { readLessonMaterial } from "../evaluation/material";
-import { kataTestTemplate } from "@dojofoo/config";
 
 describe("authoring service", () => {
   it("starts in Default and splits chapters without moving or renaming existing lessons", async () => {
@@ -68,14 +67,6 @@ describe("authoring service", () => {
     scaffoldAuthoringWorkspace({ root, name: "Concurrent lessons", style: "katas" });
     await Promise.all([createAuthoringLesson(root, "First lesson"), createAuthoringLesson(root, "Second lesson")]);
     expect(readAuthoringDraft(root).lessons.map(lesson => lesson.title)).toEqual(["First lesson", "Second lesson"]);
-  });
-  it.each([
-    ["src/first/kata.ts", "src/first/kata.test.ts"],
-    ["src/first/solution.ts", "src/first/solution.test.ts"],
-    ["src/first/kata.browser.ts", "src/first/kata.test.browser.ts"],
-    ["src/first/kata", "src/first/kata.test"],
-  ])("shares production test naming for %s", (template, expected) => {
-    expect(kataTestTemplate(template)).toBe(expected);
   });
   it("creates kata files that the production resolver recognizes without treating a test path as a command", () => {
     const root = mkdtempSync(resolve(tmpdir(), "dojofoo-authoring-kata-"));

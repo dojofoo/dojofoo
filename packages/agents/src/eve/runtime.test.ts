@@ -8,23 +8,33 @@ import { Client } from "@dojofoo/harness/client";
 import { expect, it, vi } from "vitest";
 import { acquireKyoshiRuntime, createKyoshiRuntime } from "./runtime";
 
-it("defaults to the native Codex model, preserving saved and explicit selections", async () => {
+it("each start records the model selection, a fresh secret and the host port in a 0600 runtime.json", async () => {
   const root = await mkdtemp(join(tmpdir(), "dojo-kyoshi-model-"));
   vi.stubEnv("CODEX_HOME", root);
   vi.stubEnv("DOJOFOO_HOME", root);
   const statePath = join(root, ".dojo/kyoshi-app/agents/kyoshi/runtime.json");
+  const target = { workspaceId: "workspace-1", hostPortUrl: "http://127.0.0.1:9/api/host-port" };
   try {
     await mkdir(join(root, ".dojo"), { recursive: true });
     await writeFile(join(root, ".dojo/runtimes.json"), JSON.stringify({ agent: "codex" }));
     await writeFile(join(root, "config.toml"), 'model = "native-model"\n');
+    const secrets: string[] = [];
+    // The native Codex model by default, following its changes, until an explicit selection is saved
     for (const [options, expected] of [[{}, "native-model"], [{}, "changed-native-model"], [{ model: "selected-model" }, "selected-model"], [{}, "selected-model"]] as const) {
-      const runtime = await createKyoshiRuntime(root, options);
+      const runtime = await createKyoshiRuntime(root, { ...target, ...options });
       try {
-        await runtime.start();
-        expect(JSON.parse(await readFile(statePath, "utf8")).model).toBe(expected);
+        const ready = await runtime.start();
+        const saved = JSON.parse(await readFile(statePath, "utf8"));
+        expect(saved.model).toBe(expected);
+        expect(saved.auth.password).toBe(ready.secret);
+        expect(saved.hostPort).toEqual({ url: target.hostPortUrl, workspaceId: "workspace-1", persona: "kyoshi", secret: ready.secret });
+        expect(saved.processRecord).toBe(join(root, "state/processes/workspace-1.kyoshi.jsonl"));
+        expect((await stat(statePath)).mode & 0o777).toBe(0o600);
+        secrets.push(ready.secret);
       } finally { await runtime.close(); }
       await writeFile(join(root, "config.toml"), 'model = "changed-native-model"\n');
     }
+    expect(new Set(secrets).size).toBe(secrets.length);
   } finally {
     vi.unstubAllEnvs();
     await rm(root, { recursive: true, force: true });
@@ -142,6 +152,7 @@ it("owns a real packaged Eve server and releases it without launching a model", 
     const info = await new Client({ baseUrl: first.url, auth: first.auth }).info();
     expect(info.skills.static.map((skill: { name: string }) => skill.name).sort())
       .toEqual(["kata-lessons", "lesson-design", "teaching-evals"]);
+    expect(info.hooks.map(hook => hook.slug)).toContain("dojofoo-lifecycle");
     await Promise.all([runtime.close(), runtime.close()]);
     await expect(runtime.start()).rejects.toThrow("closed");
     await expect(fetch(first.url, { signal: AbortSignal.timeout(2000) })).rejects.toThrow();
@@ -160,46 +171,6 @@ it("owns a real packaged Eve server and releases it without launching a model", 
     await rm(root, { recursive: true, force: true });
   }
 }, 60_000);
-
-it("a new secret on every start, and runtime.json stays 0600", async () => {
-  const root = await mkdtemp(join(tmpdir(), "dojo-kyoshi-secret-"));
-  vi.stubEnv("DOJOFOO_HOME", join(root, "home"));
-  const runtimePath = join(root, ".dojo/kyoshi-app/agents/kyoshi/runtime.json");
-  try {
-    const secrets: string[] = [];
-    for (let start = 0; start < 2; start++) {
-      const runtime = await createKyoshiRuntime(root, { workspaceId: "workspace-1", hostPortUrl: "http://127.0.0.1:9/api/host-port" });
-      try {
-        const ready = await runtime.start();
-        const saved = JSON.parse(await readFile(runtimePath, "utf8"));
-        expect(saved.auth.password).toBe(ready.secret);
-        expect(saved.hostPort).toEqual({ url: "http://127.0.0.1:9/api/host-port", workspaceId: "workspace-1", persona: "kyoshi", secret: ready.secret });
-        expect(saved.processRecord).toBe(join(root, "home/state/processes/workspace-1.kyoshi.jsonl"));
-        expect((await stat(runtimePath)).mode & 0o777).toBe(0o600);
-        secrets.push(ready.secret);
-      } finally { await runtime.close(); }
-    }
-    expect(secrets[0]).not.toBe(secrets[1]);
-  } finally {
-    vi.unstubAllEnvs();
-    await rm(root, { recursive: true, force: true });
-  }
-}, 60_000);
-
-it("the prepared host lists dojofoo's lifecycle hook", async () => {
-  const root = await mkdtemp(join(tmpdir(), "dojo-kyoshi-hook-"));
-  vi.stubEnv("DOJOFOO_HOME", join(root, "home"));
-  const runtime = await createKyoshiRuntime(root);
-  try {
-    const ready = await runtime.start();
-    const info = await new Client({ baseUrl: ready.url, auth: ready.auth }).info();
-    expect(info.hooks.map(hook => hook.slug)).toContain("dojofoo-lifecycle");
-  } finally {
-    await runtime.close();
-    vi.unstubAllEnvs();
-    await rm(root, { recursive: true, force: true });
-  }
-}, 30_000);
 
 it("an ended session stays readable after a host restart (retention \"default\", open risk 11)", async () => {
   const root = await mkdtemp(join(tmpdir(), "dojo-kyoshi-retention-"));

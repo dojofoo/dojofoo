@@ -15,8 +15,10 @@ async function course() {
   return root;
 }
 
-it("ignores course Kyoshi overrides without overwriting their files", async () => {
+it("prepares private host state idempotently, without generating agent files, editing the course or adopting its Kyoshi overrides", async () => {
   const root = await course();
+  await writeFile(join(root, "package.json"), '{"name":"human-course"}\n');
+  await writeFile(join(root, "DOJO.md"), "Author-owned material\n");
   const authored = join(root, ".dojo/kyoshi");
   await mkdir(join(authored, "tools"), { recursive: true });
   await mkdir(join(authored, "skills/local"), { recursive: true });
@@ -26,10 +28,15 @@ it("ignores course Kyoshi overrides without overwriting their files", async () =
   const app = await prepareKyoshiApp(root);
   expect(app).toBe(join(await realpath(root), ".dojo/kyoshi-app/agents/kyoshi"));
   expect(await prepareKyoshiApp(root)).toBe(app);
+  expect(await readFile(join(root, ".dojo/kyoshi-app/.gitignore"), "utf8")).toBe("*\n");
+  expect(await readFile(join(root, "package.json"), "utf8")).toBe('{"name":"human-course"}\n');
+  expect(await readFile(join(root, "DOJO.md"), "utf8")).toBe("Author-owned material\n");
   expect(await readFile(join(authored, "instructions.md"), "utf8")).toContain("COURSE_KYOSHI");
   expect(await readFile(join(authored, "tools/course_marker.ts"), "utf8")).toContain("AUTHOR TOOL");
   expect(await readFile(join(authored, "skills/local/SKILL.md"), "utf8")).toContain("AUTHOR SKILL");
   await expect(readFile(join(app, "agent.ts"))).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await readFile(join(app, "../../package.json"), "utf8")).not.toContain('"eve"');
+  expect(await readFile(join(app, "../../node_modules/@dojofoo/harness/package.json"), "utf8")).toContain('"@dojofoo/harness"');
 });
 
 it("provides a private CLI executable with literal paths and arguments", async () => {
@@ -41,21 +48,6 @@ it("provides a private CLI executable with literal paths and arguments", async (
   const args = ["kyoshi", "lesson", "A title with spaces", "$(not-a-command)"];
   expect(JSON.parse(execFileSync(join(directory, "dojofoo"), args, { encoding: "utf8" }))).toEqual(args);
   await expect(prepareKyoshiCommand(harness, join(root, "missing"))).rejects.toThrow();
-});
-
-it("prepares private host state without generating agent files or editing the course", async () => {
-  const root = await course();
-  await writeFile(join(root, "package.json"), '{"name":"human-course"}\n');
-  await writeFile(join(root, "DOJO.md"), "Author-owned material\n");
-  const app = await prepareKyoshiApp(root);
-  expect(await readFile(join(root, ".dojo/kyoshi-app/.gitignore"), "utf8")).toBe("*\n");
-  expect(app).toBe(join(await realpath(root), ".dojo/kyoshi-app/agents/kyoshi"));
-  expect(await prepareKyoshiApp(root)).toBe(app);
-  expect(await readFile(join(root, "package.json"), "utf8")).toBe('{"name":"human-course"}\n');
-  expect(await readFile(join(root, "DOJO.md"), "utf8")).toBe("Author-owned material\n");
-  await expect(readFile(join(app, "agent.ts"))).rejects.toMatchObject({ code: "ENOENT" });
-  expect(await readFile(join(app, "../../package.json"), "utf8")).not.toContain('"eve"');
-  expect(await readFile(join(app, "../../node_modules/@dojofoo/harness/package.json"), "utf8")).toContain('"@dojofoo/harness"');
 });
 
 it("moves a course's app to this installation when another dojofoo prepared it", async () => {
