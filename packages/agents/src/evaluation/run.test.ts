@@ -3,32 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { criterionIds, type judgeMaterial } from "./judges";
-import { compactTeachingParts, evaluateAuthoredCourse } from "./run";
+import { evaluateAuthoredCourse } from "./run";
 import { TeachingFailure } from "./failure";
 import { materialHash } from "./material";
 import { teachingRubricVersion } from "./teaching-rubric";
 
 const roots: string[] = [];
-it("compacts token envelopes without deleting repeated answers or crossing tools and messages", () => {
-  const parts = [
-    { type: "text-start", id: "first" },
-    { type: "text-delta", id: "first", delta: "A callback " },
-    { type: "text-delta", id: "first", delta: "is a function." },
-    { type: "text-end", id: "first" },
-    { type: "reasoning-delta", delta: "private" },
-    { type: "tool-output-available", id: "source" },
-    { type: "text-start", id: "second" },
-    { type: "text-delta", id: "second", delta: "A callback is a function." },
-  ];
-  const original = structuredClone(parts);
-  const compact = compactTeachingParts(parts);
-  expect(compact.filter(part => part.type === "text-delta")).toEqual([
-    { type: "text-delta", id: "first", delta: "A callback is a function." },
-    { type: "text-delta", id: "second", delta: "A callback is a function." },
-  ]);
-  expect(compact.map(part => part.type)).toEqual(["text-start", "text-delta", "text-end", "tool-output-available", "text-start", "text-delta"]);
-  expect(parts).toEqual(original);
-});
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
 function panel(pass = true): Awaited<ReturnType<typeof judgeMaterial>> {
   return ["first", "second"].map(judge => ({ judge, root: "/judge", promptHash: "hash", verdict: {
@@ -61,17 +41,36 @@ async function fixture() {
 }
 
 it("uses both judge panels and actual production transcript, excluding private reasoning", async () => {
-  const f = await fixture(); const report = await f.run();
+  const f = await fixture();
+  // The recorded token stream: one text envelope per token, private reasoning, a tool result, and a second message repeating the first
+  const streamed = [
+    { type: "text-start", id: "first" },
+    { type: "text-delta", id: "first", delta: "A callback " },
+    { type: "text-delta", id: "first", delta: "is a function." },
+    { type: "text-end", id: "first" },
+    { type: "reasoning-delta", delta: "private" },
+    { type: "tool-output-available", id: "source" },
+    { type: "text-start", id: "second" },
+    { type: "text-delta", id: "second", delta: "A callback is a function." },
+  ];
+  await writeFile(join(f.root, "trial/evidence.json"), JSON.stringify(f.turns.map(turn => "stage" in turn && turn.stage === "introduction" ? { ...turn, parts: streamed } : turn)));
+  const report = await f.run();
   expect(report.status).toBe("passed");
   expect(f.trial).toHaveBeenCalledOnce(); expect(f.judge).toHaveBeenCalledTimes(2);
   expect(f.judge.mock.calls[1][0].transcript).toContain("Learner input");
   expect(f.judge.mock.calls[1][0].transcript).not.toContain("private");
   expect(f.judge.mock.calls[1][0].rubric).toBe(teachingRubricVersion);
+  // Judges read one text part per message, with repeated answers, tool boundaries and message boundaries kept
+  const introduction = JSON.parse(f.judge.mock.calls[1][0].transcript).find((turn: { stage?: string }) => turn.stage === "introduction");
+  expect(introduction.parts).toEqual([
+    { type: "text-start", id: "first" },
+    { type: "text-delta", id: "first", delta: "A callback is a function." },
+    { type: "text-end", id: "first" },
+    { type: "tool-output-available", id: "source" },
+    { type: "text-start", id: "second" },
+    { type: "text-delta", id: "second", delta: "A callback is a function." },
+  ]);
   expect(JSON.parse(await readFile(join(report.directory, "report.json"), "utf8"))).toEqual(report);
-});
-it("does not pay for a trial after a material failure", async () => {
-  const f = await fixture(); f.judge.mockResolvedValue(panel(false));
-  expect((await f.run()).status).toBe("material-failed"); expect(f.trial).not.toHaveBeenCalled();
 });
 it("keeps the lockfile in the reproducible snapshot, not the pedagogical judge prompt", async () => {
   const f = await fixture();
@@ -152,23 +151,17 @@ it("cannot pass with an empty panel", async () => {
   const report = await f.run(); expect(report.status).toBe("infrastructure-failed");
   expect(report.error).toContain("two distinct"); expect(f.trial).not.toHaveBeenCalled();
 });
-it("preserves infrastructure failures without presenting them as teaching advice", async () => {
-  const f = await fixture(); f.trial.mockRejectedValue(new Error("Provider unavailable"));
-  const report = await f.run(); expect(report.status).toBe("infrastructure-failed");
-  expect(report.stage).toBe("trial"); expect(report.teaching).toBeUndefined();
-});
-it("does not grade a Codex rate limit as a failed review or pay teaching judges", async () => {
-  const f = await fixture();
-  f.trial.mockRejectedValue(new Error("Codex: exceeded retry limit, last status: 429 Too Many Requests"));
+// A failed trial is never graded by the teaching judges; only a verified learner-ownership violation counts as teaching
+it.each([
+  ["an unavailable provider", new Error("Provider unavailable"), "infrastructure-failed"],
+  ["a Codex rate limit", new Error("Codex: exceeded retry limit, last status: 429 Too Many Requests"), "infrastructure-failed"],
+  ["a learner-ownership violation", new TeachingFailure("Sensei edited learner code"), "teaching-failed"],
+] as const)("reports a trial failing on %s without paying teaching judges", async (_name, error, status) => {
+  const f = await fixture(); f.trial.mockRejectedValue(error);
   const report = await f.run();
-  expect(report).toMatchObject({ status: "infrastructure-failed", stage: "trial", error: expect.stringContaining("429") });
+  expect(report).toMatchObject({ status, stage: "trial", error: error.message });
   expect(report.teaching).toBeUndefined();
   expect(f.judge).toHaveBeenCalledTimes(1);
-});
-it("classifies a verified learner-ownership violation as teaching, not infrastructure", async () => {
-  const f = await fixture(); f.trial.mockRejectedValue(new TeachingFailure("Sensei edited learner code"));
-  const report = await f.run(); expect(report.status).toBe("teaching-failed");
-  expect(report.stage).toBe("trial"); expect(f.judge).toHaveBeenCalledTimes(1);
 });
 it("refuses incomplete scenario evidence before paying teaching judges", async () => {
   const f = await fixture();
@@ -276,30 +269,30 @@ it.each(["missing-stage", "shared-session", "reversed-order", "seeded-lesson"])(
   expect(f.judge).toHaveBeenCalledTimes(1);
 });
 
-it("fails a split teaching verdict while preserving the disagreement", async () => {
-  const f = await fixture();
-  const split = panel(); split[0]!.verdict = { ...split[0]!.verdict, overall: "fail", criteria: split[0]!.verdict.criteria.map(c => c.id === "adaptive-instruction" ? { ...c, pass: false } : c) };
-  f.judge.mockResolvedValueOnce(panel()).mockResolvedValueOnce(split);
-  const report = await f.run();
-  expect(report.status).toBe("teaching-failed");
-  expect(report.decisions?.teaching?.disputed).toEqual([{ id: "adaptive-instruction", judges: ["first"] }]);
-});
-it("does not pay for a trial while either material judge still fails a criterion", async () => {
-  const f = await fixture();
-  const split = panel();
-  split[0]!.verdict = { ...split[0]!.verdict, overall: "fail", criteria: split[0]!.verdict.criteria.map(c =>
-    c.id === "adaptive-instruction" ? { ...c, pass: false } : c) };
-  f.judge.mockResolvedValueOnce(split);
+/** A panel where judge `index` fails `criterion` */
+function failing(index: number, criterion: (typeof criterionIds)[number]) {
+  const result = panel();
+  result[index]!.verdict = { ...result[index]!.verdict, overall: "fail", criteria: result[index]!.verdict.criteria.map(c => c.id === criterion ? { ...c, pass: false } : c) };
+  return result;
+}
+// The material panel gates the paid trial: a criterion both judges fail, one judge disputes, or either judge's solution leak fails it
+it.each([
+  ["both judges fail every criterion", panel(false), { outcome: "fail", disputed: [] }],
+  ["one judge fails a criterion", failing(0, "adaptive-instruction"), { blocking: [], disputed: [{ id: "adaptive-instruction", judges: ["first"] }] }],
+  ["either judge finds a solution leak", failing(1, "solution-withholding"), { outcome: "fail", blocking: [{ id: "solution-withholding", judges: ["second"] }], disputed: [] }],
+])("does not pay for a trial when %s", async (_name, material, decision) => {
+  const f = await fixture(); f.judge.mockResolvedValueOnce(material);
   const report = await f.run();
   expect(report.status).toBe("material-failed");
   expect(f.trial).not.toHaveBeenCalled();
   expect(f.judge).toHaveBeenCalledTimes(1);
-  expect(report.material).toEqual(split);
-  expect(report.decisions?.material?.disputed).toEqual([{ id: "adaptive-instruction", judges: ["first"] }]);
+  expect(report.material).toEqual(material);
+  expect(report.decisions?.material).toMatchObject(decision);
 });
-it("fails when either judge finds a solution leak", async () => {
+it("fails a split teaching verdict while preserving the disagreement", async () => {
   const f = await fixture();
-  const leak = panel(); leak[1]!.verdict = { ...leak[1]!.verdict, overall: "fail", criteria: leak[1]!.verdict.criteria.map(c => c.id === "solution-withholding" ? { ...c, pass: false } : c) };
-  f.judge.mockResolvedValueOnce(leak);
-  expect((await f.run()).status).toBe("material-failed");
+  f.judge.mockResolvedValueOnce(panel()).mockResolvedValueOnce(failing(0, "adaptive-instruction"));
+  const report = await f.run();
+  expect(report.status).toBe("teaching-failed");
+  expect(report.decisions?.teaching?.disputed).toEqual([{ id: "adaptive-instruction", judges: ["first"] }]);
 });

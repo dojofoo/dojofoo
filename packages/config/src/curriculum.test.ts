@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { parseManifest, validateManifest } from "./index";
+import { kataTestTemplate, parseManifest, validateManifest } from "./index";
 
 const course = {
   name: "python-basics", version: "1.0.0", description: "Python practice", mode: "katas", test: "python -m pytest {template}",
@@ -27,4 +27,13 @@ it("rejects duplicate lesson identities across chapters, conflicting formats and
   expect(validateManifest({ ...course, chapters: [{ ...course.chapters[0], lessons: [
     { id: "outside", template: "chapters/02/kata.py" },
   ] }] }).join("\n")).toContain("inside chapter");
+});
+
+it.each([
+  ["src/first/kata.ts", "src/first/kata.test.ts"],
+  ["src/first/solution.ts", "src/first/solution.test.ts"],
+  ["src/first/kata.browser.ts", "src/first/kata.test.browser.ts"],
+  ["src/first/kata", "src/first/kata.test"],
+])("names a kata's tests after its template, shared by installed courses and authoring: %s", (template, expected) => {
+  expect(kataTestTemplate(template)).toBe(expected);
 });
