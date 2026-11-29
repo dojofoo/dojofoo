@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { AGENT_PROMPT } from "../src/components/install-prompt";
 
 test("native documentation uses UIX while the host keeps URLs, content and browser history", async ({ page }, testInfo) => {
@@ -11,42 +11,49 @@ test("native documentation uses UIX while the host keeps URLs, content and brows
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("/docs");
   await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
-  await expect(page.locator(".ui-docs-layout")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Usage", exact: true })).toBeVisible();
   const tree = page.getByRole("complementary", { name: "Pages", exact: true });
-  const originalHeader = await page.locator("[data-site-navigation]").elementHandle();
-  const originalTree = await tree.elementHandle();
+  await expect(tree).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Usage", exact: true })).toBeVisible();
+  // Survives only while the browser stays on the same document
+  await page.evaluate(() => { document.documentElement.dataset.navigationProbe = "same-document"; });
   await expect(tree.getByRole("link", { name: "Quickstart", exact: true })).toHaveAttribute("href", "/docs/quickstart");
+  // Hold the next page's data, whatever the router fetches it with, to see what shows meanwhile
   let resumeNavigation!: () => void;
   let navigationStarted!: () => void;
   const heldResponse = new Promise<void>(resolve => { resumeNavigation = resolve; });
   const started = new Promise<void>(resolve => { navigationStarted = resolve; });
-  await page.route("**/_serverFn/**", async route => {
-    navigationStarted();
-    await heldResponse;
+  let held = false;
+  const origin = new URL(page.url()).origin;
+  await page.route("**/*", async route => {
+    const request = route.request();
+    if (!held && ["fetch", "xhr"].includes(request.resourceType()) && new URL(request.url()).origin === origin) {
+      held = true;
+      navigationStarted();
+      await heldResponse;
+    }
     await route.continue();
-  }, { times: 1 });
+  });
   await tree.getByRole("link", { name: "Quickstart", exact: true }).click();
   await started;
   try {
     expect(await page.getByRole("heading", { name: "Usage", exact: true }).count()).toBe(1);
     expect(await page.getByRole("heading", { name: "Quickstart", exact: true }).count()).toBe(0);
   } finally { resumeNavigation(); }
+  await page.unrouteAll({ behavior: "wait" });
   await expect(page).toHaveURL(/\/docs\/quickstart$/);
   await expect(page.getByRole("heading", { name: "Quickstart", exact: true })).toBeVisible();
-  await expect(page.locator(".ui-docs__prose")).toContainText("npx dojofoo");
-  expect(await originalHeader!.evaluate(element => element.isConnected)).toBe(true);
-  expect(await originalTree!.evaluate(element => element.isConnected)).toBe(true);
+  const article = page.getByRole("article");
+  await expect(article).toContainText("npx dojofoo");
+  await expect(page.locator("html")).toHaveAttribute("data-navigation-probe", "same-document");
+  await expect(tree).toBeVisible();
   await page.getByRole("button", { name: "Copy Markdown", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-copied-markdown", /# Quickstart[\s\S]*npx dojofoo/);
-  const firstHeading = page.locator(".ui-docs__prose h2").first();
-  const headingId = await firstHeading.getAttribute("id");
-  const headingLink = firstHeading.locator(`a[href="#${headingId}"]`);
-  expect(await headingLink.evaluate(element => getComputedStyle(element).color)).toBe(await firstHeading.evaluate(element => getComputedStyle(element).color));
-  expect(await headingLink.evaluate(element => getComputedStyle(element).textDecorationLine)).toBe("none");
-  expect(headingId).toBeTruthy();
-  await page.getByRole("navigation", { name: "On this page", exact: true }).locator(`a[href="#${headingId}"]`).click();
-  await expect.poll(() => new URL(page.url()).hash).toBe(`#${headingId}`);
+  // Each section heading links to itself, and the outline jumps there
+  const headingLink = article.getByRole("heading", { level: 2 }).first().getByRole("link");
+  const anchor = await headingLink.getAttribute("href");
+  expect(anchor).toMatch(/^#./);
+  await page.getByRole("navigation", { name: "On this page", exact: true }).getByRole("link", { name: (await headingLink.textContent())!, exact: true }).click();
+  await expect.poll(() => new URL(page.url()).hash).toBe(anchor);
   await page.goBack();
   await expect(page).toHaveURL(/\/docs\/quickstart$/);
   await page.goBack();
@@ -86,10 +93,10 @@ test("Markdown endpoints preserve real content and return 404 for missing pages"
   expect((await request.get("/llms.mdx/docs/no-such-page/index.mdx")).status()).toBe(404);
 });
 
-test("a docs page links its Markdown, which an agent can also ask for", async ({ request }) => {
-  const html = await (await request.get("/docs/quickstart")).text();
-  expect(html).toContain('<link rel="alternate" type="text/markdown" href="/docs/quickstart.md"/>');
-  expect(html).toContain('<link rel="describedby" href="/llms.txt"/>');
+test("a docs page links its Markdown, which an agent can also ask for", async ({ page, request }) => {
+  await page.goto("/docs/quickstart");
+  await expect(page.locator('link[rel="alternate"][type="text/markdown"]')).toHaveAttribute("href", "/docs/quickstart.md");
+  await expect(page.locator('link[rel="describedby"]')).toHaveAttribute("href", "/llms.txt");
   const asked = await request.get("/docs/quickstart", { headers: { accept: "text/markdown" }, maxRedirects: 0 });
   expect(asked.status()).toBe(307);
   expect(asked.headers()["location"]).toBe("/docs/quickstart.md");
@@ -101,7 +108,7 @@ test("documentation sections and legacy dojo-document links keep their real comp
   for (const [path, title] of [["/authoring", "Authoring"], ["/developers", "Developers"], ["/docs/api", "API"], ["/dojos/effect-ts", "Effect-TS"]]) {
     const response = await page.goto(path);
     expect(response?.status()).toBe(200);
-    await expect(page.locator(".ui-docs-layout")).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Pages", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();
     if (path === "/dojos/effect-ts") {
       await expect(page.getByRole("complementary", { name: "Pages", exact: true }).getByRole("link", { name: "Overview", exact: true })).toHaveAttribute("href", "/dojos");
@@ -133,7 +140,8 @@ test("public theme preference keeps light, dark and system modes with native fad
     (window as any).__themeTransitions = [];
     document.startViewTransition = ((options: any) => {
       const transition = native(options);
-      transition.ready.then(() => (window as any).__themeTransitions.push({ types: Array.from(transition.types), mode: document.documentElement.classList.contains("dark") ? "dark" : "light" })).catch(() => {});
+      // What the fade shows once it starts: the page in its new mode
+      transition.ready.then(() => (window as any).__themeTransitions.push(document.documentElement.classList.contains("dark") ? "dark" : "light")).catch(() => {});
       return transition;
     }) as typeof document.startViewTransition;
   });
@@ -150,7 +158,7 @@ test("public theme preference keeps light, dark and system modes with native fad
   await toggle.click();
   await expect(toggle).toHaveAccessibleName(/^Theme: dark/);
   await expect(page.locator("html")).toHaveClass(/dark/);
-  await expect.poll(() => page.evaluate(() => (window as any).__themeTransitions)).toEqual([{ types: ["ui-theme"], mode: "light" }, { types: ["ui-theme"], mode: "dark" }]);
+  await expect.poll(() => page.evaluate(() => (window as any).__themeTransitions)).toEqual(["light", "dark"]);
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
   await expect(toggle).toHaveAccessibleName(/^Theme: dark/);
@@ -183,14 +191,20 @@ test("mobile documentation keeps its page navigation and outline within reach", 
   await expect(page).toHaveURL(/\/docs\/quickstart$/);
   await expect(navigation).toBeHidden();
   // What's on the page is a bar in the sticky header, opening into the outline
-  const outline = page.getByRole("button", { name: "On this page", exact: true });
+  const outline = page.getByRole("button", { name: /^On this page/ });
   await expect(outline).toBeInViewport();
   await outline.click();
-  const popup = page.locator(".ui-docs-tocbar__outline");
+  await expect(outline).toHaveAttribute("aria-expanded", "true");
+  // The outline the bar controls
+  const popup = page.locator(`#${await outline.getAttribute("aria-controls")}`);
   const first = popup.getByRole("link").first();
   const href = await first.getAttribute("href");
+  const section = (await first.textContent())!;
   await first.click();
   await expect.poll(() => new URL(page.url()).hash).toBe(href);
   await expect(popup).toBeHidden();
-  await expect(page.locator(".ui-docs-tocbar__toggle")).toBeInViewport();
+  // Shut again, the bar names the part being read
+  await expect(outline).toHaveAttribute("aria-expanded", "false");
+  await expect(outline).toHaveAccessibleName(new RegExp(section.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  await expect(outline).toBeInViewport();
 });

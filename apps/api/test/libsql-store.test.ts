@@ -137,12 +137,11 @@ describe("LibsqlCourseStore", () => {
   it("keeps an enabled course enabled when its snapshot is refreshed", async () => {
     const directory = mkdtempSync(resolve(tmpdir(), "dojofoo-course-status-"));
     temporaryDirectories.push(directory);
-    const client = createClient({ url: `file:${resolve(directory, "courses.db")}` });
-    const store = await LibsqlCourseStore.fromClient(client);
+    const store = await LibsqlCourseStore.fromClient(createClient({ url: `file:${resolve(directory, "courses.db")}` }));
     const course = { id: "acme/basics", version: "0.0.1", files: null } as never;
 
     await store.upsert(course);
-    await client.execute("UPDATE external_courses SET status = 'enabled' WHERE id = 'acme/basics'");
+    expect(await store.setStatus("acme/basics", "enabled")).toBe(true);
 
     expect(await store.upsert({ ...(course as object), version: "0.0.2" } as never)).toBe("enabled");
     expect(await store.list()).toEqual([expect.objectContaining({ version: "0.0.2", status: "enabled" })]);

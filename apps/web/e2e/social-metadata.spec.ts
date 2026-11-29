@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 const imageUrl = "https://dojo.foo/og.webp";
 
@@ -71,7 +71,7 @@ test("describes the site for language models", async ({ request }) => {
   expect((await full.text()).startsWith("# Dojo.foo docs")).toBe(true);
 });
 
-test("lists the pages to index and keeps the auth pages out", async ({ request }) => {
+test("lists the pages to index and keeps the auth pages out", async ({ page, request }) => {
   const sitemap = await (await request.get("/sitemap.xml")).text();
   for (const path of ["/", "/dojos", "/docs", "/docs/quickstart"]) expect(sitemap).toContain(`<loc>https://dojo.foo${path}</loc>`);
   const robots = await (await request.get("/robots.txt")).text();
@@ -82,9 +82,9 @@ test("lists the pages to index and keeps the auth pages out", async ({ request }
   expect(new Set(urls).size).toBe(urls.length);
   expect(urls).toContain("https://dojo.foo/courses/dojofoo/effect-ts");
   for (const path of ["/sign-in", "/sign-up", "/device", "/forgot-password"]) {
-    const response = await request.get(path);
-    expect(response.status()).toBe(200);
-    expect(await response.text()).toContain('name="robots" content="noindex, nofollow"');
+    const response = await page.goto(path);
+    expect(response?.status(), path).toBe(200);
+    await expect(page.locator('meta[name="robots"]'), path).toHaveAttribute("content", "noindex, nofollow");
   }
   expect(robots).toContain("Sitemap: https://dojo.foo/sitemap.xml");
 });
