@@ -1,9 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { OneShotRequest } from "@dojofoo/harness/adapters";
+import { criterionIds } from "@dojofoo/agents/evaluation/judges";
 import type { EvaluationReport } from "@dojofoo/agents/evaluation/run";
 import { evaluationRunner, evaluations } from "./evaluations";
+import { oneShotRoles } from "./roles";
 
 const original = { ...evaluationRunner };
 const roots: string[] = [];
@@ -36,7 +39,7 @@ function draft(agent = "opencode", enabled = true) {
 
 const report = (root: string): EvaluationReport => ({ version: 1, directory: join(root, ".dojo/evaluations/run-x"), materialHash: "hash", lessonIds: ["first"],
   status: "passed", stage: "teaching", startedAt: "start", completedAt: "end" });
-const fakeRoles = { fixtures: vi.fn(), reply: vi.fn(), answer: vi.fn(), judge: vi.fn() };
+const verdict = JSON.stringify({ criteria: criterionIds.map(id => ({ id, pass: true, evidence: "e", improvement: "none" })), overall: "pass", limitation: "Fixture" });
 const run = (root: string, callId: string, signal = AbortSignal.timeout(5000)) => evaluations.run({ root, lessonIds: ["first"], callId, signal });
 
 describe("UI server evaluations", () => {
@@ -78,20 +81,27 @@ describe("UI server evaluations", () => {
     expect(existsSync(join(root, ".dojo/evaluation-allowances"))).toBe(false);
   });
 
-  it("a Pi draft evaluates", async () => {
+  it("a Pi draft evaluates on Pi with the draft's model and keeps the evidence and receipt", async () => {
     const root = draft("pi");
-    evaluationRunner.roles = vi.fn(() => fakeRoles);
-    evaluationRunner.trial = vi.fn(async () => "/trial");
+    // Only the one-shot model call is replaced; the roles around it are the real ones
+    const requests: OneShotRequest[] = [];
+    const oneShot = async (request: OneShotRequest) => { requests.push(request); return { text: verdict }; };
+    evaluationRunner.roles = options => oneShotRoles({ ...options, oneShot });
+    // evaluateAuthoredCourse, which would run a real trial, asks its material panel once
     evaluationRunner.course = vi.fn(async input => {
-      expect(await input.trial(input.signal)).toBe("/trial");
+      await input.judge!({ "SENSEI.md": "guidance" }, input.signal);
       return report(root);
     });
-    expect(await run(root, "pi-call")).toMatchObject({ attempt: 1, report: { status: "passed" } });
-    expect(evaluationRunner.roles).toHaveBeenCalledWith(expect.objectContaining({ agent: "pi", model: "chosen-model", stateDirectory: resolve(root, "home/state"),
-      evidenceRoot: expect.stringContaining(join(root, ".dojo/handoffs/run-")) }));
-    const course = vi.mocked(evaluationRunner.course).mock.calls[0]![0];
-    expect(course).toMatchObject({ root, lessonIds: ["first"], priorLessons: "seed-completion", judge: fakeRoles.judge, teachingPolicy: expect.stringContaining("##") });
-    expect(evaluationRunner.trial).toHaveBeenCalledWith(expect.objectContaining({ draftRoot: root, lessonIds: ["first"], roles: fakeRoles }));
+    expect(await run(root, "pi-call")).toMatchObject({ attempt: 1, remaining: 2, report: { status: "passed" } });
+    expect(requests).toHaveLength(2);
+    for (const request of requests) expect(request).toMatchObject({ agent: "pi", model: "chosen-model", stateDirectory: resolve(root, "home/state") });
+    const [handoff] = readdirSync(join(root, ".dojo/handoffs"));
+    expect(handoff).toMatch(/^run-/u);
+    expect(readdirSync(join(root, ".dojo/handoffs", handoff!, "panel-1")).sort()).toEqual(["judge-1.json", "judge-2.json", "prompt.txt", "schema.json"]);
+    const [allowance] = readdirSync(join(root, ".dojo/evaluation-allowances"));
+    const receipts = readdirSync(join(root, ".dojo/evaluation-allowances", allowance!)).filter(name => name.endsWith(".json"));
+    expect(receipts).toHaveLength(1);
+    expect(JSON.parse(readFileSync(join(root, ".dojo/evaluation-allowances", allowance!, receipts[0]!), "utf8"))).toMatchObject({ attempt: 1, remaining: 2, report: { status: "passed" } });
   });
 
   it("status reports running, finished and a failure's code; cancel aborts", async () => {

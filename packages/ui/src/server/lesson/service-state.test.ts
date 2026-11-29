@@ -89,9 +89,10 @@ describe("fresh lesson state", () => {
 
   it("awaits the normal workspace setup before checking a fresh trial", async () => {
     const root = freshCourse();
-    const setup = vi.spyOn(preparation, "prepareWorkspace").mockRejectedValue(new Error("Course setup failed"));
+    vi.spyOn(preparation, "prepareWorkspace").mockRejectedValue(new Error("Course setup failed"));
+    // The setup's failure is the check's failure: the check waited for it
     await expect(checkLesson(root, "starter", "001-first")).rejects.toThrow("Course setup failed");
-    expect(setup).toHaveBeenCalledExactlyOnceWith(root);
+    expect(vi.mocked(execFile).mock.calls.filter(call => (call[1] as string[]).includes("--check"))).toEqual([]);
   });
 
   it("loads the course named by a route without changing the CLI selection or starting an agent", async () => {

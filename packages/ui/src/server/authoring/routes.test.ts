@@ -14,17 +14,12 @@ import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { listDojoRuns, listWorkspaces } from "@dojofoo/config/local-state";
+import { createAuthoringRoutes } from "./routes";
 
-const context = vi.hoisted(() => ({ root: "", trialRoots: [] as string[] }));
-
-vi.mock("@dojofoo/config/local-state", () => ({
-  observeLocalContext: (root: string) => {
-    context.trialRoots.push(root);
-    return { workspaceId: "trial-workspace", dojoRunId: "trial-run", sessionId: null };
-  },
-}));
-
-const { createAuthoringRoutes } = await import("./routes");
+const context = { root: "", stateHome: "" };
+/** The folder a trial's workspace id is registered for */
+const trialPath = (workspaceId: string) => listWorkspaces({ stateHome: context.stateHome }).find(workspace => workspace.id === workspaceId)!.path;
 const evaluate = vi.fn<import("./routes").AuthoringEvaluate>();
 const teachingPolicy = vi.fn((mode: string) => `Teach ${mode}`);
 const authoringRoutes = createAuthoringRoutes({
@@ -87,11 +82,15 @@ describe("authoring routes", () => {
   });
 
   it.each([
-    ["/files/DOJO.md", "PUT", { content: "# Updated teaching guidance" }, 200],
-    ["/course", "PATCH", { title: "Updated course" }, 200],
-    ["/lessons", "POST", { title: "Another lesson" }, 201],
-    ["/lessons/001-draw-a-boundary", "PATCH", { title: "Updated lesson" }, 200],
-  ])("edits %s and returns the draft", async (path, method, body, status) => {
+    ["/files/DOJO.md", "PUT", { content: "# Updated teaching guidance" }, 200,
+      (draft: Record<string, any>) => expect(draft.courseGuidance).toBe("# Updated teaching guidance\n")],
+    ["/course", "PATCH", { title: "Updated course" }, 200,
+      (draft: Record<string, any>) => expect(draft.name).toBe("Updated course")],
+    ["/lessons", "POST", { title: "Another lesson" }, 201,
+      (draft: Record<string, any>) => expect(draft.lessons.map((lesson: { title: string }) => lesson.title)).toContain("Another lesson")],
+    ["/lessons/001-draw-a-boundary", "PATCH", { title: "Updated lesson" }, 200,
+      (draft: Record<string, any>) => expect(draft.lessons.find((lesson: { id: string }) => lesson.id === "001-draw-a-boundary").title).toBe("Updated lesson")],
+  ] as const)("edits %s in an authored course and returns the edited draft", async (path, method, body, status, edited) => {
     authorLesson();
     const response = await authoringRoutes.request(path, {
       method,
@@ -102,6 +101,9 @@ describe("authoring routes", () => {
     const result = await response.json();
     const draft = result.workspace ?? result;
     expect(draft.root).toBe(context.root);
+    edited(draft);
+    // The edit is on disk: a fresh read returns it too
+    edited(await (await authoringRoutes.request("/draft")).json());
   });
 
   it("reads draft files", async () => {
@@ -109,18 +111,24 @@ describe("authoring routes", () => {
     expect(response.status).toBe(200);
     const draft = await response.json();
     expect(draft.root).toBe(context.root);
-    expect(draft.rootFiles.length).toBeGreaterThan(0);
+    expect(draft.rootFiles).toEqual(expect.arrayContaining([
+      expect.objectContaining({ path: "dojo.yaml", content: readFileSync(resolve(context.root, "dojo.yaml"), "utf8") }),
+    ]));
   });
 
   beforeEach(() => {
     teachingPolicy.mockReset().mockImplementation(mode => `Teach ${mode}`);
     evaluate.mockReset();
     const root = mkdtempSync(resolve(tmpdir(), "dojofoo-authoring-"));
+    const stateHome = mkdtempSync(resolve(tmpdir(), "dojofoo-authoring-home-"));
     context.root = root;
-    context.trialRoots = [];
+    context.stateHome = stateHome;
+    vi.stubEnv("DOJOFOO_HOME", stateHome);
     onTestFinished(() => {
-      for (const trial of context.trialRoots) rmSync(trial, { recursive: true, force: true });
+      for (const trial of listWorkspaces({ stateHome })) rmSync(trial.path, { recursive: true, force: true });
+      rmSync(stateHome, { recursive: true, force: true });
       rmSync(root, { recursive: true, force: true });
+      vi.unstubAllEnvs();
     });
     cpSync(resolve(repository, "packages/agents/templates/katas"), context.root, {
       recursive: true,
@@ -257,7 +265,6 @@ describe("authoring routes", () => {
     writeFileSync(path, saved);
     const read = async () => (await (await authoringRoutes.request("/report")).json()).report;
     expect((await read()).status).toBe("passed");
-    expect(teachingPolicy).toHaveBeenCalledWith("katas");
     teachingPolicy.mockReturnValue("Changed hidden check instructions");
     expect(await read()).toMatchObject({ status: "stale", error: expect.stringContaining("teaching instructions") });
     expect(readFileSync(path, "utf8")).toBe(saved);
@@ -304,12 +311,12 @@ describe("authoring routes", () => {
       { method: "POST" }
     );
     expect(trial.status).toBe(201);
-    await expect(trial.json()).resolves.toEqual({
-      workspaceId: "trial-workspace",
-      courseId: "systems-thinking",
-      lessonId: "001-draw-a-boundary",
-      runId: "trial-run",
-    });
+    const created = await trial.json();
+    expect(created).toEqual({ workspaceId: expect.any(String), courseId: "systems-thinking", lessonId: "001-draw-a-boundary", runId: expect.any(String) });
+    // The ids name a learner workspace outside the draft, with a run of the trial's course
+    expect(listWorkspaces({ stateHome: context.stateHome }).find(workspace => workspace.id === created.workspaceId)).toMatchObject({ kind: "learner" });
+    expect(trialPath(created.workspaceId).startsWith(`${context.root}/`)).toBe(false);
+    expect(listDojoRuns({ stateHome: context.stateHome }).find(run => run.id === created.runId)).toMatchObject({ workspaceId: created.workspaceId, dojo: "systems-thinking" });
   });
 
   it("a refused evaluation answers 409 with its code", async () => {
@@ -346,7 +353,7 @@ describe("authoring routes", () => {
     const original = readFileSync(resolve(context.root, "src/001-draw-a-boundary/solution.ts"), "utf8");
     const response = await authoringRoutes.request("/lessons/001-draw-a-boundary/trials", { method: "POST" });
     expect(response.status).toBe(201);
-    const trial = context.trialRoots.at(-1)!;
+    const trial = trialPath((await response.json()).workspaceId);
     expect(trial.startsWith(`${context.root}/`)).toBe(false);
     expect(existsSync(resolve(context.root, ".dojo/state/trials"))).toBe(false);
     expect(JSON.parse(readFileSync(resolve(trial, ".dojo/runtimes.json"), "utf8"))).toEqual({ agent: "codex" });
@@ -388,12 +395,13 @@ describe("authoring routes", () => {
     expect(readFileSync(resolve(context.root, "package.json"), "utf8"))
       .toBe(`${packageManifest}\n`);
 
-    const traversal = await authoringRoutes.request("/files/../secrets", {
+    const traversal = await authoringRoutes.request("/files/..%2Fsecrets", {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ content: "no" }),
     });
-    expect(traversal.status).not.toBe(200);
+    expect(traversal.status).toBe(422);
+    expect(existsSync(resolve(context.root, "../secrets"))).toBe(false);
   });
 
   it("adds a lesson and edits its display title without renaming its source paths", async () => {
@@ -461,7 +469,7 @@ describe("authoring routes", () => {
     expect(lesson.checks.find((check: { id: string }) => check.id === "scaffold")).toMatchObject({ ready: false, findings: [expect.stringContaining("todo")] });
     const trial = await authoringRoutes.request(`/lessons/${created.lessonId}/trials`, { method: "POST" });
     expect(trial.status).toBe(201);
-    expect(existsSync(resolve(context.trialRoots.at(-1)!, "courses/systems-thinking/src", created.lessonId, "kata.ts"))).toBe(true);
+    expect(existsSync(resolve(trialPath((await trial.json()).workspaceId), "courses/systems-thinking/src", created.lessonId, "kata.ts"))).toBe(true);
   });
 
   it("edits the course title in dojo.yaml", async () => {

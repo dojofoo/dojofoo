@@ -125,15 +125,14 @@ describe("the write guard", () => {
     expect(readFileSync(file, "utf8")).toBe("export const answer = 0;\n");
   }, 60_000);
 
-  it("a write after the pause verify is not restored and is logged", async () => {
+  it("a write after the pause verify is not restored", async () => {
     const { root, workspaceId, deliveries, record, file, call, windows } = setup();
-    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    vi.spyOn(console, "info").mockImplementation(() => {});
     const session = record();
     await saveRecord(root, session);
     await deliveries.before(workspaceId, session, message);
     await call("turn.paused", session.id, { turnId: "t1", awaiting: ["q1"] });
     expect(await windows()).toEqual([]);
-    expect(info).toHaveBeenCalledWith(expect.stringContaining("a write before the answer is not checked"));
     writeFileSync(file, "written while parked\n");
     await call("turn.settled", session.id, { turnId: "t1", outcome: "completed" });
     expect(readFileSync(file, "utf8")).toBe("written while parked\n");

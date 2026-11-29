@@ -66,16 +66,19 @@ describe("leaving a page", () => {
 
   it("two tabs on one lesson count as one page", async () => {
     const { eve, peer, save, first } = await setup();
-    await save({ status: "paused", turnId: "turn_7" });
+    const paused = await save({ status: "paused", turnId: "turn_7" });
     const [one, two] = [peer(), peer()];
     await presence().join(first, one);
     await presence().join(first, two);
     presence().part(first, one);
-    expect(presence().pending(first)).toBe(false);
     await vi.advanceTimersByTimeAsync(40_000);
     expect(eve.cancels).toEqual([]);
+    // The last tab closing starts the 30-second leave
     presence().part(first, two);
-    expect(presence().pending(first)).toBe(true);
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(eve.cancels).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1_500);
+    await vi.waitFor(() => expect(eve.cancels).toEqual([{ sessionId: paused.id, body: { turnId: "turn_7" } }]));
   });
 
   it("opening another lesson leaves the first at once", async () => {
