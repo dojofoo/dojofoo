@@ -256,11 +256,39 @@ describe("local dojo state", () => {
 
   it("opens an existing version-one database without rebuilding its state", () => {
     const { root, stateHome } = fixture();
-    const first = observeLocalContext(root, { stateHome, now: 100 });
+    const db = new DatabaseSync(resolve(stateHome, "dojofoo.db"));
+    db.exec(`
+      CREATE TABLE workspaces (id TEXT PRIMARY KEY, path TEXT NOT NULL UNIQUE, first_seen_at INTEGER NOT NULL, last_seen_at INTEGER NOT NULL);
+      CREATE TABLE dojo_runs (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id), dojo TEXT NOT NULL,
+        started_at INTEGER NOT NULL, last_seen_at INTEGER NOT NULL, completed_at INTEGER);
+      CREATE INDEX dojo_runs_workspace_dojo ON dojo_runs(workspace_id, dojo, started_at DESC);
+      CREATE TABLE sessions (id TEXT PRIMARY KEY, harness TEXT NOT NULL, native_id TEXT NOT NULL, cwd TEXT, transcript_path TEXT,
+        first_seen_at INTEGER NOT NULL, last_seen_at INTEGER NOT NULL, UNIQUE(harness, native_id));
+      CREATE TABLE events (id TEXT PRIMARY KEY, type TEXT NOT NULL, occurred_at INTEGER NOT NULL, workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+        dojo_run_id TEXT REFERENCES dojo_runs(id), session_id TEXT REFERENCES sessions(id), kata TEXT, data TEXT);
+      CREATE INDEX events_dojo_run ON events(dojo_run_id, occurred_at);
+      PRAGMA user_version = 1;
+    `);
+    db.prepare("INSERT INTO workspaces (id, path, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?)").run("existing-workspace", root, 50, 50);
+    db.prepare("INSERT INTO dojo_runs (id, workspace_id, dojo, started_at, last_seen_at, completed_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run("existing-run", "existing-workspace", "effect-ts", 50, 50, null);
+    db.prepare("INSERT INTO sessions (id, harness, native_id, cwd, transcript_path, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run("existing-session", "codex", "thread-1", root, null, 50, 50);
+    db.close();
 
-    expect(observeLocalContext(root, { stateHome, now: 200 })).toEqual(first);
-    expect(listWorkspaces({ stateHome })).toHaveLength(1);
-    expect(listDojoRuns({ stateHome })).toHaveLength(1);
+    const context = observeLocalContext(root, { stateHome, now: 100 });
+
+    expect(context).toEqual({ workspaceId: "existing-workspace", dojoRunId: "existing-run", sessionId: null });
+    expect(listWorkspaces({ stateHome })).toEqual([{ id: "existing-workspace", path: root, firstSeenAt: 50, lastSeenAt: 100, kind: null }]);
+    expect(listDojoRuns({ stateHome })).toEqual([{
+      id: "existing-run", workspaceId: "existing-workspace", dojo: "effect-ts", startedAt: 50, lastSeenAt: 100, completedAt: null,
+    }]);
+    expect(listSessions({ stateHome })).toEqual([expect.objectContaining({
+      id: "existing-session", harness: "codex", nativeId: "thread-1", ownership: "external", harnessSessionId: null, lifecycleState: null,
+    })]);
+    const version = new DatabaseSync(resolve(stateHome, "dojofoo.db"));
+    expect(version.prepare("PRAGMA user_version").get()).toEqual({ user_version: 3 });
+    version.close();
   });
 
   const kindOf = (root: string, stateHome: string) => listWorkspaces({ stateHome }).find(workspace => workspace.path === root)?.kind;

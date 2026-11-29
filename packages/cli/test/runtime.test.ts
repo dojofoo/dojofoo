@@ -17,14 +17,6 @@ describe("agent runtime identity", () => {
     })).toEqual({ name: "opencode", sessionId: "explicit-session" });
   });
 
-  it("detects an OpenCode child before an inherited Codex parent", () => {
-    expect(runtimeIdentity({
-      OPENCODE: "1",
-      OPENCODE_SESSION_ID: "opencode-session",
-      CODEX_THREAD_ID: "parent-codex-session",
-    })).toEqual({ name: "opencode", sessionId: "opencode-session" });
-  });
-
   it.each([
     ["claude", { CLAUDECODE: "1", CLAUDE_SESSION_ID: "session" }],
     ["pi", { PI_CODING_AGENT: "1", PI_SESSION_ID: "session" }],

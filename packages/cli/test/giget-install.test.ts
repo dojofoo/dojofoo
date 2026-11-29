@@ -3,11 +3,12 @@ import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const acquisition = vi.hoisted(() => ({ version: "0.0.1", calls: [] as string[] }));
+// The download is the boundary: giget writes the repository's files into the staging directory it is given
+const acquisition = vi.hoisted(() => ({ version: "0.0.1", downloads: [] as string[] }));
 
-vi.mock("../src/source-acquisition", () => ({
-  acquireRemoteDojo: vi.fn(async (source: string, _type: string, directory: string) => {
-    acquisition.calls.push(source);
+vi.mock("giget", () => ({
+  downloadTemplate: vi.fn(async (source: string, { dir: directory }: { dir: string }) => {
+    acquisition.downloads.push(source);
     mkdirSync(resolve(directory, "katas", "001-first"), { recursive: true });
     writeFileSync(resolve(directory, "dojo.yaml"), [
       "mode: katas",
@@ -33,9 +34,8 @@ vi.mock("../src/source-acquisition", () => ({
     writeFileSync(resolve(directory, "LICENSE"), "Fixture license\n");
     writeFileSync(resolve(directory, ".gitignore"), ".env*\n!.env.example\n");
     writeFileSync(resolve(directory, ".env.local"), "FAKE_FIXTURE=do-not-install\n");
-    return directory;
+    return { dir: directory, source };
   }),
-  gigetLocator: (source: string) => source,
 }));
 
 import { add } from "../src/commands/add";
@@ -81,7 +81,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   acquisition.version = "0.0.1";
-  acquisition.calls.length = 0;
+  acquisition.downloads.length = 0;
   delete process.env.DOJOFOO_HOME;
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
@@ -111,7 +111,7 @@ describe("Giget-backed dojo lifecycle", () => {
     expect(() => readFileSync(resolve(dojo, "KYOSHI.md"))).toThrow();
     expect(() => readFileSync(resolve(dojo, ".env.local"))).toThrow();
     expect(readFileSync(resolve(dojo, ".dojo/sensei/instructions.md"), "utf8")).toContain("sensei guidance");
-    expect(acquisition.calls).toEqual(["example/remote-dojo"]);
+    expect(acquisition.downloads).toEqual(["gh:example/remote-dojo"]);
     expect(readInstalledSource(dojo)).toMatchObject({
       type: "github",
       locator: "example/remote-dojo",
@@ -124,7 +124,7 @@ describe("Giget-backed dojo lifecycle", () => {
 
     acquisition.version = "0.0.2";
     await update(root, ["remote-dojo"]);
-    expect(acquisition.calls).toEqual(["example/remote-dojo", "example/remote-dojo"]);
+    expect(acquisition.downloads).toEqual(["gh:example/remote-dojo", "gh:example/remote-dojo"]);
     expect(readFileSync(resolve(dojo, "dojo.yaml"), "utf8")).toContain("version: 0.0.2");
 
     remove(root, ["remote-dojo"]);

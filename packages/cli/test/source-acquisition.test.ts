@@ -17,8 +17,7 @@ describe("Giget dojo acquisition", () => {
   });
 
   it("downloads into caller-owned staging without installing dependencies", async () => {
-    await expect(acquireRemoteDojo("dojofoo/starter-kata", "github", "/tmp/staged-dojo"))
-      .resolves.toBe("/tmp/staged-dojo");
+    await acquireRemoteDojo("dojofoo/starter-kata", "github", "/tmp/staged-dojo");
     expect(downloadTemplate).toHaveBeenCalledWith("gh:dojofoo/starter-kata", {
       dir: "/tmp/staged-dojo",
       force: false,

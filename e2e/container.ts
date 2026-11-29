@@ -1,6 +1,9 @@
 import { spawnSync, execSync } from "node:child_process";
 
 const CONTAINER = "dojocho-e2e";
+
+/** The repository's built CLI, which the container sees under /workspace: run `pnpm --filter dojofoo build` first. */
+export const CLI = "node /workspace/packages/cli/dist/index.js";
 const DEFAULT_TIMEOUT_MS = 110_000;
 
 function ensureRunning(): void {

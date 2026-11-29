@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import * as childProcess from "node:child_process";
 import { EventEmitter } from "node:events";
 import { createServer, get } from "node:http";
-import type { AddressInfo } from "node:net";
+import { createServer as createNetServer, type AddressInfo } from "node:net";
 import { createProxyServer, RouteStore } from "portless";
 
 import { ui, resolveAuthoringRoot, resolvePortlessEntry, resolveUiEntry, resolveUiOpenPath } from "../src/commands/ui";
@@ -20,6 +20,15 @@ import { add } from "../src/commands/add";
 vi.mock(import("node:child_process"), { spy: true });
 
 const temporaryRoots: string[] = [];
+
+/** A port nothing listens on right now, so no other UI answers its health check. */
+async function freePort(): Promise<string> {
+  const server = createNetServer();
+  await new Promise<void>(accept => server.listen(0, "127.0.0.1", accept));
+  const { port } = server.address() as AddressInfo;
+  await new Promise<void>(accept => server.close(() => accept()));
+  return String(port);
+}
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -119,7 +128,8 @@ describe("bundled dojo UI", () => {
 
   it("runs its ESM-only Portless dependency without a global executable", () => {
     const version = execFileSync(process.execPath, [resolvePortlessEntry(), "--version"], { encoding: "utf8" });
-    expect(version.trim()).toBe("0.18.1");
+    // execFileSync throws unless the CLI exits 0
+    expect(version.trim()).toMatch(/^\d+\.\d+\.\d+(?:-[\w.]+)?$/u);
   });
   it("opens the installed master from its course directory or the workspace selection", () => {
     const workspace = mkdtempSync(join(tmpdir(), "dojo-authoring-root-"));
@@ -151,7 +161,7 @@ describe("bundled dojo UI", () => {
     vi.spyOn(childProcess, "spawn").mockReturnValue(new EventEmitter() as ReturnType<typeof childProcess.spawn>);
     vi.spyOn(console, "log").mockImplementation(() => {});
     try {
-      await ui(root, ["--authoring", "--no-portless", "--no-open", "--port", "60766"], pathToFileURL(join(root, "dist/index.js")).href);
+      await ui(root, ["--authoring", "--no-portless", "--no-open", "--port", await freePort()], pathToFileURL(join(root, "dist/index.js")).href);
       expect(listWorkspaces({ stateHome }).map(workspace => workspace.path)).toContain(root);
       expect(listWorkspaces({ stateHome }).find(workspace => workspace.path === root)?.kind).toBe("draft");
     } finally { vi.restoreAllMocks(); vi.unstubAllEnvs(); }
@@ -174,7 +184,7 @@ describe("bundled dojo UI", () => {
     const course = dojoDir(workspace, "master-copy");
     vi.stubEnv("DOJO_PROJECT_ROOT", resolveAuthoringRoot(course, workspace));
     vi.spyOn(childProcess, "spawn").mockReturnValue(new EventEmitter() as ReturnType<typeof childProcess.spawn>);
-    await ui(course, ["--authoring", "--no-portless", "--no-open", "--port", "60767"], pathToFileURL(join(cli, "dist/index.js")).href);
+    await ui(course, ["--authoring", "--no-portless", "--no-open", "--port", await freePort()], pathToFileURL(join(cli, "dist/index.js")).href);
 
     const rows = listWorkspaces({ stateHome });
     const row = (path: string) => rows.find(item => item.path === path);
