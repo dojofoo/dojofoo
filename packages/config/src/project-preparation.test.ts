@@ -7,7 +7,7 @@ import {
   prepareProject,
   prepareWorkspace,
   type ProjectPreparationRunner,
-} from "@dojofoo/config/project-preparation";
+} from "./project-preparation";
 
 const temporaryPaths: string[] = [];
 

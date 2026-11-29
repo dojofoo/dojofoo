@@ -18,6 +18,7 @@ const tasks = [
   "pnpm --filter @dojofoo/api openapi:check",
   "pnpm --filter @dojofoo/api test",
   "pnpm --filter dojofoo test",
+  "pnpm --filter @dojofoo/config test",
   "pnpm --filter @dojofoo/protocol test",
   "pnpm lint:names",
 ];

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync, realpathSync } from "node:fs";
 import { createSecureContext } from "node:tls";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { execFileSync } from "node:child_process";
 import * as childProcess from "node:child_process";
@@ -11,7 +11,7 @@ import { createServer, get } from "node:http";
 import { createServer as createNetServer, type AddressInfo } from "node:net";
 import { createProxyServer, RouteStore } from "portless";
 
-import { ui, resolveAuthoringRoot, resolvePortlessEntry, resolveUiEntry, resolveUiOpenPath } from "../src/commands/ui";
+import { ui, resolveAuthoringRoot, resolvePortlessEntry } from "../src/commands/ui";
 import { bareOpensUi } from "../src/commands/root";
 import { listWorkspaces, observeLocalContext, observeWorkspacePath } from "@dojofoo/config/local-state";
 import { dojoDir } from "@dojofoo/config";
@@ -126,11 +126,13 @@ describe("bundled dojo UI", () => {
     expect(spawned).not.toHaveBeenCalled();
   });
 
+  // The Portless CLI adapter: `ui` starts the shared proxy with this entry when none runs, and no test may start a real one
   it("runs its ESM-only Portless dependency without a global executable", () => {
     const version = execFileSync(process.execPath, [resolvePortlessEntry(), "--version"], { encoding: "utf8" });
     // execFileSync throws unless the CLI exits 0
     expect(version.trim()).toMatch(/^\d+\.\d+\.\d+(?:-[\w.]+)?$/u);
   });
+  // Kept at the helper: only the CLI's entry point (src/index.ts) calls it, as it reads process.argv on import
   it("opens the installed master from its course directory or the workspace selection", () => {
     const workspace = mkdtempSync(join(tmpdir(), "dojo-authoring-root-"));
     temporaryRoots.push(workspace);
@@ -144,11 +146,6 @@ describe("bundled dojo UI", () => {
     expect(resolveAuthoringRoot(course, workspace)).toBe(course);
     expect(resolveAuthoringRoot(workspace, workspace)).toBe(other);
   });
-  it("opens authoring inside the same Portless UI", () => {
-    expect(resolveUiOpenPath(["--authoring"])).toBe("/authoring");
-    expect(resolveUiOpenPath([])).toBe("");
-  });
-
   it("registers a standalone authoring course before opening its UI", async () => {
     const root = mkdtempSync(join(tmpdir(), "dojo-authoring-registration-"));
     const stateHome = mkdtempSync(join(tmpdir(), "dojo-authoring-registration-home-"));
@@ -159,9 +156,12 @@ describe("bundled dojo UI", () => {
     mkdirSync(join(root, "dist/ui/server"), { recursive: true });
     writeFileSync(join(root, "dist/ui/server/index.mjs"), "// fixture");
     vi.spyOn(childProcess, "spawn").mockReturnValue(new EventEmitter() as ReturnType<typeof childProcess.spawn>);
-    vi.spyOn(console, "log").mockImplementation(() => {});
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const port = await freePort();
     try {
-      await ui(root, ["--authoring", "--no-portless", "--no-open", "--port", await freePort()], pathToFileURL(join(root, "dist/index.js")).href);
+      await ui(root, ["--authoring", "--no-portless", "--no-open", "--port", port], pathToFileURL(join(root, "dist/index.js")).href);
+      // Authoring opens inside the same UI
+      expect(log.mock.calls).toEqual([[`Go to http://localhost:${port}/authoring`]]);
       expect(listWorkspaces({ stateHome }).map(workspace => workspace.path)).toContain(root);
       expect(listWorkspaces({ stateHome }).find(workspace => workspace.path === root)?.kind).toBe("draft");
     } finally { vi.restoreAllMocks(); vi.unstubAllEnvs(); }
@@ -195,18 +195,6 @@ describe("bundled dojo UI", () => {
     // The copy's own identity: .dojo/instance.json was not copied from the source
     expect(new Set(rows.map(item => item.id)).size).toBe(3);
     expect(personaForKind(row(course)!.kind!)).toBe("kyoshi");
-  });
-
-  it("resolves the production server from an installed CLI package", () => {
-    const root = mkdtempSync(join(tmpdir(), "dojo-packed-ui-"));
-    temporaryRoots.push(root);
-    mkdirSync(resolve(root, "dist"), { recursive: true });
-    mkdirSync(resolve(root, "dist/ui/server"), { recursive: true });
-    writeFileSync(resolve(root, "dist/ui/server/index.mjs"), "// bundled server");
-
-    const cliModuleUrl = pathToFileURL(resolve(root, "dist/index.js")).href;
-
-    expect(resolveUiEntry(cliModuleUrl)).toBe(resolve(root, "dist/ui/server/index.mjs"));
   });
 });
 
@@ -293,6 +281,7 @@ describe("a dojofoo UI that is already running", () => {
     } finally { await proxy.close(); await running.close(); }
   });
 
+  // The server it starts is the one bundled beside the installed CLI's dist/index.js
   it("of another version is replaced by a server that reports this version", async () => {
     const { root, moduleUrl, spawn } = cli();
     const running = await runningUi({ version: "1.2.2" });
@@ -322,6 +311,7 @@ describe("a dojofoo UI that is already running", () => {
   });
 });
 
+// Kept at the helper: only the CLI's entry point (src/index.ts) calls it, with process.argv and the terminal's TTY state on import
 describe("bare dojofoo", () => {
   it("opens bare invocation and preserves explicit command and flag handling", () => {
     expect(bareOpensUi([], true)).toBe(true);
