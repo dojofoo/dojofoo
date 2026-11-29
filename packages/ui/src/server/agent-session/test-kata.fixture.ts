@@ -34,9 +34,9 @@ export function kataWorkspace(roots: string[], eve: AgentEndpoint, secret = "b".
   const workspaceId = observeWorkspacePath(root, { kind: "learner" });
   const local = createLocalAgentRuntime({ runtime: async () => ({ start: async () => ({ url: eve.baseUrl, secret }), close: async () => {} }) });
   const messages: Array<{ key: PageKey; message: PageMessage }> = [];
-  // Every page notification is recorded, and still reaches the page sockets the test opened
+  // Every page notification is recorded, and still reaches the page sockets the test opened; with none open it becomes a notice
   const hub = presence();
-  setPageSink((key, message) => { messages.push({ key, message }); hub.send(key, message.method, message.params); return true; });
+  setPageSink((key, message) => { messages.push({ key, message }); return hub.send(key, message.method, message.params); });
   const file = resolve(root, "katas", "001-first", "solution.ts");
   // The learner's copy of the first lesson, as its scaffold wrote it
   mkdirSync(resolve(root, "katas", "001-first"), { recursive: true });

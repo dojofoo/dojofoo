@@ -5,7 +5,6 @@ import { afterEach, expect, it, vi } from "vitest";
 import { LAUNCH_TOKEN_HEADER } from "@dojofoo/harness/api";
 import { observeWorkspacePath } from "@dojofoo/config/local-state";
 import { app } from "./app";
-import { launchToken } from "./launch-token";
 
 const temporaryPaths: string[] = [];
 afterEach(() => {
@@ -14,6 +13,8 @@ afterEach(() => {
 });
 
 const tokenRequest = (headers: Record<string, string> = {}) => app.fetch(new Request("http://localhost/api/control/launch-token", { headers }));
+/** The token this server hands its own page */
+const launchToken = async () => (await (await tokenRequest({ "Sec-Fetch-Site": "same-origin" })).json() as { token: string }).token;
 
 it("serves one token per process with no-store", async () => {
   const first = await tokenRequest({ "Sec-Fetch-Site": "same-origin" });
@@ -21,7 +22,6 @@ it("serves one token per process with no-store", async () => {
   expect(first.headers.get("cache-control")).toBe("no-store");
   const { token } = await first.json() as { token: string };
   expect(token).toMatch(/^[\w-]{43}$/u);
-  expect(token).toBe(launchToken());
   expect(await (await tokenRequest({ Origin: "http://localhost" })).json()).toEqual({ token });
 });
 
@@ -29,7 +29,7 @@ it("refuses to hand the token to another site", async () => {
   for (const headers of [{ Origin: "https://attacker.example" }, { "Sec-Fetch-Site": "cross-site" }, { "Sec-Fetch-Site": "same-site" }] as Array<Record<string, string>>) {
     const response = await tokenRequest(headers);
     expect(response.status).toBe(403);
-    expect(JSON.stringify(await response.json())).not.toContain(launchToken());
+    expect(JSON.stringify(await response.json())).not.toContain(await launchToken());
   }
 });
 
@@ -51,7 +51,7 @@ it("the mounted select route refuses an earlier launch's token", async () => {
   expect(await stale.json()).toEqual({ error: "launch_token_invalid", message: "This page's launch token is out of date." });
   expect(JSON.parse(readFileSync(resolve(root, ".dojo", "runtimes.json"), "utf8")).agent).toBe("codex");
 
-  const current = await select(launchToken());
+  const current = await select(await launchToken());
   expect(current.status).toBe(200);
   expect(await current.json()).toMatchObject({ id: "opencode", selected: true });
   expect(JSON.parse(readFileSync(resolve(root, ".dojo", "runtimes.json"), "utf8")).agent).toBe("opencode");

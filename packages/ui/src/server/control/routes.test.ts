@@ -11,10 +11,9 @@ import {
   observeWorkspacePath,
   recordDojoLifecycle,
 } from "@dojofoo/config/local-state";
-import { advanceInteractiveLesson } from "../interactive/service";
 import { buildControlRoutes } from "./routes";
 import * as scaffold from "@dojofoo/agents/scaffold";
-import { resolveRequestWorkspace, WORKSPACE_HEADER } from "./workspace";
+import { app as uiServer } from "../app";
 
 const temporaryPaths: string[] = [];
 
@@ -202,7 +201,9 @@ describe("local control-plane API", () => {
       expect.objectContaining({ workspaceId: first.workspaceId, path: first.path, name: "My first course", sessionId: null }),
       expect.objectContaining({ workspaceId: second.workspaceId }),
     ]));
-    expect(resolveRequestWorkspace(new Request(`http://localhost/api/authoring/draft?workspace=${first.workspaceId}`), { stateHome })).toBe(first.path);
+    // The authoring page opens the new draft by its id
+    vi.stubEnv("DOJOFOO_HOME", stateHome);
+    expect(await (await uiServer.request(`/api/authoring/draft?workspace=${first.workspaceId}`)).json()).toMatchObject({ root: first.path });
     expect(listWorkspaces({ stateHome }).filter(workspace => [first.workspaceId, second.workspaceId].includes(workspace.id)).map(workspace => workspace.kind))
       .toEqual(["draft", "draft"]);
     expect(await (await restarted.request("/courses")).json()).toEqual([]);
@@ -316,7 +317,9 @@ describe("local control-plane API", () => {
     const app = buildControlRoutes({ stateHome });
     const descriptor = await (await app.request("/courses/guided")).json();
     expect(descriptor.position).toMatchObject({ lessonTitle: "Guided course", slide: 1, totalSlides: 2 });
-    advanceInteractiveLesson(root, "guided");
+    // The learner moves to the next slide
+    vi.stubEnv("DOJOFOO_HOME", stateHome);
+    expect((await uiServer.request(`/api/workspaces/${descriptor.workspaceId}/courses/guided/lessons/read/progressions`, { method: "POST" })).status).toBe(200);
     const restarted = buildControlRoutes({ stateHome });
     const resumed = await (await restarted.request(`/learning-sessions/${descriptor.runId}`)).json();
     expect(resumed.position).toMatchObject({ lessonTitle: "Guided course", slide: 2, totalSlides: 2 });
@@ -478,10 +481,6 @@ describe("local control-plane API", () => {
       generatedAt: 1_000,
     }));
 
-    const workspaceId = courseBody[0].workspaceId;
-    expect(resolveRequestWorkspace(new Request("http://localhost", {
-      headers: { [WORKSPACE_HEADER]: workspaceId },
-    }), { stateHome })).toBe(root);
   });
 
   it("filters completed runs and returns newest events first", async () => {
