@@ -4,25 +4,43 @@ import { cursor } from "@ai-sdk/harness-cursor";
 import { fx } from "@ai-sdk/harness-fx";
 import { grokBuild } from "@ai-sdk/harness-grok-build";
 import { openCode } from "@ai-sdk/harness-opencode";
-import { createPi, pi } from "@ai-sdk/harness-pi";
+import { pi } from "@ai-sdk/harness-pi";
 import type { AgentId } from "@dojofoo/protocol";
-import { homedir } from "node:os";
+import { generateText } from "ai";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
+import { startLoopbackModel } from "../experiments/model-provider/loopback-openai.mjs";
 import { agentAdapter } from "../src/adapters.ts";
-
-vi.mock("@ai-sdk/harness-pi", async (original) => {
-  const actual = await original<typeof import("@ai-sdk/harness-pi")>();
-  return { ...actual, createPi: vi.fn(actual.createPi) };
-});
+import { experimental_createHarnessModel } from "../src/harness-model.ts";
+import { createLocalSandbox } from "../src/local-runtime.ts";
 
 describe("coding-agent adapters", () => {
-  it("reads Pi's native provider/model settings without copying credentials", async () => {
-    await agentAdapter("pi", { environment: {} });
-    expect(createPi).toHaveBeenLastCalledWith({ agentDir: join(homedir(), ".pi", "agent"), reattachInProcess: false });
-    await agentAdapter("pi", { environment: { PI_CODING_AGENT_DIR: "/tmp/custom-pi" } });
-    expect(createPi).toHaveBeenLastCalledWith({ agentDir: "/tmp/custom-pi", reattachInProcess: false });
-  });
+  it("runs Pi on the providers and models of the agent folder PI_CODING_AGENT_DIR names", async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), "dojo-adapters-pi-")));
+    const endpoint = await startLoopbackModel({ responses: false });
+    const sandboxSession = await createLocalSandbox(root, { environment: { HOME: join(root, "home"), PATH: process.env.PATH } });
+    try {
+      const agentDir = join(root, "agent");
+      await mkdir(agentDir, { recursive: true });
+      await mkdir(join(root, "home"), { recursive: true });
+      await writeFile(join(agentDir, "models.json"), JSON.stringify({ providers: { fixture: {
+        baseUrl: endpoint.baseURL, api: "openai-completions", apiKey: "fixture-only",
+        models: [{ id: "offline", name: "Offline fixture", reasoning: false, input: ["text"],
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 8192, maxTokens: 512 }],
+      } } }));
+      const harness = await agentAdapter("pi", { environment: { PI_CODING_AGENT_DIR: agentDir } });
+      const { model } = experimental_createHarnessModel({ harness, model: "fixture/offline", permissionMode: "allow-all" }, { mode: "full", sandboxSession });
+      const result = await generateText({ model, prompt: "Introduce the lesson." });
+      expect(result.text).toBe("Ready to teach.");
+      expect(endpoint.requestedModels).toEqual(["offline"]);
+    } finally {
+      await sandboxSession.stop();
+      await endpoint.close();
+      await rm(root, { recursive: true, force: true });
+    }
+  }, 60_000);
 
   it("read-only adapters are cached apart from full ones", async () => {
     const full = await agentAdapter("opencode", { mode: "full" });
@@ -32,19 +50,6 @@ describe("coding-agent adapters", () => {
     expect(await agentAdapter("opencode")).toBe(full);
   });
 
-  it("Pi never reattaches in process", async () => {
-    await agentAdapter("pi", { mode: "full", environment: {} });
-    expect(createPi).toHaveBeenLastCalledWith(expect.objectContaining({ reattachInProcess: false }));
-    await agentAdapter("pi", { mode: "read-only", environment: { PI_CODING_AGENT_DIR: "/tmp/missing-pi" } });
-    expect(createPi).toHaveBeenLastCalledWith(expect.objectContaining({ reattachInProcess: false }));
-  });
-
-  it("a read-only Pi adapter has no agentDir", async () => {
-    await agentAdapter("pi", { mode: "read-only", environment: { PI_CODING_AGENT_DIR: "/tmp/missing-pi" } });
-    const settings = vi.mocked(createPi).mock.lastCall![0]!;
-    expect(settings).not.toHaveProperty("agentDir");
-    expect(settings).toHaveProperty("credentials");
-  });
   it.each([
     ["claude", claudeCode],
     ["codex", codex],

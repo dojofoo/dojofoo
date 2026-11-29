@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 // The assembled runtime (patches/eve-local-shutdown@1.0.0-rc.1.patch), as the Kyoshi and Sensei servers run it
 import { installSandboxShutdownHandlers } from "../dist/eve/dist/src/internal/nitro/host/sandbox-shutdown-plugin.js";
 import { trackLocalWorkflowDelivery } from "../dist/eve/dist/src/internal/workflow/local-world-delivery-auth.js";
@@ -17,8 +17,11 @@ function fakeProcess() {
   };
 }
 
+afterEach(() => { vi.useRealTimers(); });
+
 describe("local server shutdown", () => {
   it("exits on SIGTERM only after an in-flight workflow delivery has finished", async () => {
+    vi.useFakeTimers();
     const host = fakeProcess();
     installSandboxShutdownHandlers({ log: () => {}, process: host.process });
     let finish = () => {};
@@ -26,11 +29,29 @@ describe("local server shutdown", () => {
     // kyoshi.host.ask-answer-across-restart): cut short, it stays leased to the dead invocation after a restart
     const delivery = trackLocalWorkflowDelivery(() => new Promise<void>(resolve => { finish = resolve; }));
     host.signal("SIGTERM");
-    await new Promise(resolve => setTimeout(resolve, 300));
+    await vi.advanceTimersByTimeAsync(999);
     expect(host.exits).toEqual([]);
     finish();
     await delivery;
-    await expect.poll(() => host.exits).toEqual([143]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(host.exits).toEqual([143]);
+  });
+
+  it("exits on SIGTERM after 1 s when a delivery is still in flight", async () => {
+    vi.useFakeTimers();
+    const host = fakeProcess();
+    const logged: string[] = [];
+    installSandboxShutdownHandlers({ log: message => { logged.push(message); }, process: host.process });
+    let finish = () => {};
+    const delivery = trackLocalWorkflowDelivery(() => new Promise<void>(resolve => { finish = resolve; }));
+    host.signal("SIGTERM");
+    await vi.advanceTimersByTimeAsync(999);
+    expect(host.exits).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(host.exits).toEqual([143]);
+    expect(logged).toEqual(["eve: workflow deliveries still running at shutdown; continuing exit"]);
+    finish();
+    await delivery;
   });
 
   it("exits on SIGTERM at once when no delivery is in flight", async () => {
@@ -72,8 +93,8 @@ describe("development server close", () => {
       await expect.poll(() => host.held.length).toBe(1);
       let drained: boolean | undefined;
       const drain = host.server.drainWorkflowDeliveries().then(result => { drained = result; });
+      // Refused while the drain waits; the held delivery keeps it waiting
       expect((await host.post(true)).status).toBe(503);
-      await new Promise(resolve => setTimeout(resolve, 300));
       expect(drained).toBeUndefined();
       host.answer();
       expect((await inFlight).status).toBe(200);
@@ -102,9 +123,15 @@ describe("development server close", () => {
     try {
       const inFlight = host.post(true);
       await expect.poll(() => host.held.length).toBe(1);
-      const started = Date.now();
-      expect(await host.server.drainWorkflowDeliveries()).toBe(false);
-      expect(Date.now() - started).toBeGreaterThanOrEqual(900);
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      let drained: boolean | undefined;
+      const drain = host.server.drainWorkflowDeliveries().then(result => { drained = result; });
+      await vi.advanceTimersByTimeAsync(999);
+      expect(drained).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      await drain;
+      expect(drained).toBe(false);
+      vi.useRealTimers();
       host.answer();
       await inFlight;
     } finally {

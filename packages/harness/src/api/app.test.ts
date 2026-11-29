@@ -1,8 +1,8 @@
 import { Client } from "@dojofoo/harness/client";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createAgentApi } from "./app";
 import { startEve, testLaunchToken, testRuntime } from "./fixtures";
-import type { SessionRecord } from "./runtime";
+import { AgentApiError, type SessionRecord } from "./runtime";
 import { LAUNCH_TOKEN_HEADER, launchGuard } from "./launch";
 
 const base = "http://local/api/v1/workspaces/ws-1";
@@ -10,6 +10,7 @@ const base = "http://local/api/v1/workspaces/ws-1";
 let eve: Awaited<ReturnType<typeof startEve>>;
 beforeAll(async () => { eve = await startEve(); }, 120_000);
 afterAll(async () => { await eve?.close(); }, 60_000);
+afterEach(() => { vi.unstubAllGlobals(); });
 
 function setup(options: Parameters<typeof testRuntime>[2] = {}) {
   const runtime = testRuntime(eve ?? { baseUrl: "http://eve.invalid" }, "ws-1", options);
@@ -59,15 +60,17 @@ describe("agents", () => {
     });
   });
 
-  it("starts the selected agent without waiting, and refuses the others", async () => {
-    const { json } = setup();
+  it("starts an agent without waiting: 202 with the runtime's answer", async () => {
+    const { json, runtime } = setup();
+    const calls: unknown[] = [];
+    runtime.start = async (workspaceId, agentId) => {
+      calls.push([workspaceId, agentId]);
+      return { id: "codex", name: "Codex", selected: true, status: "starting" };
+    };
     const started = await json("/agents/codex", "POST");
     expect(started.status).toBe(202);
-    expect(await started.json()).toMatchObject({ id: "codex", status: "starting" });
-    expect(await (await json("/agents/codex")).json()).toMatchObject({ status: "ready" });
-    const refused = await json("/agents/opencode", "POST");
-    expect(refused.status).toBe(409);
-    expect(await refused.json()).toEqual({ error: "agent_unavailable", message: "Only the selected coding agent can start." });
+    expect(await started.json()).toEqual({ id: "codex", name: "Codex", selected: true, status: "starting" });
+    expect(calls).toEqual([["ws-1", "codex"]]);
   });
 
   it("selects a coding agent through the authorized route", async () => {
@@ -93,15 +96,24 @@ describe("agents", () => {
     expect(runtime.selections).toEqual([]);
   });
 
-  it("answers unknown and not-offered agents on select", async () => {
-    const { json } = setup();
-    const headers = { [LAUNCH_TOKEN_HEADER]: testLaunchToken };
-    const unknown = await json("/agents/nope/select", "POST", undefined, headers);
-    expect(unknown.status).toBe(404);
-    expect(await unknown.json()).toMatchObject({ error: "agent_not_found" });
-    const cursor = await json("/agents/cursor/select", "POST", undefined, headers);
-    expect(cursor.status).toBe(409);
-    expect(await cursor.json()).toEqual({ error: "agent_not_offered", message: "Cursor isn't available yet. Choose another coding agent." });
+  it("answers a runtime refusal with its status as { error, message }", async () => {
+    const { json, runtime } = setup();
+    runtime.select = async () => { throw new AgentApiError(409, "agent_not_offered", "Cursor isn't available yet. Choose another coding agent."); };
+    runtime.start = async () => { throw new AgentApiError(409, "agent_unavailable", "Only the selected coding agent can start."); };
+    runtime.models = async () => { throw new AgentApiError(404, "agent_not_found", "This workspace has no such coding agent."); };
+    runtime.sessions.patch = async () => { throw new AgentApiError(409, "turn_paused", "Change the model after Sensei's question is answered."); };
+    const selected = await json("/agents/cursor/select", "POST", undefined, { [LAUNCH_TOKEN_HEADER]: testLaunchToken });
+    expect(selected.status).toBe(409);
+    expect(await selected.json()).toEqual({ error: "agent_not_offered", message: "Cursor isn't available yet. Choose another coding agent." });
+    const started = await json("/agents/opencode", "POST");
+    expect(started.status).toBe(409);
+    expect(await started.json()).toEqual({ error: "agent_unavailable", message: "Only the selected coding agent can start." });
+    const models = await json("/agents/nope/models");
+    expect(models.status).toBe(404);
+    expect(await models.json()).toEqual({ error: "agent_not_found", message: "This workspace has no such coding agent." });
+    const patched = await json("/sessions/s-course", "PATCH", { model: "gpt-5.5" });
+    expect(patched.status).toBe(409);
+    expect(await patched.json()).toEqual({ error: "turn_paused", message: "Change the model after Sensei's question is answered." });
   });
 
   it("answers unknown workspaces and agents with stable error codes", async () => {
@@ -114,15 +126,24 @@ describe("agents", () => {
 });
 
 describe("sessions", () => {
-  it("POST /sessions/default creates on the selected agent with the workspace's persona, ignoring a persona in the body", async () => {
+  it("POST /sessions/default hands the runtime only the schema's fields and returns its answer", async () => {
     const { json, runtime } = setup({ persona: "sensei" });
-    const opened = await json("/sessions/default", "POST", { course: "first", persona: "kyoshi" }, { [LAUNCH_TOKEN_HEADER]: testLaunchToken });
+    const requests: unknown[] = [];
+    const record: SessionRecord = { id: "s1", agent: "codex", persona: "sensei", createdAt: "2026-10-01T00:00:00.000Z", courseId: "first", revision: 0 };
+    runtime.sessions.openDefault = async (workspaceId, request) => {
+      requests.push([workspaceId, request]);
+      return { session: record, rewrite: true, notice: "picked-unavailable" };
+    };
+    const headers = { [LAUNCH_TOKEN_HEADER]: testLaunchToken };
+    const opened = await json("/sessions/default", "POST", { course: "first", lesson: "a", session: "s0", persona: "kyoshi" }, headers);
     expect(opened.status).toBe(200);
-    const { session: record } = await opened.json();
-    expect(record).toMatchObject({ agent: "codex", persona: "sensei", courseId: "first" });
-    expect(runtime.records).toEqual([record]);
-    expect(await (await json(`/sessions/${record.id}`)).json()).toEqual(record);
-  }, 60_000);
+    expect(await opened.json()).toEqual({ session: record, rewrite: true, notice: "picked-unavailable" });
+    expect(requests).toEqual([["ws-1", { course: "first", lesson: "a", session: "s0" }]]);
+    for (const body of [{ course: "" }, { new: false }]) {
+      expect((await json("/sessions/default", "POST", body, headers)).status).toBe(400);
+    }
+    expect(requests).toHaveLength(1);
+  });
 
   it("filters sessions by coding agent and persona, newest first", async () => {
     const { json, runtime } = setup();
@@ -169,42 +190,44 @@ describe("sessions", () => {
     expect(listed.data.find((item: { id: string }) => item.id === "s-lesson")).toMatchObject({ lessonId: "lesson-1", lifecycle: { status: "paused", turnId: "turn-3" } });
   });
 
-  it("PATCH sets the model and raises the revision", async () => {
+  it("PATCH hands the runtime only the fields it was sent and returns its record", async () => {
     const { json, runtime } = setup({ persona: "sensei" });
-    runtime.records.push({ ...senseiRecord, endedAt: undefined, replacedBy: undefined });
+    const changes: unknown[] = [];
+    const record = { ...senseiRecord, model: "gpt-5.5", effort: "high", revision: 3 };
+    runtime.sessions.patch = async (workspaceId, sessionId, change) => { changes.push([workspaceId, sessionId, change]); return record; };
     const patched = await json("/sessions/s-course", "PATCH", { model: "gpt-5.5" });
     expect(patched.status).toBe(200);
-    expect(await patched.json()).toMatchObject({ id: "s-course", model: "gpt-5.5", revision: 3 });
-    expect(runtime.records[0]).toMatchObject({ model: "gpt-5.5", revision: 3 });
-    expect((await json("/sessions/s-course", "PATCH", { model: "" })).status).toBe(400);
-    expect(await (await json("/sessions/missing", "PATCH", { model: "x" })).json()).toEqual({ error: "session_not_found", message: "Session not found." });
+    expect(await patched.json()).toEqual(record);
+    expect((await json("/sessions/s-course", "PATCH", { effort: "high" })).status).toBe(200);
+    expect((await json("/sessions/s-course", "PATCH", { effort: null })).status).toBe(200);
+    expect(changes).toEqual([
+      ["ws-1", "s-course", { model: "gpt-5.5" }],
+      ["ws-1", "s-course", { effort: "high" }],
+      ["ws-1", "s-course", { effort: null }],
+    ]);
   });
 
-  it("PATCH sets the effort alone, keeping the model, and needs a model or an effort", async () => {
+  it("PATCH refuses an empty change with 400 before the runtime sees it, and drops unknown fields", async () => {
     const { json, runtime } = setup({ persona: "sensei" });
-    runtime.records.push({ ...senseiRecord, endedAt: undefined, replacedBy: undefined });
-    const patched = await json("/sessions/s-course", "PATCH", { effort: "high" });
-    expect(patched.status).toBe(200);
-    expect(await patched.json()).toMatchObject({ id: "s-course", model: "gpt-5.4", effort: "high", revision: 3 });
-    expect((await json("/sessions/s-course", "PATCH", {})).status).toBe(400);
-    expect((await json("/sessions/s-course", "PATCH", { effort: "" })).status).toBe(400);
+    const changes: unknown[] = [];
+    runtime.sessions.patch = async (_workspaceId, _sessionId, change) => { changes.push(change); return senseiRecord; };
+    for (const body of [{}, { model: "" }, { effort: "" }]) {
+      const refused = await json("/sessions/s-course", "PATCH", body);
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toEqual({ error: "invalid_request", message: "The request does not match this operation's schema." });
+    }
+    expect(changes).toEqual([]);
+    expect((await json("/sessions/s-course", "PATCH", { model: "gpt-5.5", persona: "kyoshi" })).status).toBe(200);
+    expect(changes).toEqual([{ model: "gpt-5.5" }]);
   });
 
-  it("PATCH refuses a paused session with 409 turn_paused", async () => {
-    const { json, runtime } = setup({ persona: "sensei" });
-    runtime.records.push({ ...senseiRecord, lifecycle: { status: "paused", turnId: "turn-3", updatedAt: "2026-10-04T00:00:03.000Z" } });
-    const refused = await json("/sessions/s-course", "PATCH", { model: "gpt-5.5" });
-    expect(refused.status).toBe(409);
-    expect(await refused.json()).toEqual({ error: "turn_paused", message: "Change the model after Sensei's question is answered." });
-    expect(runtime.records[0]).toMatchObject({ model: "gpt-5.4", revision: 2 });
-  });
-
-  it("lists a coding agent's models in the collection shape", async () => {
-    const { json } = setup();
-    const response = await json("/agents/codex/models");
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ data: [{ id: "fixture-model", name: "Fixture model", efforts: [] }], pagination: { page: 0, perPage: 100, total: 1, hasMore: false } });
-    expect(await (await json("/agents/nope/models")).json()).toMatchObject({ error: "agent_not_found" });
+  it("pages a coding agent's models in the collection shape", async () => {
+    const { json, runtime } = setup();
+    const models = ["a", "b", "c"].map(id => ({ id, name: `Model ${id}`, efforts: [] }));
+    runtime.models = async () => models;
+    expect(await (await json("/agents/codex/models")).json()).toEqual({ data: models, pagination: { page: 0, perPage: 100, total: 3, hasMore: false } });
+    expect(await (await json("/agents/codex/models?per_page=2")).json()).toEqual({ data: models.slice(0, 2), pagination: { page: 0, perPage: 2, total: 3, hasMore: true } });
+    expect(await (await json("/agents/codex/models?page=1&per_page=2")).json()).toEqual({ data: models.slice(2), pagination: { page: 1, perPage: 2, total: 3, hasMore: false } });
   });
 
 });
@@ -232,27 +255,6 @@ describe("the default conversation route", () => {
     const opened = await json("/sessions/default", "POST", { course: "first" }, { [LAUNCH_TOKEN_HEADER]: testLaunchToken });
     expect(await opened.json()).toMatchObject({ rewrite: true, session: { courseId: "first" } });
     expect(runtime.delivered).toEqual([]);
-  }, 60_000);
-
-  it("POST /sessions/default opens a draft's Kyoshi conversation through the fixture runtime", async () => {
-    const { json, runtime, session } = setup();
-    const headers = { [LAUNCH_TOKEN_HEADER]: testLaunchToken };
-    const opened = await (await json("/sessions/default", "POST", {}, headers)).json();
-    expect(opened).toEqual({ session: expect.objectContaining({ agent: "codex", persona: "kyoshi", revision: 0 }), rewrite: true });
-    expect(opened.session).not.toHaveProperty("courseId");
-    expect(runtime.records).toEqual([opened.session]);
-    await vi.waitFor(async () => {
-      const { events } = await session(opened.session.id).snapshot();
-      expect(events.some(event => event.type === "content.completed" && JSON.stringify(event.data).includes("Echo: [dojo:begin-authoring]"))).toBe(true);
-    }, { timeout: 30_000 });
-    // The same conversation again, honouring it when asked; a course is not a draft's
-    expect(await (await json("/sessions/default", "POST", { session: opened.session.id }, headers)).json()).toMatchObject({ session: { id: opened.session.id }, rewrite: false });
-    expect(await (await json("/sessions/default", "POST", {}, headers)).json()).toMatchObject({ session: { id: opened.session.id }, rewrite: true });
-    expect((await json("/sessions/default", "POST", { course: "first" }, headers)).status).toBe(400);
-    // The author's first message names it
-    await (await session(opened.session.id).send("Outline a course about loops")).result();
-    expect(await (await json(`/sessions/${opened.session.id}`)).json()).toMatchObject({ firstMessage: "Outline a course about loops" });
-    expect(runtime.records).toHaveLength(1);
   }, 60_000);
 });
 

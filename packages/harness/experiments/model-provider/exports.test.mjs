@@ -26,9 +26,20 @@ test("the packed package preserves every pinned Eve public entry point", async (
   }
 });
 
-for (const path of ["server", "evals", "skills", "context", "hooks", "tools/bash", "tools/ask_question", "sandbox/provider", "tools/agent"]) {
-  test(`public authoring API /${path} loads without a separate Eve install`, async () => {
+for (const [path, names] of Object.entries({
+  server: ["createDevelopmentServer", "sessions", "startProductionServer"],
+  evals: ["EveEvalTurnFailedError", "defineEval", "defineEvalConfig", "mockModel"],
+  skills: ["defineDynamic", "defineSkill"],
+  context: ["defineState"],
+  hooks: ["defineHook"],
+  "tools/bash": ["bash", "default"],
+  "tools/ask_question": ["askQuestion", "default"],
+  "sandbox/provider": ["SANDBOX_AGENT_ENV", "SandboxSessionGoneError", "SandboxTemplateNotProvisionedError", "defineSandboxProvider"],
+  "tools/agent": ["agent", "agentWithModel", "default"],
+})) {
+  test(`public authoring API /${path} loads its exports without a separate Eve install`, async () => {
     const api = await import(`@dojofoo/harness/${path}`);
-    assert.ok(Object.keys(api).length > 0);
+    assert.deepEqual(Object.keys(api).sort(), [...names].sort());
+    for (const name of names) assert.notEqual(api[name], undefined, name);
   });
 }

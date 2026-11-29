@@ -72,7 +72,7 @@ describe("host port", () => {
     expect(counts.session).toBe(2);
   });
 
-  it("the client times out after 10 s and reports the server's code", async () => {
+  it("the client times out after its timeoutMs and reports the server's code", async () => {
     const handle = server();
     const listener = createServer(async (request, response) => {
       const chunks: Buffer[] = [];
@@ -92,10 +92,9 @@ describe("host port", () => {
       expect(refused).toMatchObject({ status: 422, code: "invalid_request" });
       const wrong = await createHostPortClient({ url, workspaceId: "w1", persona: "sensei", secret: "wrong" }).call("session", "s1", {}).catch(error => error);
       expect(wrong).toMatchObject({ status: 401, code: "host_port_unauthorized" });
-      const started = Date.now();
       const slow = await createHostPortClient({ url: `${url}/slow`, workspaceId: "w1", persona: "sensei", secret, timeoutMs: 200 }).call("session", "s1", {}).catch(error => error);
-      expect(slow).toMatchObject({ code: "host_port_timeout" });
-      expect(Date.now() - started).toBeLessThan(5_000);
+      expect(slow).toBeInstanceOf(HostPortError);
+      expect(slow).toMatchObject({ status: 504, code: "host_port_timeout" });
     } finally {
       listener.closeAllConnections();
       await new Promise(resolve => listener.close(resolve));
@@ -104,20 +103,25 @@ describe("host port", () => {
 
   it("afterAnswer runs after the body is read, once, and not for a stored result", async () => {
     const order: string[] = [];
+    const ran = Promise.withResolvers<void>();
     const handle = createHostPortServer({
       secret: () => secret,
-      handlers: { sensei: { "turn.settled": { mutates: true, handle: () => { order.push("handled"); return hostPortAnswer({ ok: true }, () => { order.push("after"); }); } } } },
+      handlers: { sensei: { "turn.settled": { mutates: true, handle: () => {
+        order.push("handled");
+        return hostPortAnswer({ ok: true }, () => { order.push("after"); ran.resolve(); });
+      } } } },
     });
     const body = { sessionId: "s-after", idempotencyKey: "s-after:t1:settled", input: { turnId: "t1" } };
     const response = await post(handle, "w1/sensei/turn.settled", body);
-    await new Promise(resolve => setTimeout(resolve, 20));
+    // Answered, but its body not read yet
+    await new Promise(setImmediate);
     expect(order).toEqual(["handled"]);
     expect(await response.json()).toEqual({ result: { ok: true } });
-    await new Promise(resolve => setTimeout(resolve, 20));
+    await ran.promise;
     expect(order).toEqual(["handled", "after"]);
     const repeat = await post(handle, "w1/sensei/turn.settled", body);
     expect(await repeat.json()).toEqual({ result: { ok: true } });
-    await new Promise(resolve => setTimeout(resolve, 20));
+    await new Promise(setImmediate);
     expect(order).toEqual(["handled", "after"]);
   });
 });

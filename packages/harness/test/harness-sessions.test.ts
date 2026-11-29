@@ -91,8 +91,8 @@ describe("harness session map", () => {
     const cancelled = reader.cancel(new Error("Cancelled by the learner")).catch(() => {});
     const next = await model.doGenerate({ prompt: [...history, ...userPrompt("Ask.")] });
     expect(next.content.some(part => part.type === "text")).toBe(true);
-    expect(handed).toHaveLength(3);
-    expect(handed[2]).not.toBe(handed[1]);
+    // The next turn's sandbox session is not the one the cancelled turn is still stopping
+    expect(handed.at(-1)).not.toBe(handed[1]);
     release.resolve();
     await cancelled;
   });

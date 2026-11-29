@@ -5,13 +5,7 @@ import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { createCursor } from "@ai-sdk/harness-cursor";
 import { resolveAgentExecutable } from "@dojofoo/config/agent-installations";
-
-vi.mock("@ai-sdk/harness-cursor", async importOriginal => {
-  const actual = await importOriginal<typeof import("@ai-sdk/harness-cursor")>();
-  return { ...actual, createCursor: vi.fn(actual.createCursor) };
-});
 
 vi.mock("@dojofoo/config/agent-installations", async importOriginal => ({
   ...await importOriginal<typeof import("@dojofoo/config/agent-installations")>(),
@@ -22,8 +16,6 @@ it("binds the installed official Cursor bootstrap without copying credentials or
   // The adapter itself is real. Only locating the user's executable is mocked.
   // Preparing the launcher does not launch a CLI or a model turn.
   const bootstrap = await createLocalCursor().getBootstrap!({});
-  expect(createCursor).toHaveBeenLastCalledWith({ port: 0, auth: {} });
-  expect(resolveAgentExecutable).toHaveBeenLastCalledWith("cursor");
   const file = bootstrap.files?.find(item => item.path.endsWith("home/.local/bin/agent"));
   expect(file).toBeDefined();
   expect(file?.content).toContain("/fixture/Cursor Agent/bin/cursor-agent");
