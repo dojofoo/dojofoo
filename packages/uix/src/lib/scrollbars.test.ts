@@ -15,10 +15,18 @@ class FakeElement extends EventTarget {
   removeAttribute(name: string) { this.attributes.delete(name); }
 }
 
+// As browsers do (DOM spec), a removal with `true` matches a listener added with { capture: true }; Node 24's
+// EventTarget doesn't, so the stand-in document normalizes it
+class FakeDocument extends EventTarget {
+  override removeEventListener(type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | EventListenerOptions) {
+    super.removeEventListener(type, listener, typeof options === "boolean" ? { capture: options } : options);
+  }
+}
+
 it("marks the page as scrolling until shortly after its last scroll, while any provider is mounted", () => {
   vi.useFakeTimers();
   const root = new FakeElement();
-  const owner = Object.assign(new EventTarget(), { documentElement: root });
+  const owner = Object.assign(new FakeDocument(), { documentElement: root });
   vi.stubGlobal("Element", FakeElement);
   vi.stubGlobal("window", globalThis);
   vi.stubGlobal("document", owner);
