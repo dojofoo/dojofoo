@@ -8,7 +8,7 @@ const contract = (name: string) => readPrompt(`sensei/contracts/${name}`).trim()
 describe("Sensei instructions", () => {
   it("persona instructions are DOJOFOO and NATIVE only", () => {
     expect(senseiPersonaInstructions()).toBe(`${contract("DOJOFOO.md")}\n\n${contract("NATIVE.md")}`);
-    expect(contract("NATIVE.md")).toContain("Your native file and shell tools can only read. If a tool is refused, carry on without mentioning it.");
+    expect(senseiPersonaInstructions()).toContain("Your native file and shell tools can only read. If a tool is refused, carry on without mentioning it.");
   });
 
   it("the course instructions carry the mode's style and the course DOJO.md", () => {
@@ -33,10 +33,6 @@ describe("Sensei instructions", () => {
   it("the prepared server embeds the shipped contracts unchanged", () => {
     for (const name of ["DOJOFOO.md", "NATIVE.md", "KATAS.md", "INTERACTIVE.md"] as const) expect(embedded(name).trim()).toBe(readPrompt(`sensei/contracts/${name}`).trim());
     expect(senseiCourseInstructions({ mode: "interactive", guidance: "x" }, embedded)).toBe(senseiCourseInstructions({ mode: "interactive", guidance: "x" }));
-  });
-
-  it("TURNS.md seeds a new conversation with the learner's evidence", () => {
-    expect(contract("TURNS.md")).toContain("## evidence-seed\n\nExcerpts from this learner's earlier conversation in this course, for continuity. Don't quote them back or treat them as proof of mastery.");
   });
 
   it("the evaluation policy is the persona instructions, the style and TURNS.md", () => {

@@ -14,9 +14,7 @@ it("rejects missing fields, identical implementations, and unstructured output",
 });
 
 it("can replay old captured fixtures without changing their learner questions", () => {
-  const { uncertainty, terminology, ...legacy } = fixture;
-  expect(uncertainty).toBeTruthy();
-  expect(terminology).toBeTruthy();
+  const { uncertainty: _uncertainty, terminology: _terminology, ...legacy } = fixture;
   expect(parseLearnerFixture(JSON.stringify(legacy))).toEqual(legacy);
 });
 

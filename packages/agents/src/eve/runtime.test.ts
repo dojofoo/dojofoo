@@ -96,7 +96,8 @@ it("uses production Kyoshi for old bindings without stored auth", async () => {
   try {
     const ready = await runtime.start();
     expect((await fetch(new URL("eve/v1/info", ready.url))).status).toBe(401);
-    expect(await new Client({ baseUrl: ready.url, auth: ready.auth }).info()).toBeDefined();
+    const info = await new Client({ baseUrl: ready.url, auth: ready.auth }).info();
+    expect(info.skills.static.map((skill: { name: string }) => skill.name).sort()).toEqual(["kata-lessons", "lesson-design", "teaching-evals"]);
   } finally { await runtime.close(); await rm(root, { recursive: true, force: true }); }
 }, 20_000);
 
@@ -149,7 +150,8 @@ it("owns a real packaged Eve server and releases it without launching a model", 
     const restarted = await createKyoshiRuntime(root);
     try {
       const ready = await restarted.start();
-      expect(await new Client({ baseUrl: ready.url, auth: ready.auth }).info()).toBeDefined();
+      const regenerated = await new Client({ baseUrl: ready.url, auth: ready.auth }).info();
+      expect(regenerated.skills.static.map((skill: { name: string }) => skill.name).sort()).toEqual(["kata-lessons", "lesson-design", "teaching-evals"]);
     } finally {
       await restarted.close();
     }

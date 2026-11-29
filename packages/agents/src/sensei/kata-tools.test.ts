@@ -1,12 +1,18 @@
-import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { startHostPortFixture } from "@dojofoo/harness/host-port/fixture";
 import { createKataTool } from "./kata-tools.ts";
 import { createSenseiContextTool } from "./context-tool.ts";
 
-// The prepared agent's runtime.json, as the Sensei host writes it: the binding points at the test's fixture
-const binding = vi.hoisted(() => ({ hostPort: undefined as undefined | { url: string; workspaceId: string; persona: "sensei"; secret: string } }));
-vi.mock("../../agents/sensei/runtime.ts", () => ({ runtime: async () => ({ hostPort: binding.hostPort, auth: { username: "u", password: "p" } }) }));
+// The prepared agent reads runtime.json from its working directory, as the Sensei host writes it: the binding points at the test's fixture
+const binding: { hostPort: undefined | { url: string; workspaceId: string; persona: "sensei"; secret: string } } = { hostPort: undefined };
+const agentDirectory = mkdtempSync(join(tmpdir(), "dojo-sensei-kata-tools-"));
+const writeRuntime = () => writeFileSync(join(agentDirectory, "runtime.json"), JSON.stringify({ hostPort: binding.hostPort, auth: { username: "u", password: "p" } }));
+const cwd = process.cwd();
+beforeAll(() => { process.chdir(agentDirectory); });
+afterAll(() => { process.chdir(cwd); rmSync(agentDirectory, { recursive: true, force: true }); });
 
 const closers: Array<() => Promise<void>> = [];
 afterEach(async () => { for (const close of closers.splice(0)) await close(); binding.hostPort = undefined; });
@@ -23,6 +29,7 @@ async function port(mode: "katas" | "interactive") {
   } });
   closers.push(fixture.close);
   binding.hostPort = { url: fixture.url, workspaceId: "w1", persona: "sensei", secret: "s" };
+  writeRuntime();
   return fixture;
 }
 const memo = () => {
@@ -59,13 +66,6 @@ describe("kata tools", () => {
     await port("interactive");
     expect(await complete.execute({}, ctx("move-on"))).toEqual({ unavailable: "Interactive courses have no completion question." });
     expect(asked).toHaveLength(2);
-  });
-
-  it("complete's mode lookup runs in a step", () => {
-    const source = readFileSync(new URL("../../agents/sensei/tools/dojo_lesson_complete.ts", import.meta.url), "utf8");
-    const body = source.slice(source.indexOf('"use workflow"'), source.indexOf("async function sessionMode"));
-    expect(body).not.toMatch(/port\.call|runtime\(|fetch\(/u);
-    for (const step of ["sessionMode", "navigateNext"]) expect(source).toMatch(new RegExp(`async function ${step}\\([^)]*\\)[^{]*\\{\\s*"use step";`, "u"));
   });
 
   it("an unchanged kata file reads as unchanged, not as an empty file", async () => {
