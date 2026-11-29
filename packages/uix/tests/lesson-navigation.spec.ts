@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { painted } from "./probes";
 
 const story = "/iframe.html?id=components-organisms-app-shell--lesson-links-and-previews&viewMode=story";
 test("completed links and upcoming previews retain their separate capabilities", async ({ page }) => {
@@ -12,7 +13,7 @@ test("completed links and upcoming previews retain their separate capabilities",
   await expect(next).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByText("Preview an upcoming goal.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Current lesson/ })).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator(".ui-as-side__children").filter({ has: page.getByText("The current goal.", { exact: true }) })).toHaveCSS("height", "0px");
+  await expect.poll(() => painted(page.getByText("The current goal.", { exact: true }))).toBe(false);
   await expect(page.getByRole("status")).toHaveText("");
   await previous.click();
   await expect(page.getByRole("status")).toHaveText("past:1");

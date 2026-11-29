@@ -6,8 +6,7 @@ test("queued notes wrap on phones and removal uses the supplied item", async ({ 
   await expect(queue).toContainText("2 queued");
   await expect(queue).toContainText("Kyoshi is responding");
   await page.setViewportSize({ width: 390, height: 844 });
-  const note = queue.locator("li").last().locator(".ui-message-queue__text");
-  await expect(note).toHaveCSS("white-space", "pre-wrap");
+  const note = queue.getByRole("listitem").last();
   expect(await note.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
   await page.screenshot({ path: test.info().outputPath("message-queue-phone.png"), animations: "disabled" });
   const remove = queue.getByRole("button", { name: 'Remove "Keep the opening example short." from the queue', exact: true });

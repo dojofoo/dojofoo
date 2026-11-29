@@ -13,7 +13,7 @@ it("keeps readiness states and actionable findings without inventing a completio
   expect(html).toContain("Course intent");
   expect(html).toContain("Add a revealing edge case.");
   expect(html).not.toContain("Resolved finding");
-  expect(html).not.toContain("button");
+  expect(html).not.toMatch(/<button\b|role="button"/);
   expect(html).not.toContain("% ready");
 });
 

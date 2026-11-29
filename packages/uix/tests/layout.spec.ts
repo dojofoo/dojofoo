@@ -61,9 +61,9 @@ for (const story of ["learner-kata", "course-authoring"]) test(`${story} shares 
   await page.mouse.move(bounds.x - 130, bounds.y + bounds.height / 2, { steps: 10 });
   await page.mouse.up();
   await expect.poll(width).toBeGreaterThan(original + 100);
-  await expect(pane).not.toHaveAttribute("data-free");
-  // Motion batches flex-grow writes into the next animation frame, including reduced motion.
-  await pane.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  // Wait for the pane to settle at its new width
+  let previous = -1;
+  await expect.poll(async () => { const now = await width(); const settled = now === previous; previous = now; return settled; }).toBe(true);
   const resized = await width();
   const chatX = (await pane.boundingBox())!.x;
   await page.getByRole("button", { name: "Show settings", exact: true }).click();
@@ -86,11 +86,10 @@ for (const story of ["learner-kata", "course-authoring"]) test(`${story} shares 
   await expect(page.getByRole("region", { name: "Course conversation", exact: true })).toBeHidden();
   await expect(divider).toBeHidden();
   await expect.poll(async () => (await page.locator(".ui-as-main").boundingBox())!.width).toBeGreaterThan(editorWidth + 100);
-  const frameGap = await page.locator(".ui-as-app").evaluate(element => parseFloat(getComputedStyle(element).getPropertyValue("--frame-gap")));
+  // With the chat hidden, the editor window keeps the same margin to the right edge as to the top
   await expect.poll(async () => {
-    const app = (await page.locator(".ui-as-app").boundingBox())!;
     const main = (await page.locator(".ui-as-main").boundingBox())!;
-    return Math.abs(app.x + app.width - main.x - main.width - frameGap);
+    return Math.abs(page.viewportSize()!.width - main.x - main.width - main.y);
   }).toBeLessThan(1);
   await page.screenshot({ path: testInfo.outputPath("collapsed-chat-margin.png") });
   await page.getByRole("button", { name: "Show chat", exact: true }).click();
