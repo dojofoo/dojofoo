@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
-import { createLocalSandbox } from "../src/local-sandbox.ts";
-import { processStartTime, reapProcessGroups, recordProcessGroup } from "../src/process-groups.ts";
+import { createLocalSandbox } from "../src/adapters.ts";
+import { processStartTime, reapProcessGroups, recordProcessGroup } from "../src/persona.ts";
 
 const roots: string[] = [];
 const leftovers: number[] = [];

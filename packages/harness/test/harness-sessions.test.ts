@@ -2,8 +2,8 @@ import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { evictHarnessSession, experimental_createHarnessModel, ResumeFailedError } from "../src/harness-model.ts";
-import { createLocalHarnessSandbox } from "../src/local-harness-sandbox.ts";
+import { createLocalHarnessSandbox, experimental_createHarnessModel, ResumeFailedError } from "../src/adapters.ts";
+import { lifecycleHandlers } from "../src/persona.ts";
 import type { ResumeFailure } from "@dojofoo/protocol";
 import { fakeHarness, reply, userPrompt } from "./fake-harness.ts";
 
@@ -27,19 +27,24 @@ async function evictingSandbox() {
   return { evicted, sandbox: { ...sandbox, evict: async (id: string) => { evicted.push(id); await sandbox.evict(id); } } };
 }
 
-describe("harness session map", () => {
-  it("a detached session is tracked under its Eve session id and evicted by stopping its sandbox", async () => {
+/** The persona host's lifecycle hook, without a host port to report to: it only evicts */
+const settle = (eveSessionId: string, outcome: "cancelled" | "failed" | "completed") =>
+  lifecycleHandlers(async () => undefined)["turn.settled"]({ data: { turnId: "turn-1", outcome } }, { session: { id: eveSessionId } });
+
+describe("harness sessions", () => {
+  it("a cancelled turn stops the sandbox its parked native turn runs in, once", async () => {
     const native = parkingHarness();
     const { sandbox, evicted } = await evictingSandbox();
     const { model } = experimental_createHarnessModel({ harness: native.harness, sandbox }, { mode: "full", eveSessionId: "eve-tracked" });
     const parked = await model.doGenerate({ prompt: userPrompt("Use the tool."), tools: [eveTool] });
     expect(parked.content.some(part => part.type === "tool-call")).toBe(true);
-    expect(await evictHarnessSession("eve-tracked")).toBe(true);
+    await settle("eve-tracked", "cancelled");
     expect(evicted).toEqual([native.starts[0]?.sessionId]);
-    expect(await evictHarnessSession("eve-tracked")).toBe(false);
+    await settle("eve-tracked", "cancelled");
+    expect(evicted).toHaveLength(1);
   });
 
-  it("a stopped session is forgotten", async () => {
+  it("a turn that finished leaves nothing to evict", async () => {
     const native = parkingHarness();
     const { sandbox, evicted } = await evictingSandbox();
     const { model } = experimental_createHarnessModel({ harness: native.harness, sandbox }, { mode: "full", eveSessionId: "eve-stopped" });
@@ -49,7 +54,7 @@ describe("harness session map", () => {
       { role: "assistant", content: [{ type: "tool-call", toolCallId: call.toolCallId, toolName: call.toolName, input: JSON.parse(call.input), providerOptions: call.providerMetadata }] },
       { role: "tool", content: [{ type: "tool-result", toolCallId: call.toolCallId, toolName: call.toolName, output: { type: "json", value: { ok: true } } }] }] });
     expect(finished.content.some(part => part.type === "text")).toBe(true);
-    expect(await evictHarnessSession("eve-stopped")).toBe(false);
+    await settle("eve-stopped", "failed");
     expect(evicted).toEqual([]);
   });
 

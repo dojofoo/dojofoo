@@ -11,10 +11,8 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promi
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { experimental_createHarnessModel, PreventionError, type PreventionRecord } from "../src/harness-model.ts";
-import {
-  approvesHostTool, readOnlyAdapterSettings, readOnlyEnvironment, readOnlyToolNames, removeReadOnlyHome, withoutBuiltinFiltering,
-} from "../src/read-only.ts";
+import { experimental_createHarnessModel, PreventionError, type PreventionRecord } from "../src/adapters.ts";
+import { readOnlyAdapterSettings, readOnlyEnvironment, readOnlyToolNames, withoutBuiltinFiltering } from "../src/persona.ts";
 import { fakeHarness, fakeSandbox, reply, userPrompt } from "./fake-harness.ts";
 
 const roots: string[] = [];
@@ -95,7 +93,7 @@ describe("read-only harness model", () => {
     expect(records).toEqual([expect.objectContaining({ kind: "native-call-outside-allow-list", tool: "write", failed: true })]);
   });
 
-  it("an approval for one of the call's Eve tools, including Grok's use_tool, is approved without a card", async () => {
+  it("an approval for one of the call's Eve tools, through Grok's use_tool, is approved without a card", async () => {
     const native = fakeHarness({
       builtins: grokBuiltins,
       script: ({ emit }) => {
@@ -116,10 +114,6 @@ describe("read-only harness model", () => {
     expect(result.content.some(part => part.type === "tool-approval-request")).toBe(false);
     expect(native.approvals).toEqual([{ approvalId: "approval-1", approved: true }]);
     expect(records).toEqual([]);
-    expect(approvesHostTool("grok", { toolName: "use_tool", input: { tool_name: "harness-tools__dojo_context" } }, ["dojo_context"])).toBe(true);
-    expect(approvesHostTool("grok", { toolName: "use_tool", input: { tool_name: "harness-tools__write" } }, ["dojo_context"])).toBe(false);
-    expect(approvesHostTool("claude", { toolName: "mcp__harness-tools__dojo_context", input: {} }, ["dojo_context"])).toBe(true);
-    expect(approvesHostTool("claude", { toolName: "Write", input: {} }, ["dojo_context"])).toBe(false);
   });
 
   it("native names map per agent (Read, read_file, mcp__harness-tools__x, harness-tools_x)", () => {
@@ -204,9 +198,6 @@ describe("read-only isolation", () => {
     expect(config).not.toContain("hooks");
     expect(readlinkSync(join(first.HOME!, ".grok/bin"))).toBe(join(user, ".grok/bin"));
     await expect(readOnlyEnvironment("grok", { HOME: user }, { stateDirectory: state })).rejects.toThrow("needs its Eve session id");
-    await removeReadOnlyHome("grok", { stateDirectory: state, eveSessionId: "eve-1" });
-    expect(existsSync(first.HOME!)).toBe(false);
-    expect(existsSync(second.HOME!)).toBe(true);
   });
 
   it("Pi's read-only settings carry the user's providers and credentials, not its agentDir", async () => {

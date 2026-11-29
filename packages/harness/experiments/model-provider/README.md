@@ -24,12 +24,11 @@ accidentally allowing both active/inactive tool filters. It does not certify
 authentication, streaming or lifecycle behavior for those adapters.
 
 `pi.test.mjs` additionally uses the official Pi adapter and coding-agent runtime
-with a loopback Responses API fixture. It verifies native journal recovery,
-stable session identity, and retained system instructions across two provider
-calls. It also suspends a real Pi host-tool call and restores it with one answer.
-The removed pre-0.80 internal request-input behavior is not emulated: Eve's
-current workflow question is exercised by `cli-host.test.mjs` (real Pi and CLI
-restart) and `native-host.test.mjs` (real OpenCode and host restart).
+with a loopback Responses API fixture. It verifies Pi's native compaction: Pi
+itself requests the summary, and the next turn continues the same native session.
+Native journal recovery, retained system instructions and a suspended host-tool
+call restored with one answer are exercised by `cli-host.test.mjs` (real Pi and CLI
+restart) and `opencode.test.mjs` (real OpenCode and host restart).
 Only inference is canned; Pi's adapter/session implementation is real.
 Non-loopback fetches are rejected, credentials are fixture-only, and no personal
 Pi agent directory is supplied. The fixture event sequence follows the

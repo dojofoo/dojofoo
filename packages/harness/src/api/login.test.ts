@@ -1,9 +1,7 @@
 import type { AuthInteraction } from "@earendil-works/pi-ai";
 import { describe, expect, it, vi } from "vitest";
-import { createAgentApi } from "./app";
 import { testLaunchToken, testRuntime } from "./fixtures";
-import { LAUNCH_TOKEN_HEADER, launchGuard } from "./launch";
-import type { AccessProvider, AgentAccess, LoginState } from "./runtime";
+import { createAgentApi, LAUNCH_TOKEN_HEADER, launchGuard, type AccessProvider, type AgentAccess, type LoginState } from "./index";
 
 const base = "http://local/api/v1/workspaces/ws-1";
 const token = { [LAUNCH_TOKEN_HEADER]: testLaunchToken };

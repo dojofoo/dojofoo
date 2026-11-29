@@ -4,8 +4,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { createLocalSandbox } from "../../dist/local-sandbox.js";
-import { createLocalHarnessSandbox } from "../../dist/local-harness-sandbox.js";
+import { createLocalHarnessSandbox, createLocalSandbox } from "@dojofoo/harness/adapters";
 
 async function workspace(t) {
   const root = await mkdtemp(join(tmpdir(), "dojo-local-sandbox-"));
