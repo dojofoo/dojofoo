@@ -58,8 +58,8 @@ test("manifest-free Kyoshi and Sensei compile against the installed runtime with
       assert.ok(compiled.manifest.instructions.some(item => item.content.includes(`You are ${role}.`)));
       await assertSourceOnly(project);
     }
-    // 1.0 bundles the evaluated role as an entry graph; it lands in the shared cache, not the course.
-    assert.ok((await readdir(join(home, "cache/authored-modules"))).some(name => name.endsWith(".mjs")));
+    // 1.0 bundles the evaluated role as an entry graph; it lands under the shared home, not the course.
+    assert.ok((await readdir(home, { recursive: true })).some(name => name.endsWith(".mjs")));
   } finally {
     await rm(project, { recursive: true, force: true });
   }

@@ -1,21 +1,22 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { acpModels, codexModels, configuredHarnessEffort, configuredHarnessModel, fxModels, openCodeDefaultModel, parseFxModels, parseOpenCodeModels, piModels } from "../src/models.ts";
 
-const createModelRuntime = vi.hoisted(() => vi.fn());
-const thinkingLevels = vi.hoisted(() => vi.fn());
-const storedCredential = vi.hoisted(() => vi.fn());
-vi.mock("@earendil-works/pi-coding-agent", () => ({ ModelRuntime: { create: createModelRuntime }, readStoredCredential: storedCredential }));
-/** A Pi model runtime holding these providers' models, of which `available` are listed as signed in */
-const piRuntime = (catalog: { provider: string; id: string; name: string }[], available: string[], names: Record<string, string> = {}) => ({
-  getError: () => undefined,
-  getAvailableSnapshot: () => catalog.filter(model => available.includes(`${model.provider}/${model.id}`)),
-  getModels: (provider: string) => catalog.filter(model => model.provider === provider),
-  getProvider: (provider: string) => names[provider] ? { id: provider, name: names[provider] } : undefined,
+const piFolders: string[] = [];
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  await Promise.all(piFolders.splice(0).map(folder => rm(folder, { recursive: true, force: true })));
 });
-vi.mock("@earendil-works/pi-ai/models", () => ({ getSupportedThinkingLevels: thinkingLevels }));
+/** A Pi agent folder holding these files; model discovery must stay offline */
+async function piAgentDir(files: Record<string, unknown>) {
+  const directory = await mkdtemp(join(tmpdir(), "dojo-pi-models-"));
+  piFolders.push(directory);
+  for (const [name, content] of Object.entries(files)) await writeFile(join(directory, name), typeof content === "string" ? content : JSON.stringify(content));
+  vi.stubGlobal("fetch", () => { throw new Error("Model discovery must remain offline"); });
+  return directory;
+}
 
 const server = (response: string) => ["--input-type=module", "-e", `
   import { createInterface } from 'node:readline';
@@ -62,39 +63,34 @@ describe("native model discovery", () => {
     expect(await configuredHarnessModel("fx", undefined, async () => [])).toBeUndefined();
     expect(await configuredHarnessModel("fx", undefined, async () => { throw new Error("FX returned an invalid model catalog"); })).toBeUndefined();
   });
-  it("uses Pi's configured availability without exposing credentials or inventing effort support", async () => {
-    thinkingLevels.mockReturnValueOnce(["off", "high"]);
-    const model = { provider: "custom", id: "reasoner", name: "Local reasoner", reasoning: true, apiKey: "private" };
-    createModelRuntime.mockResolvedValueOnce(piRuntime([model], ["custom/reasoner"]));
-    storedCredential.mockReturnValue(undefined);
-    const signal = AbortSignal.timeout(2000);
-    expect(await piModels(signal, "/fixture/pi")).toEqual([{ id: "custom/reasoner", name: "Local reasoner", description: "custom", efforts: ["off", "high"] }]);
-    expect(thinkingLevels).toHaveBeenLastCalledWith(model);
-    expect(createModelRuntime).toHaveBeenLastCalledWith({ authPath: "/fixture/pi/auth.json", modelsPath: "/fixture/pi/models.json", allowModelNetwork: false, signal });
+  it("lists a custom Pi model with Pi's own effort levels, without exposing its key", async () => {
+    const agentDir = await piAgentDir({ "auth.json": {}, "models.json": { providers: { custom: {
+      baseUrl: "http://127.0.0.1:1/v1", api: "openai-completions", apiKey: "private",
+      models: [{ id: "reasoner", name: "Local reasoner", reasoning: true, input: ["text"],
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 8192, maxTokens: 512 }],
+    } } } });
+    const choices = await piModels(AbortSignal.timeout(5000), agentDir);
+    expect(choices).toEqual([{ id: "custom/reasoner", name: "Local reasoner", description: "custom", efforts: ["off", "minimal", "low", "medium", "high"] }]);
+    expect(JSON.stringify(choices)).not.toContain("private");
   });
-  it("lists Pi's models a turn can't run with what to do: an expired sign-in, and models outside the plan", async () => {
-    thinkingLevels.mockReturnValue([]);
+  it("lists Pi's models a turn can't run with what to do: a sign-in that has lapsed or lapses within five minutes", async () => {
     const now = Date.parse("2026-11-08T10:00:00Z");
-    createModelRuntime.mockResolvedValueOnce(piRuntime([
-      { provider: "zai", id: "glm-5.3", name: "GLM-5.3" },
-      { provider: "openai-codex", id: "gpt-6.1-sol", name: "GPT-6.1 Sol" },
-      { provider: "github-copilot", id: "claude-sonnet-5", name: "Claude Sonnet 5" },
-      { provider: "github-copilot", id: "gpt-6-astra", name: "GPT-6 Astra" },
-    ], ["zai/glm-5.3", "openai-codex/gpt-6.1-sol", "github-copilot/claude-sonnet-5"], { zai: "Z.ai", "openai-codex": "ChatGPT", "github-copilot": "GitHub Copilot" }));
-    storedCredential.mockImplementation((provider: string) => ({
+    const agentDir = await piAgentDir({ "auth.json": {
       zai: { type: "api_key", key: "private" },
       "openai-codex": { type: "oauth", access: "private", refresh: "private", expires: Date.parse("2026-04-23T08:32:28Z") },
       // Pi renews a login five minutes before it ends, which a read-only turn can't
       "github-copilot": { type: "oauth", access: "private", refresh: "private", expires: now + 60_000 },
-    })[provider]);
-    expect(await piModels(AbortSignal.timeout(2000), "/fixture/pi", now)).toEqual([
-      { id: "zai/glm-5.3", name: "GLM-5.3", description: "Z.ai", efforts: [] },
-      { id: "openai-codex/gpt-6.1-sol", name: "GPT-6.1 Sol", description: "ChatGPT", efforts: [], unavailable: "Sign in to ChatGPT again",
-        signIn: "openai-codex" },
-      { id: "github-copilot/claude-sonnet-5", name: "Claude Sonnet 5", description: "GitHub Copilot", efforts: [], unavailable: "Sign in to GitHub Copilot again",
-        signIn: "github-copilot" },
-      { id: "github-copilot/gpt-6-astra", name: "GPT-6 Astra", description: "GitHub Copilot", efforts: [], unavailable: "Not in your GitHub Copilot plan" },
-    ]);
+    } });
+    const choices = await piModels(AbortSignal.timeout(5000), agentDir, now);
+    const byProvider = (provider: string) => choices.filter(choice => choice.id.startsWith(`${provider}/`));
+    expect(new Set(choices.map(choice => choice.id.split("/")[0]))).toEqual(new Set(["zai", "openai-codex", "github-copilot"]));
+    for (const choice of byProvider("zai")) expect(choice).not.toHaveProperty("unavailable");
+    for (const choice of byProvider("openai-codex")) expect(choice).toMatchObject({ unavailable: "Sign in to OpenAI Codex (legacy) again", signIn: "openai-codex" });
+    for (const choice of byProvider("github-copilot")) expect(choice).toMatchObject({ unavailable: "Sign in to GitHub Copilot again", signIn: "github-copilot" });
+    expect(byProvider("zai").length).toBeGreaterThan(0);
+    expect(byProvider("openai-codex").length).toBeGreaterThan(0);
+    expect(byProvider("github-copilot").length).toBeGreaterThan(0);
+    expect(JSON.stringify(choices)).not.toContain("private");
   });
   it("starts Sensei's Pi on the user's default model while it can run, else on the first that can", async () => {
     const agentDir = await mkdtemp(join(tmpdir(), "dojo-pi-settings-"));
@@ -126,8 +122,8 @@ require("node:http").createServer((request, response) => response.end(JSON.strin
     } finally { await rm(folder, { recursive: true, force: true }); }
   });
   it("surfaces Pi configuration failures", async () => {
-    createModelRuntime.mockResolvedValueOnce({ getError: () => "Invalid provider configuration" });
-    await expect(piModels(AbortSignal.timeout(2000), "/fixture/pi")).rejects.toThrow("Invalid provider configuration");
+    const agentDir = await piAgentDir({ "models.json": { providers: { broken: { models: "not-a-list" } } } });
+    await expect(piModels(AbortSignal.timeout(5000), agentDir)).rejects.toThrow("Invalid models.json schema");
   });
   it("reads OpenCode's model names and reasoning variants", () => {
     expect(parseOpenCodeModels(verboseOpenCode)).toEqual([

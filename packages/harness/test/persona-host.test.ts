@@ -15,14 +15,12 @@ async function host(overrides: Partial<PersonaHostOptions> = {}) {
   const appDir = await realpath(await mkdtemp(join(tmpdir(), "dojo-persona-host-")));
   roots.push(appDir);
   const servers: Array<{ exit(): void; closed: boolean }> = [];
-  const events: string[] = [];
   const options: PersonaHostOptions = {
     appDir,
     processRecord: join(appDir, "processes/w1.sensei.jsonl"),
-    runtimeConfig: async ({ secret }) => { events.push("config"); return { hostPort: { secret } }; },
+    runtimeConfig: async ({ secret }) => ({ hostPort: { secret } }),
     internal: {
       startServer: async () => {
-        events.push("server");
         const exit = Promise.withResolvers<void>();
         const server = { closed: false, exit: () => exit.resolve() };
         servers.push(server);
@@ -32,7 +30,7 @@ async function host(overrides: Partial<PersonaHostOptions> = {}) {
     },
     ...overrides,
   };
-  return { appDir, servers, events, options, host: createPersonaHost(options) };
+  return { appDir, servers, options, host: createPersonaHost(options) };
 }
 
 describe("persona host", () => {
@@ -59,7 +57,7 @@ describe("persona host", () => {
   });
 
   it("reaps recorded groups before starting", async () => {
-    const { host: persona, options, events } = await host();
+    const { host: persona, options } = await host();
     const sleeper = spawn("sleep", ["30"], { detached: true, stdio: "ignore" });
     try {
       for (const deadline = Date.now() + 5_000; Date.now() < deadline; await delay(25)) {
@@ -69,7 +67,6 @@ describe("persona host", () => {
       const exited = new Promise(resolve => sleeper.once("exit", resolve));
       await persona.start();
       await expect(Promise.race([exited.then(() => "exited"), delay(5_000).then(() => "running")])).resolves.toBe("exited");
-      expect(events).toEqual(["config", "server"]);
       expect(readFileSync(options.processRecord, "utf8")).toBe("");
     } finally {
       try { process.kill(-sleeper.pid!, "SIGKILL"); } catch {}

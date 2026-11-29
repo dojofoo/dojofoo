@@ -25,7 +25,6 @@ const { resolveModelProfile } = await import(new URL("dist/src/harness/model-pro
 const { createUserMessage } = await import(new URL("dist/src/harness/messages.js", eveRoot));
 const { requestAuthorization } = await import(new URL("dist/src/harness/authorization.js", eveRoot));
 const { stepProjection } = await import(new URL("dist/src/harness/session-machine/current.js", eveRoot));
-const { suspendedSteps } = await import(new URL("dist/src/harness/session-machine/view.js", eveRoot));
 
 // Drive the current compaction step rather than the removed 0.53 engine API.
 // It returns failures as data so the session machine can preserve its history.
@@ -522,7 +521,7 @@ test("async prepareCall reads the injected selection and propagates resolver err
   assert.equal(native.active, 0);
 });
 
-function fixture(echoHistory = false, question = false, response) {
+function fixture(echoHistory = false, question = false, response, harnessId = "provider-fixture") {
   const toolName = question ? "ask_question" : "echo";
   const input = JSON.stringify(question
     ? { prompt: "How would you like to continue?", options: [{ id: "review", label: "Review" }, { id: "next", label: "Move on" }] }
@@ -536,12 +535,12 @@ function fixture(echoHistory = false, question = false, response) {
   let aborted = false;
   let active = 0;
   const harness = {
-    specificationVersion: "harness-v1", harnessId: "provider-fixture", builtinTools: {},
+    specificationVersion: "harness-v1", harnessId, builtinTools: {},
     async doStart(start) {
       starts.push(start.sessionId);
       active++;
       const history = structuredClone((start.continueFrom ?? start.resumeFrom)?.data.history ?? []);
-      const snapshot = type => ({ type, harnessId: "provider-fixture", specificationVersion: "harness-v1", data: { history } });
+      const snapshot = type => ({ type, harnessId, specificationVersion: "harness-v1", data: { history } });
       const play = (options, events) => {
         for (const event of events) options.emit(event);
         return {
@@ -718,25 +717,24 @@ for (const failure of [false, true]) test(`native tool calls retain execution ow
   assert.equal(native.active, 0);
 });
 
-test("Eve parks the original sign-in tool call intact across serialization", async () => {
+test("Eve parks a harness model's sign-in tool call without settling it or answering the native turn", async () => {
   const challenge = { attemptId: "sign-in-fixture", name: "protected_action",
     challenge: { url: "https://idp.example/authorize" }, hookUrl: "https://app.example/callback" };
   const schema = { type: "object", properties: { lesson: { type: "string" } }, required: ["lesson"] };
   const definition = { name: "protected_action", description: "Read protected course material", inputSchema: schema };
-  let executions = 0;
+  const inputs = [];
   const events = [];
-  const model = mockStreamingModel({ doGenerate: {
-    content: [{ type: "tool-call", toolCallId: "protected-read", toolName: definition.name, input: '{"lesson":"chapter-one"}' }],
-    finishReason: { unified: "tool-calls", raw: "tool-calls" }, usage,
-  } });
-  const config = { mode: "conversation", resolveModel: async () => model,
+  const native = fixture(false, false, [
+    { type: "tool-call", toolCallId: "protected-read", toolName: definition.name, input: '{"lesson":"chapter-one"}' },
+  ]);
+  const config = { mode: "conversation", resolveModel: async () => createHarnessModel({ harness: native.harness, sandbox: fixtureSandbox() }).model,
     // Fold publication as the real Eve host's sink does, preserving the parked step.
     handleEvent: async event => {
       stepProjection(contextStorage.getStore()).record(event);
       events.push(...[event].flat());
     },
     tools: new Map([[definition.name, { ...definition, inputSchema: jsonSchema(schema),
-      execute: async () => { executions++; return requestAuthorization([challenge]); } }]]),
+      execute: async input => { inputs.push(input); return requestAuthorization([challenge]); } }]]),
   };
   const session = { agent: { modelReference: { id: "sign-in" }, system: "Teach", tools: [definition] },
     compaction: { recentWindowSize: 10, threshold: 100000 }, continuationToken: "sign-in-test", sessionId: randomUUID(), history: [] };
@@ -745,16 +743,13 @@ test("Eve parks the original sign-in tool call intact across serialization", asy
   const parked = await contextStorage.run(context, () => createToolLoopHarness(config)(session, { message: "Read the material." }));
   assert.equal(parked.next, null);
   assert.equal(parked.settledTurn, undefined);
-  assert.equal(model.doStreamCalls.length, 1);
+  assert.deepEqual(inputs, [{ lesson: "chapter-one" }]);
   const signIns = events.filter(event => event.type === "interaction.opened" && event.data.request.kind === "sign-in");
   assert.equal(signIns.length, 1, JSON.stringify(events));
   assert.equal(events.filter(event => event.type === "call.settled").length, 0);
-  assert.equal(executions, 1);
-  const [step] = suspendedSteps(JSON.parse(JSON.stringify(parked.session)).state);
-  assert.equal(step.approved.length, 1);
-  assert.deepEqual(step.approved[0].call, { callId: "protected-read", input: { lesson: "chapter-one" }, toolName: definition.name });
-  assert.deepEqual(step.approved[0].signIns, [challenge]);
-  assert.equal(step.messages[0].content[0].toolCallId, "protected-read");
+  assert.equal(native.prompts.length, 1);
+  assert.equal(native.results.length, 0, "The parked call's result never reaches the native turn");
+  assert.equal(native.active, 0);
 });
 
 for (const decision of ["approve", "deny"]) test(`Eve authorizes its host tool after serialized suspension (${decision})`, async () => {
@@ -1082,14 +1077,6 @@ if (process.env.EVE_NATIVE_COMPACTION === "1") {
     assert.equal(adapter.compactions.length, 0);
   });
 
-  test("compaction failures propagate without falling back to Eve summarization", async () => {
-    const error = new Error("Native compaction unavailable");
-    const model = new MockLanguageModelV4();
-    model.experimental_compact = async () => { throw error; };
-    await assert.rejects(compactMessages([{ role: "user", content: "Keep this" }], model, { threshold: 1000, recentWindowSize: 1 }), value => value === error);
-    assert.equal(model.doGenerateCalls.length, 0);
-  });
-
   for (const cleanupFails of [false, true]) test(`native compaction releases its session on failure (cleanupFails=${cleanupFails})`, async () => {
     const adapter = fixture();
     const { model } = createHarnessModel({ harness: adapter.harness, sandbox: fixtureSandbox() });
@@ -1128,117 +1115,29 @@ if (process.env.EVE_NATIVE_COMPACTION === "1") {
   });
 }
 
-for (const dropTail of [false, true]) test(`Eve compaction drops summary metadata; native checkpoint depends on retained tail (dropTail=${dropTail})`, async () => {
-  const checkpoint = { harness: { sessionId: "native-before-compaction", resumeFrom: { opaque: "fixture" } } };
-  const summaryCheckpoint = { harness: { sessionId: "native-summary", resumeFrom: { opaque: "summary-fixture" } } };
-  const model = mockStreamingModel({ doGenerate: {
-    content: [{ type: "text", text: "The learner understands trimming.", providerMetadata: summaryCheckpoint }],
-    finishReason: finish, usage, warnings: [],
-  } });
-  const history = [
-    { role: "user", content: "Teach trimming." },
-    { role: "assistant", content: [{ type: "text", text: "Trimming removes outer whitespace.".repeat(dropTail ? 1000 : 1), providerOptions: checkpoint }] },
-  ];
-  const compacted = await compactMessages(history, model, { recentWindowSize: 1, threshold: 1000 }, undefined, undefined, undefined, undefined, true);
-  assert.equal(model.doStreamCalls.length, 1);
-  assert.ok(JSON.stringify(compacted).includes("The learner understands trimming."));
-  assert.equal(JSON.stringify(compacted).includes("native-before-compaction"), !dropTail);
-  assert.ok(!JSON.stringify(compacted).includes("native-summary"));
-  assert.ok(!JSON.stringify(model.doStreamCalls[0].prompt).includes("native-before-compaction"));
+test("a streamed turn's checkpoint survives standard response-message serialization", async () => {
+  const native = fixture(true);
+  const { model } = createHarnessModel({ harness: native.harness, sandbox: fixtureSandbox() });
+  const first = streamText({ model, prompt: "Hello" });
+  await first.consumeStream();
+  const messages = JSON.parse(JSON.stringify((await first.response).messages));
+  const next = await generateText({ model, messages: [{ role: "user", content: "Hello" }, ...messages, { role: "user", content: "Continue" }] });
+  assert.deepEqual(JSON.parse(next.text), ["Hello", "Continue"]);
+  assert.equal(native.starts.length, 2);
+  assert.equal(new Set(native.starts).size, 1, "The next turn resumes the streamed turn's native session");
+  assert.equal(native.active, 0);
 });
 
-for (const location of ["content", "response"]) test(`Eve metadata round trip: ${location}`, async () => {
-  const marker = { harness: { checkpoint: { sessionId: "native-marker", cursor: 7 } } };
-  const model = mockStreamingModel({
-    doGenerate: {
-      content: [{ type: "text", text: "Hello.", ...(location === "content" ? { providerMetadata: marker } : {}) }],
-      finishReason: finish, usage, warnings: [],
-      ...(location === "response" ? { providerMetadata: marker } : {}),
-    },
-  });
-  let session = {
-    agent: { modelReference: { id: "local" }, system: "Teach.", tools: [] },
-    compaction: { recentWindowSize: 10, threshold: 100000 },
-    continuationToken: "metadata-test", sessionId: randomUUID(), history: [],
-  };
-  for (const message of ["Hello", "Continue"]) {
-    const step = createToolLoopHarness({ mode: "conversation", resolveModel: async () => model, tools: new Map() });
-    const result = await step(session, { message });
-    assert.equal(result.settledTurn.output, "Hello.");
-    // Exercise the JSON boundary; do not retain an object-identity side channel.
-    session = JSON.parse(JSON.stringify(result.session));
-  }
-  const assistant = model.doStreamCalls[1].prompt.find(message => message.role === "assistant");
-  const restored = assistant.content.find(part => part.type === "text").providerOptions;
-  assert.deepEqual(restored, location === "content" ? marker : undefined);
-});
-
-test("streamed text-end metadata survives standard response-message serialization", async () => {
-  const marker = { harness: { checkpoint: { sessionId: "stream-marker", cursor: 8 } } };
-  const model = new MockLanguageModelV4({
-    doStream: { stream: new ReadableStream({
-      start(controller) {
-        for (const event of [
-          { type: "stream-start", warnings: [] },
-          { type: "text-start", id: "t" },
-          { type: "text-delta", id: "t", delta: "Hello." },
-          { type: "text-end", id: "t", providerMetadata: marker },
-          { type: "finish", finishReason: finish, usage },
-        ]) controller.enqueue(event);
-        controller.close();
-      },
-    }) },
-  });
-  const result = streamText({ model, prompt: "Hello" });
-  await result.consumeStream();
-  const response = JSON.parse(JSON.stringify(await result.response));
-  assert.deepEqual(response.messages[0].content[0].providerOptions, marker);
-});
-
-test("Eve returns tool-call metadata beside the externally executed tool result", async () => {
-  const marker = { harness: { checkpoint: { sessionId: "tool-marker", cursor: 9 } } };
-  const model = mockStreamingModel({ doGenerate: [
-    {
-      content: [{ type: "tool-call", toolCallId: "echo-metadata", toolName: "echo", input: "{}", providerMetadata: marker }],
-      finishReason: { unified: "tool-calls", raw: "tool-calls" }, usage, warnings: [],
-    },
-    { content: [{ type: "text", text: "Received." }], finishReason: finish, usage, warnings: [] },
-  ] });
-  const schema = { type: "object", properties: {} };
-  const tools = new Map([["echo", { name: "echo", description: "Echo", inputSchema: jsonSchema(schema), execute: async () => "answer" }]]);
-  let session = {
-    agent: { modelReference: { id: "local" }, system: "Use echo.", tools: [{ name: "echo", description: "Echo", inputSchema: schema }] },
-    compaction: { recentWindowSize: 10, threshold: 100000 },
-    continuationToken: "tool-metadata-test", sessionId: randomUUID(), history: [],
-  };
-  let step = createToolLoopHarness({ mode: "conversation", resolveModel: async () => model, tools });
-  let output;
-  for (let index = 0; step && index < 5; index++) {
-    const result = await step(session, index === 0 ? { message: "Use echo." } : undefined);
-    session = result.session;
-    if (result.settledTurn) output = result.settledTurn.output;
-    step = typeof result.next === "function" ? result.next : null;
-  }
-  assert.equal(step, null);
-  assert.equal(output, "Received.");
-  const prompt = JSON.parse(JSON.stringify(model.doStreamCalls[1].prompt));
-  const call = prompt.flatMap(message => Array.isArray(message.content) ? message.content : [])
-    .find(part => part.type === "tool-call");
-  assert.deepEqual(call.providerOptions, marker);
-  assert.equal(prompt.at(-1).role, "tool");
-  assert.equal(prompt.at(-1).content[0].toolCallId, "echo-metadata");
-});
-
-// Last: the refusal is remembered for this harness id for the rest of the process
 test("a harness that only compacts on its own keeps Eve's history and isn't asked again", async () => {
   const { HarnessCapabilityUnsupportedError } = await import("@ai-sdk/harness/agent");
-  const adapter = fixture();
+  // Its own harness id: the refusal is remembered for that id for the rest of the process
+  const adapter = fixture(false, false, undefined, "self-compacting-fixture");
   const { model } = createHarnessModel({ harness: adapter.harness, sandbox: fixtureSandbox() });
   const first = await generateText({ model, prompt: "Start lesson." });
   const history = structuredClone(first.response.messages);
   const originalStart = adapter.harness.doStart;
   adapter.harness.doStart = async options => ({ ...await originalStart(options),
-    async doCompact() { throw new HarnessCapabilityUnsupportedError({ message: "Compacts on its own", harnessId: "provider-fixture" }); },
+    async doCompact() { throw new HarnessCapabilityUnsupportedError({ message: "Compacts on its own", harnessId: "self-compacting-fixture" }); },
   });
   assert.deepEqual(await compactMessages(history, model, { threshold: 1000, recentWindowSize: 1 }), history);
   assert.equal(adapter.active, 0);

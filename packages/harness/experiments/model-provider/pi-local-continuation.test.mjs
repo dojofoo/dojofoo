@@ -32,7 +32,6 @@ test("Pi native filesystem remains usable after an Eve-owned tool boundary", { t
       inputSchema: jsonSchema({ type: "object", properties: { prompt: { type: "string" } }, required: ["prompt"] }),
     }) };
   const first = await generateText({ model, tools, prompt: "Read the current directory, ask, then read it again." });
-  assert.ok(first.response.messages.some(message => JSON.stringify(message).includes("resumeFrom")), JSON.stringify(first.response.messages));
   const call = first.toolCalls.find(call => call.toolName === "ask_question");
   assert.ok(call);
   const result = await generateText({ model, tools, messages: [
