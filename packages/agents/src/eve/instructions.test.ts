@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
+import { validateManifest } from "@dojofoo/config";
 import instructions, { kyoshiInstructions, kyoshiSkills } from "./instructions";
 import { parse } from "yaml";
 
@@ -22,15 +23,16 @@ it("gives every skill Agent Skills frontmatter matching its folder", () => {
   }
 });
 
-it("names each skill in the core contract", () => {
-  const core = readFileSync(new URL("../contracts/KYOSHI.md", import.meta.url), "utf8");
-  for (const skill of Object.keys(kyoshiSkills)) expect(core).toContain(`**${skill}:**`);
+it("names each skill in Kyoshi's instructions", () => {
+  for (const skill of Object.keys(kyoshiSkills)) expect(String(instructions.content)).toContain(`**${skill}:**`);
 });
 
-it("ships a kata manifest example the CLI can actually run", () => {
+it("ships a kata manifest example the CLI's manifest validator accepts", () => {
   const sample = String(instructions.content).match(/```yaml\n(test: [\s\S]*?)```/u)?.[1];
   const manifest = parse(sample!);
   expect(manifest.test).toBe("npx vitest run {template}");
   expect(manifest.katas[0]).toMatchObject({ name: expect.any(String), template: expect.stringMatching(/kata\.ts$/u) });
   expect(manifest.katas[0].test).toBeUndefined();
+  // The example shows only the kata fields; a course adds its own name, version and description
+  expect(validateManifest({ name: "Course", version: "1.0.0", description: "A course.", ...manifest })).toEqual([]);
 });

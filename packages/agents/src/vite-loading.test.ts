@@ -18,7 +18,7 @@ it("loads authoring services and instructions in Vite's server module runner", a
   });
   try {
     const service = await runner.import("/src/server/service.ts");
-    expect(service).toBeDefined();
+    expect(service.readAuthoringDraft).toBeTypeOf("function");
     const { default: instructions } = await runner.import("/src/eve/instructions.ts");
     const contract = readFileSync(new URL("./contracts/KYOSHI.md", import.meta.url), "utf8");
     expect(instructions.content).toContain(contract);
