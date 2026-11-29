@@ -10,7 +10,6 @@ import { readAgentEffort, readAgentModel, writeAgent } from "@dojofoo/config/run
 import { app } from "./app";
 import { createLocalAgentRuntime } from "./agent-api";
 import { guardFor } from "./agent-session/guard-store";
-import { saveRecord } from "./agent-session/records";
 import { kataWorkspace, removeRoots } from "./agent-session/test-kata.fixture";
 
 // Cursor's CLI is looked up on this machine; the tests decide whether it is installed
@@ -113,6 +112,19 @@ describe("local agent runtime", () => {
     expect(targets).toEqual([{ persona: "sensei", workspaceId, hostPortUrl: expect.stringMatching(/^http:\/\/.+\/api\/host-port$/u) }]);
   });
 
+  it.each<[{ HOST?: string; PORT?: string }, string]>([
+    [{}, "http://127.0.0.1:4567/api/host-port"],
+    [{ HOST: "127.0.0.1", PORT: "4567" }, "http://127.0.0.1:4567/api/host-port"],
+    ...["", "0.0.0.0", "::", "[::]"].map((host): [{ HOST: string; PORT: string }, string] => [{ HOST: host, PORT: "4813" }, "http://127.0.0.1:4813/api/host-port"]),
+  ])("tells the host to call back on loopback, also when the server listens on a wildcard address (%o)", async (environment, url) => {
+    const { state, workspaceId } = workspace();
+    for (const name of ["HOST", "PORT"] as const) vi.stubEnv(name, environment[name]);
+    const targets: Array<{ hostPortUrl: string }> = [];
+    const local = createLocalAgentRuntime({ state, runtime: async (_root, target) => { targets.push(target); return { start: async () => ({ url: "http://127.0.0.1:9" }), close: async () => {} }; } });
+    await local.connect(workspaceId, { agent: "codex", persona: "sensei" });
+    expect(targets.map(target => target.hostPortUrl)).toEqual([url]);
+  });
+
   it("an evaluation-trial host starts with the trial ceiling and a learner host without one", async () => {
     const learner = workspace();
     const trial = workspace();
@@ -176,10 +188,14 @@ describe("local agent runtime", () => {
         lifecycle: { status: "working" as const, beginPending: { idempotencyKey: "begin:s-working:0", sentAt: "2026-11-04T00:00:00.000Z" }, updatedAt: "2026-11-04T00:00:00.000Z" } };
       await local.sessions.save(workspaceId, working);
       await local.sessions.save(workspaceId, { ...working, id: "s-other-agent", agent: "claude" });
+      await local.sessions.save(workspaceId, { ...working, id: "s-paused", lifecycle: { status: "paused", turnId: "t1", updatedAt: "2026-11-04T00:00:00.000Z" } });
+      await local.sessions.save(workspaceId, { ...working, id: "s-idle", lifecycle: { status: "idle", updatedAt: "2026-11-04T00:00:00.000Z" } });
       await local.connect(workspaceId, kyoshi);
-      expect((await local.sessions.get(workspaceId, "s-working"))?.lifecycle).toMatchObject({ status: "idle" });
       // A pending begin stays for the next open to resend with its key
-      expect((await local.sessions.get(workspaceId, "s-working"))?.lifecycle).toHaveProperty("beginPending");
+      expect((await local.sessions.get(workspaceId, "s-working"))?.lifecycle).toEqual({ status: "idle", beginPending: working.lifecycle.beginPending, updatedAt: expect.any(String) });
+      expect((await local.sessions.get(workspaceId, "s-paused"))?.lifecycle).toEqual({ status: "idle", updatedAt: expect.any(String) });
+      // An idle record is left as it was
+      expect((await local.sessions.get(workspaceId, "s-idle"))?.lifecycle).toEqual({ status: "idle", updatedAt: "2026-11-04T00:00:00.000Z" });
       expect((await local.sessions.get(workspaceId, "s-other-agent"))?.lifecycle).toMatchObject({ status: "working" });
     } finally { await eve.close(); }
   });
@@ -250,17 +266,32 @@ describe("local agent runtime", () => {
     expect(savedAgent(draft.root)).toBe("codex");
   });
 
-  it("keeps sessions in the workspace's .dojo folder", async () => {
+  it("keeps sessions in the workspace's .dojo folder, and concurrent updates of two of them both land", async () => {
     const { local, workspaceId, root } = runtime();
     const session = { id: "s1", agent: "codex", persona: "kyoshi" as const, createdAt: "2026-10-28T12:00:00.000Z", revision: 0 };
     await Promise.all([local.sessions.save(workspaceId, session), local.sessions.save(workspaceId, { ...session, id: "s2" })]);
     expect(await local.sessions.list(workspaceId)).toEqual([session, { ...session, id: "s2" }]);
     expect(JSON.parse(readFileSync(resolve(root, ".dojo", "agent-sessions.json"), "utf8")).sessions).toHaveLength(2);
+    await Promise.all([
+      local.sessions.update(workspaceId, "s1", current => ({ ...current, model: "openai/gpt-4o-mini", revision: current.revision + 1 })),
+      local.sessions.update(workspaceId, "s2", current => ({ ...current, lifecycle: { status: "working", updatedAt: "2026-11-04T00:00:01.000Z" } })),
+      local.sessions.update(workspaceId, "s1", current => ({ ...current, revision: current.revision + 1 })),
+    ]);
+    expect(await local.sessions.get(workspaceId, "s1")).toMatchObject({ model: "openai/gpt-4o-mini", revision: 2 });
+    expect(await local.sessions.get(workspaceId, "s2")).toMatchObject({ lifecycle: { status: "working" } });
   });
 
-  it("finds only the sessions it keeps", async () => {
+  it("finds only the sessions it keeps, and refuses to update another", async () => {
     const { local, workspaceId } = runtime();
     expect(await local.sessions.get(workspaceId, "wrun_unknown")).toBeUndefined();
+    await expect(local.sessions.update(workspaceId, "wrun_unknown", current => current)).rejects.toMatchObject({ status: 404, code: "session_not_found" });
+  });
+
+  it("reads a session saved before revisions existed as revision 0", async () => {
+    const { local, workspaceId, root } = runtime();
+    writeFileSync(resolve(root, ".dojo/agent-sessions.json"), JSON.stringify({ sessions: [{ id: "old", agent: "codex", persona: "kyoshi", createdAt: "2026-10-28T00:00:00.000Z" }] }));
+    expect(await local.sessions.list(workspaceId)).toEqual([{ id: "old", agent: "codex", persona: "kyoshi", createdAt: "2026-10-28T00:00:00.000Z", revision: 0 }]);
+    expect(await local.sessions.update(workspaceId, "old", current => ({ ...current, revision: current.revision + 1 }))).toMatchObject({ revision: 1 });
   });
 
   it("restarts the host when the workspace selects another coding agent", async () => {
@@ -374,6 +405,30 @@ describe("select", () => {
       expect(owned.close).toHaveBeenCalledTimes(1);
       expect(savedAgent(root)).toBe("opencode");
     } finally { warn.mockRestore(); await eve.close(); }
+  });
+
+  it("a switch that can't read Eve's turns marks a paused turn interrupted with its own turn, and leaves an idle conversation as it was", async () => {
+    // Cancels are accepted; no stream can be read, so no turn is ever seen to settle
+    const server = createServer((request, response) => {
+      if (/\/stream$/u.test(new URL(request.url!, "http://eve").pathname)) return response.writeHead(200, { "content-type": "text/plain" }).end("not a stream");
+      response.writeHead(202, { "content-type": "application/json" }).end(JSON.stringify({ ok: true }));
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const { state, workspaceId } = workspace();
+      const url = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+      const local = createLocalAgentRuntime({ state, runtime: async () => ({ start: async () => ({ url }), close: async () => {} }), switchSettleMs: 200 });
+      const idle = { status: "idle" as const, updatedAt: "2026-11-01T00:00:00.000Z" };
+      await local.sessions.save(workspaceId, { id: "s-paused", agent: "codex", persona: "kyoshi", createdAt: "2026-11-01T00:00:00.000Z", revision: 0,
+        lifecycle: { status: "paused", turnId: "t2", updatedAt: "2026-11-01T00:00:00.000Z" } });
+      await local.sessions.save(workspaceId, { id: "s-idle", agent: "codex", persona: "kyoshi", createdAt: "2026-11-01T00:00:00.000Z", revision: 0, lifecycle: idle });
+      await local.connect(workspaceId, kyoshi);
+      await local.select(workspaceId, "opencode");
+      expect((await local.sessions.get(workspaceId, "s-paused"))?.lifecycle).toMatchObject({ status: "interrupted", interruptedTurnId: "t2", interruptedAt: expect.any(String) });
+      expect((await local.sessions.get(workspaceId, "s-idle"))?.lifecycle).toEqual(idle);
+    } finally { warn.mockRestore(); await new Promise(accept => server.close(accept)); }
   });
 
   it("selecting the current agent changes nothing", async () => {
@@ -548,7 +603,7 @@ describe("switching and host stops (step 5)", () => {
 describe("model and effort", () => {
   it("a new conversation starts at its model's default effort after a model change cleared the last one", async () => {
     const { local, root, workspaceId } = runtime();
-    await saveRecord(root, { id: "conversation", agent: "codex", persona: "sensei", createdAt: new Date().toISOString(), courseId: "starter", revision: 0 });
+    await local.sessions.save(workspaceId, { id: "conversation", agent: "codex", persona: "sensei", createdAt: new Date().toISOString(), courseId: "starter", revision: 0 });
     await local.sessions.patch(workspaceId, "conversation", { effort: "high" });
     expect(readAgentEffort(root, "codex")).toBe("high");
     // The next model doesn't take "high", so the menu clears the effort along with the model change

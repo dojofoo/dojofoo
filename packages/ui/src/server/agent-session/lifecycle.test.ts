@@ -1,153 +1,123 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import { firstMessageOf, type SessionLifecycle, type SessionRecord } from "@dojofoo/harness/api";
-import { afterDelivery, beforeDelivery, transition } from "./lifecycle";
-import { readRecords, saveRecord } from "./records";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { EveDelivery, SessionLifecycle } from "@dojofoo/harness/api";
+import { fakeEve } from "./test-eve.fixture";
+import { kataWorkspace, removeRoots } from "./test-kata.fixture";
 
 const roots: string[] = [];
-afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
+const cleanups: Array<() => unknown> = [];
+afterEach(async () => { for (const cleanup of cleanups.splice(0)) await cleanup(); vi.restoreAllMocks(); vi.unstubAllEnvs(); removeRoots(roots); });
+
 const at = "2026-11-04T00:00:01.000Z";
-const record = (lifecycle?: Partial<SessionLifecycle>): SessionRecord => ({
-  id: "s1", agent: "opencode", persona: "sensei", createdAt: "2026-11-04T00:00:00.000Z", revision: 0,
-  ...(lifecycle ? { lifecycle: { status: "idle", updatedAt: "2026-11-04T00:00:00.000Z", ...lifecycle } } : {}),
+const begin = { idempotencyKey: "begin:s1:0", sentAt: at };
+const cancelledBegin = { ...begin, attempt: 0, cancelledAt: at };
+const held = { observationId: "o1", text: "[dojo:check] Ran lesson checks.", heldAt: at };
+const message: EveDelivery = { kind: "message", text: "Hello" };
+
+/** A learner workspace whose Sensei host is registered with the host port; its records are read and written through the agent runtime */
+async function workspace() {
+  // A stand-in Eve host: a settle reads the conversation for the learner's evidence
+  const eve = await fakeEve();
+  cleanups.push(eve.close);
+  const fixture = kataWorkspace(roots, { baseUrl: eve.url });
+  cleanups.push(fixture.cleanup);
+  await fixture.local.connect(fixture.workspaceId, { agent: "codex", persona: "sensei" });
+  // An interactive course's conversation: no write guard is involved
+  const save = async (lifecycle?: Partial<SessionLifecycle>) => {
+    const session = fixture.record({ courseId: "tour", lessonId: undefined, ...(lifecycle ? { lifecycle: { status: "idle", updatedAt: "2026-11-04T00:00:00.000Z", ...lifecycle } } : {}) });
+    await fixture.local.sessions.save(fixture.workspaceId, session);
+    return session;
+  };
+  const get = async (id: string) => (await fixture.local.sessions.get(fixture.workspaceId, id))!;
+  return { ...fixture, save, get };
+}
+
+describe("the session lifecycle the persona host reports", () => {
+  it.each<[string, Partial<SessionLifecycle>, string, unknown, SessionLifecycle]>([
+    ["turn.paused: a working turn pauses with its turn", { status: "working" }, "turn.paused", { turnId: "turn_3", awaiting: ["q1"] },
+      { status: "paused", turnId: "turn_3", updatedAt: expect.any(String) }],
+    ["turn.settled: a working turn becomes idle, clearing its turn and pending begin", { status: "working", turnId: "t1", beginPending: begin }, "turn.settled",
+      { turnId: "t1", outcome: "completed" }, { status: "idle", updatedAt: expect.any(String) }],
+    ["turn.settled: a paused turn becomes idle, clearing its turn and pending begin", { status: "paused", turnId: "t1", beginPending: begin }, "turn.settled",
+      { turnId: "t1", outcome: "completed" }, { status: "idle", updatedAt: expect.any(String) }],
+    ["turn.settled: a begin cancelled after a leave keeps its pending begin", { status: "working", beginPending: cancelledBegin }, "turn.settled",
+      { turnId: "t1", outcome: "cancelled" }, { status: "idle", beginPending: cancelledBegin, updatedAt: expect.any(String) }],
+    ["turn.settled: a completed settle clears a cancelled begin", { status: "working", beginPending: cancelledBegin }, "turn.settled",
+      { turnId: "t1", outcome: "completed" }, { status: "idle", updatedAt: expect.any(String) }],
+    ["turn.settled: a cancelled settle clears a begin no leave cancelled", { status: "working", beginPending: begin }, "turn.settled",
+      { turnId: "t1", outcome: "cancelled" }, { status: "idle", updatedAt: expect.any(String) }],
+    ["turn.settled: an interrupted record stays interrupted", { status: "interrupted", interruptedAt: at, interruptedTurnId: "t1" }, "turn.settled",
+      { turnId: "t1", outcome: "failed" }, { status: "interrupted", interruptedAt: at, interruptedTurnId: "t1", updatedAt: "2026-11-04T00:00:00.000Z" }],
+    ["resume.failed: the status stays and resumeFailedAt marks the record unusable", { status: "working" }, "resume.failed",
+      { sessionId: "s1", agent: "codex", message: "gone", at }, { status: "working", resumeFailedAt: expect.any(String), updatedAt: expect.any(String) }],
+  ])("%s", async (_name, before, method, input, after) => {
+    const { save, get, call } = await workspace();
+    const session = await save(before);
+    expect((await call(method, session.id, input)).status).toBe(200);
+    expect((await get(session.id)).lifecycle).toEqual(after);
+  });
+
+  it("session.ended: any status ends at idle, dropping a held report", async () => {
+    const { save, get, call } = await workspace();
+    for (const status of ["idle", "working", "paused"] as const) {
+      const session = await save({ status, heldReport: held });
+      expect((await call("session.ended", session.id, { outcome: "completed" })).status).toBe(200);
+      expect(await get(session.id)).toMatchObject({ endedAt: expect.any(String), lifecycle: { status: "idle", updatedAt: expect.any(String) } });
+      expect((await get(session.id)).lifecycle).not.toHaveProperty("heldReport");
+    }
+  });
 });
 
-describe("session lifecycle", () => {
-  it("pre-delivery: idle and paused become working", () => {
-    expect(transition(record(), { type: "pre-delivery" }, at).lifecycle).toEqual({ status: "working", updatedAt: at });
-    expect(transition(record({ status: "paused", turnId: "t1" }), { type: "pre-delivery" }, at).lifecycle).toMatchObject({ status: "working", turnId: "t1" });
+describe("the session lifecycle around a delivery", () => {
+  it.each<[string, Partial<SessionLifecycle>, Partial<SessionLifecycle>]>([
+    ["an idle conversation starts working", { status: "idle" }, { status: "working" }],
+    ["a paused one works on its turn", { status: "paused", turnId: "t1" }, { status: "working", turnId: "t1" }],
+    ["a working one stays working, marked changed", { status: "working" }, { status: "working" }],
+    ["an interrupted one continues, its interrupted turn still refused", { status: "interrupted", interruptedAt: at, interruptedTurnId: "t1" },
+      { status: "working", interruptedTurnId: "t1" }],
+  ])("before a delivery, %s", async (_name, before, after) => {
+    const { save, get, local, workspaceId } = await workspace();
+    const session = await save(before);
+    await local.deliveries!.before(workspaceId, session, message);
+    const lifecycle = (await get(session.id)).lifecycle!;
+    expect(lifecycle).toEqual({ ...after, updatedAt: expect.any(String) });
+    expect(lifecycle.updatedAt).not.toBe("2026-11-04T00:00:00.000Z");
   });
 
-  it("delivery answered non-2xx: working returns to the status before", () => {
-    expect(transition(record({ status: "working" }), { type: "delivery-rejected", before: "paused" }, at).lifecycle).toMatchObject({ status: "paused" });
-    expect(transition(record({ status: "idle" }), { type: "delivery-rejected", before: "paused" }, at).lifecycle).toMatchObject({ status: "idle" });
+  it("a rejected delivery restores the status before it; an accepted one stays working until its turn reports", async () => {
+    const { save, get, local, workspaceId } = await workspace();
+    const session = await save({ status: "paused", turnId: "turn_1" });
+    const rejected = await local.deliveries!.before(workspaceId, session, message);
+    expect((await get(session.id)).lifecycle).toMatchObject({ status: "working" });
+    await local.deliveries!.after(workspaceId, session, message, { handle: rejected, status: 409 });
+    expect((await get(session.id)).lifecycle).toMatchObject({ status: "paused", turnId: "turn_1" });
+    await local.deliveries!.after(workspaceId, session, message, { handle: await local.deliveries!.before(workspaceId, session, message), status: 202 });
+    expect((await get(session.id)).lifecycle).toMatchObject({ status: "working" });
   });
 
-  it("turn.paused: working becomes paused with its turn", () => {
-    expect(transition(record({ status: "working" }), { type: "turn.paused", turnId: "turn_3" }, at).lifecycle).toEqual({ status: "paused", turnId: "turn_3", updatedAt: at });
+  it("a rejection that arrives after the turn settled leaves the record idle", async () => {
+    const { save, get, local, workspaceId, call } = await workspace();
+    const session = await save({ status: "paused", turnId: "turn_1" });
+    const handle = await local.deliveries!.before(workspaceId, session, message);
+    await call("turn.settled", session.id, { turnId: "turn_1", outcome: "completed" });
+    await local.deliveries!.after(workspaceId, session, message, { handle, status: 409 });
+    expect((await get(session.id)).lifecycle).toEqual({ status: "idle", updatedAt: expect.any(String) });
   });
 
-  it("turn.settled: working and paused become idle, clearing the turn and the pending begin", () => {
-    for (const status of ["working", "paused"] as const) {
-      expect(transition(record({ status, turnId: "t1", beginPending: { idempotencyKey: "begin:s1:0", sentAt: at } }), { type: "turn.settled" }, at).lifecycle)
-        .toEqual({ status: "idle", updatedAt: at });
-    }
-  });
-
-  it("session.ended: any status becomes idle, with endedAt", () => {
-    for (const status of ["idle", "working", "paused"] as const) {
-      const ended = transition(record({ status }), { type: "session.ended" }, at);
-      expect(ended).toMatchObject({ endedAt: at, lifecycle: { status: "idle" } });
-    }
-  });
-
-  it("resume.failed: the status stays and resumeFailedAt marks the record unusable", () => {
-    expect(transition(record({ status: "working" }), { type: "resume.failed" }, at).lifecycle).toEqual({ status: "working", resumeFailedAt: at, updatedAt: at });
-  });
-
-  it("host ready, reconcile: working and paused without an open turn become idle, keeping a pending begin for the next open", () => {
-    expect(transition(record({ status: "paused", turnId: "t1" }), { type: "reconcile" }, at).lifecycle).toEqual({ status: "idle", updatedAt: at });
-    expect(transition(record({ status: "working", beginPending: { idempotencyKey: "begin:s1:0", sentAt: at } }), { type: "reconcile" }, at).lifecycle)
-      .toEqual({ status: "idle", beginPending: { idempotencyKey: "begin:s1:0", sentAt: at }, updatedAt: at });
-    expect(transition(record({ status: "idle" }), { type: "reconcile" }, at).lifecycle).toMatchObject({ status: "idle", updatedAt: "2026-11-04T00:00:00.000Z" });
-  });
-
-  it("while the host runs, reconcile: only a record unchanged since staleBefore becomes idle", () => {
-    const working = record({ status: "working" });
-    expect(transition(working, { type: "reconcile", staleBefore: "2026-11-04T00:00:00.500Z" }, at).lifecycle).toEqual({ status: "idle", updatedAt: at });
-    expect(transition(working, { type: "reconcile", staleBefore: "2026-11-04T00:00:00.000Z" }, at)).toBe(working);
-  });
-
-  it("pre-delivery: a working record stays working and is marked changed", () => {
-    expect(transition(record({ status: "working" }), { type: "pre-delivery" }, at).lifecycle).toEqual({ status: "working", updatedAt: at });
-  });
-
-  it("pre-delivery: an interrupted conversation continues, clearing interruptedAt but keeping its interrupted turn", () => {
-    expect(transition(record({ status: "interrupted", interruptedAt: at, interruptedTurnId: "t1" }), { type: "pre-delivery" }, at).lifecycle)
-      .toEqual({ status: "working", interruptedTurnId: "t1", updatedAt: at });
-  });
-
-  it("turn.settled: an interrupted record stays interrupted", () => {
-    const interrupted = record({ status: "interrupted", interruptedAt: at, interruptedTurnId: "t1" });
-    expect(transition(interrupted, { type: "turn.settled", outcome: "failed" }, at)).toBe(interrupted);
-  });
-
-  it("turn.settled: a begin cancelled after a leave keeps beginPending; any other settle clears it", () => {
-    const begin = { idempotencyKey: "begin:s1:0", sentAt: at, attempt: 0, cancelledAt: at };
-    expect(transition(record({ status: "working", beginPending: begin }), { type: "turn.settled", outcome: "cancelled" }, at).lifecycle)
-      .toEqual({ status: "idle", beginPending: begin, updatedAt: at });
-    expect(transition(record({ status: "working", beginPending: begin }), { type: "turn.settled", outcome: "completed" }, at).lifecycle).toEqual({ status: "idle", updatedAt: at });
-    expect(transition(record({ status: "working", beginPending: { idempotencyKey: "begin:s1:0", sentAt: at } }), { type: "turn.settled", outcome: "cancelled" }, at).lifecycle)
-      .toEqual({ status: "idle", updatedAt: at });
-  });
-
-  it("session.ended drops a held report", () => {
-    expect(transition(record({ status: "working", heldReport: { observationId: "o1", text: "[dojo:check] Ran lesson checks.", heldAt: at } }), { type: "session.ended" }, at).lifecycle)
-      .toEqual({ status: "idle", updatedAt: at });
-  });
-
-  it("leave: a paused turn or a working begin drops its held report; a begin is marked cancelled; the status waits for the settle", () => {
-    const held = { observationId: "o1", text: "report", heldAt: at };
-    expect(transition(record({ status: "paused", turnId: "t1", heldReport: held }), { type: "leave" }, at).lifecycle).toEqual({ status: "paused", turnId: "t1", updatedAt: at });
-    expect(transition(record({ status: "working", beginPending: { idempotencyKey: "begin:s1:0", sentAt: at, attempt: 0 } }), { type: "leave" }, at).lifecycle)
-      .toEqual({ status: "working", beginPending: { idempotencyKey: "begin:s1:0", sentAt: at, attempt: 0, cancelledAt: at }, updatedAt: at });
-    const working = record({ status: "working", heldReport: held });
-    expect(transition(working, { type: "leave" }, at)).toBe(working);
-  });
-
-  it("switch-timeout: a working or paused turn becomes interrupted with its turn id", () => {
-    expect(transition(record({ status: "working" }), { type: "switch-timeout", turnId: "t9" }, at).lifecycle).toEqual({ status: "interrupted", interruptedAt: at, interruptedTurnId: "t9", updatedAt: at });
-    expect(transition(record({ status: "paused", turnId: "t2" }), { type: "switch-timeout" }, at).lifecycle).toMatchObject({ status: "interrupted", interruptedTurnId: "t2" });
-    const idle = record({ status: "idle" });
-    expect(transition(idle, { type: "switch-timeout", turnId: "t9" }, at)).toBe(idle);
-  });
-
-  it("report-held, report-sent, report-seen and report-dropped keep the status and move the report fields", () => {
-    const held = transition(record({ status: "working" }), { type: "report-held", observationId: "o1", text: "report" }, at);
-    expect(held.lifecycle).toEqual({ status: "working", heldReport: { observationId: "o1", text: "report", heldAt: at }, updatedAt: at });
-    expect(transition(held, { type: "report-dropped" }, at).lifecycle).toEqual({ status: "working", updatedAt: at });
-    const sent = transition(held, { type: "report-sent", observationId: "o1", deliveryId: "d1" }, at);
-    expect(sent.lifecycle).toEqual({ status: "working", sentReport: { observationId: "o1", deliveryId: "d1", sentAt: at }, updatedAt: at });
-    expect(transition(sent, { type: "report-seen", deliveryId: "d1" }, at).lifecycle?.sentReport).toEqual({ observationId: "o1", deliveryId: "d1", sentAt: at, seenAt: at });
-    expect(transition(sent, { type: "report-seen", deliveryId: "other" }, at)).toBe(sent);
-    // A context read of the held report's check sees it and drops it
-    expect(transition(held, { type: "report-seen", observationId: "o1" }, at).lifecycle).toEqual({ status: "working", updatedAt: at });
-  });
-
-  it("a rejected delivery restores the status before it", async () => {
-    const root = mkdtempSync(join(tmpdir(), "dojo-lifecycle-"));
-    roots.push(root);
-    await saveRecord(root, record({ status: "paused", turnId: "turn_1" }));
-    const handle = await beforeDelivery(root, "s1");
-    expect(handle).toBe("paused");
-    expect((await readRecords(root))[0]?.lifecycle).toMatchObject({ status: "working" });
-    await afterDelivery(root, "s1", handle, 409);
-    expect((await readRecords(root))[0]?.lifecycle).toMatchObject({ status: "paused", turnId: "turn_1" });
-    // An accepted delivery stays working until its turn reports
-    await afterDelivery(root, "s1", await beforeDelivery(root, "s1"), 202);
-    expect((await readRecords(root))[0]?.lifecycle).toMatchObject({ status: "working" });
-  });
-
-  it("the first untagged message is kept as firstMessage, at most 80 characters including the ellipsis; tagged turns are skipped; a later message does not replace it", async () => {
-    const root = mkdtempSync(join(tmpdir(), "dojo-lifecycle-"));
-    roots.push(root);
-    await saveRecord(root, record());
-    const first = async () => (await readRecords(root))[0]?.firstMessage;
-    await beforeDelivery(root, "s1");
-    await beforeDelivery(root, "s1", { kind: "message", text: "[dojo:begin] Begin the lesson." });
-    await beforeDelivery(root, "s1", { kind: "answer" });
-    expect(await first()).toBeUndefined();
+  it("keeps the first untagged message as firstMessage, collapsed to at most 80 characters, and never replaces it", async () => {
+    const { save, get, local, workspaceId } = await workspace();
+    const session = await save();
+    const deliver = (delivery: EveDelivery) => local.deliveries!.before(workspaceId, session, delivery);
+    for (const delivery of [{ kind: "message", text: "[dojo:begin] Begin the lesson." }, { kind: "answer" }, { kind: "message", text: "   " }] as EveDelivery[]) await deliver(delivery);
+    expect((await get(session.id)).firstMessage).toBeUndefined();
     const long = `Outline   a course\n about ${"recursion ".repeat(12)}`;
-    await beforeDelivery(root, "s1", { kind: "message", text: long });
-    const kept = await first();
+    await deliver({ kind: "message", text: long });
+    const kept = (await get(session.id)).firstMessage;
     expect(kept).toBe("Outline a course about recursion recursion recursion recursion recursion…");
     expect(kept!.length).toBeLessThanOrEqual(80);
-    expect(long.replace(/\s+/gu, " ").startsWith(kept!.slice(0, -1))).toBe(true);
-    await beforeDelivery(root, "s1", { kind: "message", text: "Something else" });
-    expect(await first()).toBe(kept);
-    expect(firstMessageOf("  Short one.  ")).toBe("Short one.");
-    expect(firstMessageOf("   ")).toBeUndefined();
+    await deliver({ kind: "message", text: "Something else" });
+    expect((await get(session.id)).firstMessage).toBe(kept);
+    const short = await save();
+    await local.deliveries!.before(workspaceId, short, { kind: "message", text: "  Short one.  " });
+    expect((await get(short.id)).firstMessage).toBe("Short one.");
   });
 });

@@ -126,3 +126,76 @@ it("serves the core inventory without executing installed agents", async () => {
     expect(existsSync(ran("pi"))).toBe(false);
   } finally { rmSync(bin, { recursive: true, force: true }); }
 });
+
+it("installs a chosen bundled course through the CLI, also when the CLI was launched through a package-manager symlink", async () => {
+  const { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const root = mkdtempSync(join(tmpdir(), "dojo-starter-symlink-"));
+  try {
+    // The installed package: its entry finds the bundled course next to itself and records the call
+    const distribution = join(root, "package/dist");
+    const course = join(distribution, "starters/create-your-own-dojo");
+    mkdirSync(course, { recursive: true });
+    writeFileSync(join(course, "dojo.yaml"), "name: create-your-own-dojo\n");
+    const entry = join(distribution, "index.cjs");
+    writeFileSync(entry, `const fs = require("node:fs"); fs.accessSync(require("node:path").join(process.argv[3], "dojo.yaml"));
+fs.writeFileSync(${JSON.stringify(join(root, "cli-args.json"))}, JSON.stringify(process.argv.slice(2)));\n`);
+    mkdirSync(join(root, ".bin"));
+    symlinkSync(entry, join(root, ".bin/dojofoo"));
+    const workspace = join(root, "workspace");
+    mkdirSync(workspace);
+    vi.stubEnv("DOJO_CLI", join(root, ".bin/dojofoo"));
+    vi.stubEnv("DOJOFOO_HOME", join(root, "home"));
+    vi.stubEnv("DOJO_PROJECT_ROOT", workspace);
+    const response = await app.request("/api/local/setup", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ agents: ["claude"], courses: ["create-your-own-dojo"] }),
+    });
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(JSON.parse(readFileSync(join(root, "cli-args.json"), "utf8"))).toEqual(["add", realpathSync(course), "--master", "--agent", "claude"]);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+describe("the workspace a legacy API addresses", () => {
+  it("is the configured course root when the request names none, not the server's working directory", async () => {
+    const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const root = mkdtempSync(join(tmpdir(), "dojo authoring regression "));
+    try {
+      writeFileSync(join(root, "dojo.yaml"), "name: configured\n");
+      vi.stubEnv("DOJO_PROJECT_ROOT", root);
+      expect(await (await app.request("/api/authoring/draft")).json()).toMatchObject({ root });
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it("is the registered workspace the query or header names, and never falls back to the configured root once it is gone", async () => {
+    const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { observeWorkspacePath } = await import("@dojofoo/config/local-state");
+    const { WORKSPACE_HEADER } = await import("./control/workspace");
+    const scratch = mkdtempSync(join(tmpdir(), "dojo-addressed-workspace-"));
+    try {
+      const [configured, requested] = ["configured", "requested"].map(name => {
+        const path = join(scratch, name);
+        mkdirSync(path);
+        writeFileSync(join(path, "dojo.yaml"), `name: ${name}\n`);
+        return path;
+      }) as [string, string];
+      vi.stubEnv("DOJO_PROJECT_ROOT", configured);
+      vi.stubEnv("DOJOFOO_HOME", join(scratch, "home"));
+      const workspaceId = observeWorkspacePath(requested);
+      const byQuery = () => app.request(`/api/authoring/draft?workspace=${workspaceId}`);
+      const byHeader = () => app.request("/api/authoring/draft", { headers: { [WORKSPACE_HEADER]: workspaceId } });
+      for (const request of [byQuery, byHeader]) expect(await (await request()).json()).toMatchObject({ root: requested });
+      rmSync(join(requested, "dojo.yaml"));
+      for (const request of [byQuery, byHeader]) {
+        const response = await request();
+        expect(response.status).toBe(500);
+        expect(await response.json()).toEqual({ error: "The selected dojo workspace is no longer available." });
+      }
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  });
+});

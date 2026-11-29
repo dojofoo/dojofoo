@@ -10,7 +10,7 @@ import { recordProcessGroup } from "@dojofoo/harness/persona";
 import { existsSync, readFileSync } from "node:fs";
 import { once } from "node:events";
 import { vi } from "vitest";
-import { backfillWorkspaceKinds, startUiServer } from "./startup";
+import { startUiServer } from "./startup";
 import { releaseServerLock } from "./server-lock";
 import { guardFor } from "./agent-session/guard-store";
 import { kataWorkspace, removeRoots } from "./agent-session/test-kata.fixture";
@@ -19,7 +19,7 @@ import { createLocalAgentRuntime } from "./agent-api";
 const temporaryPaths: string[] = [];
 afterEach(() => { for (const path of temporaryPaths.splice(0)) rmSync(path, { recursive: true, force: true }); });
 
-it("backfills a missing kind from the dashboard's draft rule", async () => {
+it("at startup, gives a workspace without a kind the one the dashboard's draft rule finds", async () => {
   const stateHome = mkdtempSync(join(tmpdir(), "dojofoo-startup-home-"));
   const scratch = mkdtempSync(join(tmpdir(), "dojofoo-startup-"));
   temporaryPaths.push(stateHome, scratch);
@@ -47,7 +47,8 @@ it("backfills a missing kind from the dashboard's draft rule", async () => {
   expect((await (await buildControlRoutes({ stateHome }).request("/authoring")).json() as Array<{ workspaceId: string }>)
     .map(draft => draft.workspaceId).sort()).toEqual([ids[managed], ids[legacy], ids[recorded]].sort());
 
-  backfillWorkspaceKinds({ stateHome });
+  try { await startUiServer({ stateHome, url: "http://127.0.0.1:4567" }); }
+  finally { releaseServerLock(stateHome); }
 
   const kinds = Object.fromEntries(listWorkspaces({ stateHome }).map(workspace => [workspace.path, workspace.kind]));
   expect(kinds).toEqual({ [managed]: "draft", [legacy]: "draft", [recorded]: "draft", [plain]: "learner", [labelled]: "evaluation-trial" });
