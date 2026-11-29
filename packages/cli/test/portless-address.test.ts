@@ -40,4 +40,6 @@ it("replaces a static alias without signaling process group zero", () => {
   const kill = vi.spyOn(process, "kill").mockReturnValue(true);
   expect(pinPortlessAddress("https://dojofoo-ui-dojo.td", "dojo.localhost", root)).toBe("https://dojo.localhost");
   expect(kill).not.toHaveBeenCalledWith(0, "SIGTERM");
+  const aliases = store.loadRoutes().filter(route => route.hostname === "dojo.localhost");
+  expect(aliases).toEqual([expect.objectContaining({ hostname: "dojo.localhost", port: 4780, pid: process.pid })]);
 });

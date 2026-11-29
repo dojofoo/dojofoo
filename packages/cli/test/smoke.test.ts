@@ -158,27 +158,38 @@ describe("setupAgents", () => {
 
   const allAgents = Object.keys(AGENTS) as AgentName[];
 
-  it.each(allAgents)("%s: layout, symlinks, and settings match AGENTS config", (agent) => {
+  // Where each agent reads its commands, and whether it gets a settings file
+  const LAYOUT: Array<{ agent: AgentName; commands: string | null; settings: string | null }> = [
+    { agent: "claude", commands: ".claude/commands", settings: ".claude/settings.json" },
+    { agent: "opencode", commands: ".opencode/commands", settings: null },
+    { agent: "codex", commands: ".codex/commands", settings: null },
+    { agent: "pi", commands: ".pi/prompts", settings: null },
+    // Antigravity reads the canonical .agents/commands directly
+    { agent: "agy", commands: null, settings: null },
+  ];
+
+  it.each(LAYOUT)("$agent: command links, skill and settings", ({ agent, commands, settings }) => {
     setupAgents(root, [agent]);
-    const cfg = AGENTS[agent];
 
-    // Per-agent directories
-    expect(existsSync(resolve(root, cfg.dir, cfg.commandsDir))).toBe(true);
-    expect(existsSync(resolve(root, cfg.dir, "skills"))).toBe(cfg.dir === ".agents");
-    expect(existsSync(resolve(root, ".agents/skills/dojofoo/SKILL.md"))).toBe(true);
-
-    // settings.json presence tracks hasSettings
-    expect(existsSync(resolve(root, cfg.dir, "settings.json"))).toBe(cfg.hasSettings);
-
-    // Each command is a symlink → canonical .agents/commands/<name>.md
-    for (const name of ["dojo", "kata"] as const) {
-      const link = resolve(root, cfg.dir, cfg.commandsDir, `${name}.md`);
+    for (const name of ["dojo", "kata"]) {
       const canonical = resolve(root, ".agents/commands", `${name}.md`);
-
-      expect(lstatSync(link).isSymbolicLink()).toBe(link !== canonical);
-      if (link !== canonical) expect(resolve(resolve(root, cfg.dir, cfg.commandsDir), readlinkSync(link))).toBe(canonical);
-      expect(existsSync(canonical)).toBe(true);
+      expect(lstatSync(canonical).isFile()).toBe(true);
+      if (commands) {
+        const link = resolve(root, commands, `${name}.md`);
+        expect(lstatSync(link).isSymbolicLink()).toBe(true);
+        expect(readlinkSync(link)).toBe(`../../.agents/commands/${name}.md`);
+        expect(readFileSync(link, "utf8")).toBe(readFileSync(canonical, "utf8"));
+      }
     }
+    expect(existsSync(resolve(root, ".agents/skills/dojofoo/SKILL.md"))).toBe(true);
+    if (commands) expect(existsSync(resolve(root, commands, "../skills"))).toBe(false);
+    for (const other of [".claude/settings.json", ".opencode/settings.json", ".codex/settings.json", ".pi/settings.json", ".agents/settings.json"]) {
+      expect(existsSync(resolve(root, other)), other).toBe(other === settings);
+    }
+  });
+
+  it("covers every agent setup knows", () => {
+    expect(LAYOUT.map(({ agent }) => agent).sort()).toEqual([...allAgents].sort());
   });
 
   it("writes canonical commands once at .agents/commands/", () => {
@@ -474,7 +485,7 @@ describe("dojo kata intro", () => {
   });
 });
 
-describe("dojo kata smart mode (intro tracking)", () => {
+describe("dojo kata smart mode", () => {
   let root: string;
 
   beforeEach(() => { root = makeTmpDir(); });
@@ -488,43 +499,24 @@ describe("dojo kata smart mode (intro tracking)", () => {
     katas: [{ template: "katas/001-basics/solution.ts", name: "001-basics" }],
   };
 
-  it("shows SENSEI.md directly when dojo not yet introduced", () => {
+  it("shows the current kata's SENSEI.md as teaching material", () => {
+    writeRc(root, { currentDojo: "my-dojo", currentKata: "001-basics", editor: null });
+    writeDojoJson(root, "my-dojo", MANIFEST);
+    writeSenseiMd(root, "my-dojo", "katas/001-basics", "# Sensei says hello");
+    writeWorkspaceFile(root, "001-basics", "solution.ts");
+
+    const output = captureLog(() => kata(root, []));
+    expect(output).toContain("<dojo:sensei>\n# Sensei says hello\n</dojo:sensei>");
+  });
+
+  it("says so when the current kata has no SENSEI.md", () => {
     writeRc(root, { currentDojo: "my-dojo", currentKata: "001-basics", editor: null });
     writeDojoJson(root, "my-dojo", MANIFEST);
     writeWorkspaceFile(root, "001-basics", "solution.ts");
 
     const output = captureLog(() => kata(root, []));
     expect(output).toContain("No SENSEI.mdx or SENSEI.md found for 001-basics.");
-  });
-
-  it("shows SENSEI.md directly when dojo introduced but kata not", () => {
-    writeRc(root, {
-      currentDojo: "my-dojo",
-      currentKata: "001-basics",
-      editor: null,
-      progress: { "my-dojo": { completed: [], lastActive: null, introduced: true } },
-    });
-    writeDojoJson(root, "my-dojo", MANIFEST);
-    writeSenseiMd(root, "my-dojo", "katas/001-basics", "# Sensei says hello");
-    writeWorkspaceFile(root, "001-basics", "solution.ts");
-
-    const output = captureLog(() => kata(root, []));
-    expect(output).toContain("Sensei says hello");
-  });
-
-  it("shows SENSEI.md when both dojo and kata are introduced", () => {
-    writeRc(root, {
-      currentDojo: "my-dojo",
-      currentKata: "001-basics",
-      editor: null,
-      progress: { "my-dojo": { completed: [], lastActive: null, introduced: true, kataIntros: ["001-basics"] } },
-    });
-    writeDojoJson(root, "my-dojo", MANIFEST);
-    writeSenseiMd(root, "my-dojo", "katas/001-basics", "# Continue working");
-    writeWorkspaceFile(root, "001-basics", "solution.ts");
-
-    const output = captureLog(() => kata(root, []));
-    expect(output).toContain("Continue working");
+    expect(output).not.toContain("<dojo:sensei>");
   });
 });
 
@@ -795,9 +787,14 @@ describe("lifecycle scripts", () => {
     const dojoPath = resolve(root, ".dojos", "test-dojo");
     mkdirSync(dojoPath, { recursive: true });
 
-    // Should not throw
-    runLifecycleScript(root, dojoPath, "prepare.sh");
-    runLifecycleScript(root, dojoPath, "teardown.sh");
+    const output = captureLog(() => {
+      runLifecycleScript(root, dojoPath, "prepare.sh");
+      runLifecycleScript(root, dojoPath, "teardown.sh");
+    });
+
+    expect(output).toBe("");
+    expect(readdirSync(root)).toEqual([".dojos"]);
+    expect(readdirSync(dojoPath)).toEqual([]);
   });
 
   it("prints warning but does not throw on script failure", () => {

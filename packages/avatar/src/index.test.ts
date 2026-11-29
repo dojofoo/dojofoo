@@ -7,12 +7,20 @@ describe("ukiyo avatar generator", () => {
     expect(createAvatar("senpai")).not.toEqual(createAvatar("sensei"));
   });
 
+  it("keeps the avatar a seed already produced", () => {
+    expect(createAvatar("senpai")).toEqual({
+      head: "angular", palette: "warm", eyes: "soft", brows: "bold", nose: "short", mouth: "quiet", hair: "maru", accessory: "kanzashi",
+    });
+  });
+
   it("counts every independent catalog combination", () => {
     expect(countAvatarCombinations()).toBe(20_736);
     expect(Object.keys(createAvatar("one"))).toEqual(Object.keys(avatarCatalog));
   });
 
   it("retains explicit customizations while reseeding other traits", () => {
-    expect(createAvatar("one", { hair: "loose" }).hair).toBe("loose");
+    // "one" alone wears samurai hair; the override replaces only that trait
+    expect(createAvatar("one", { hair: "loose" })).toEqual({ ...createAvatar("one"), hair: "loose" });
+    expect(createAvatar("one").hair).not.toBe("loose");
   });
 });

@@ -175,11 +175,17 @@ describe("course lifecycle telemetry", () => {
 
   it("does not fail the command when the metrics service is unavailable", async () => {
     const root = projectRoot();
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    const fetchMock = vi.fn().mockRejectedValue(new Error("offline"));
+    vi.stubGlobal("fetch", fetchMock);
 
     queueCourseEvent(root, "effect-ts", "started", "001-basics");
 
     await expect(flushCourseEvents()).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // A lifecycle event is best effort: unlike a registration it isn't kept for a retry
+    expect(existsSync(resolve(root, ".dojo/registration-outbox.json"))).toBe(false);
+    await flushCourseEvents();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("reports start, completion, and course finish from kata commands", async () => {
