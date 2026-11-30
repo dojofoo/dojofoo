@@ -1,8 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import { cardInfo, installCommand, installPrompt, type WebCourse } from "./catalog";
-import { CourseTile } from "./course-tile";
+import type { WebCourse } from "./catalog";
 import { CoursePage } from "./course";
 import { CoursesPage } from "./courses";
 import { LandingPage } from "./landing";
@@ -19,37 +18,22 @@ const course: WebCourse = {
 };
 const links: SiteLinks = { navigate: vi.fn(), sectionHref: section => section === "courses" ? "/dojos" : "/docs", openDoc: vi.fn(), openCourse: vi.fn(), openSearch: vi.fn(), courseHref: item => `/courses/${item.source}/${item.slug}` };
 
-it("accepts marketplace data without inventing ratings, chapters or learning hours", () => {
-  const info = cardInfo(course);
-  expect(info.title).toBe("Effect TS");
-  expect(info.updated).toBe("1 Oct 2026");
-  expect(info.rating).toBeUndefined();
-  expect(info.chapters).toBeUndefined();
-  expect(info.hours).toBeUndefined();
-});
-
-it("renders an unrated course as a real link without a fabricated score", () => {
-  const markup = renderToStaticMarkup(createElement(CourseTile, { course, href: "/courses/dojofoo/effect-ts" }));
-  expect(markup).toContain('href="/courses/dojofoo/effect-ts"');
-  expect(markup).not.toMatch(/Rated|out of 5|undefined|NaN/);
-});
-
-it("renders real activity and omits unavailable course provenance and audit claims", () => {
+it("renders real activity and its publication date, and omits unavailable course provenance and audit claims", () => {
   const markup = renderToStaticMarkup(createElement(SiteContext.Provider, { value: links }, createElement(CoursePage, { course })));
   expect(markup).toContain("Effect TS");
+  expect(markup).toContain("1 Oct 2026");
   expect(markup).toContain("50% of starts");
   expect([...markup.matchAll(/GitHub stars|First seen|Security audits|Scanned|undefined|NaN|Invalid Date/g)].map(match => markup.slice(Math.max(0, match.index - 45), match.index + 65))).toEqual([]);
 });
 
-it("server-renders catalog course destinations supplied by the host", () => {
-  const markup = renderToStaticMarkup(createElement(SiteContext.Provider, { value: { ...links, courseHref: item => `/courses/${item.source}/${item.slug}` } }, createElement(CoursesPage, { courses: [course] })));
+it("server-renders each catalog course as a link to the host's destination, without a fabricated score", () => {
+  const markup = renderToStaticMarkup(createElement(SiteContext.Provider, { value: links }, createElement(CoursesPage, { courses: [course] })));
   expect(markup).toContain('href="/courses/dojofoo/effect-ts"');
+  expect(markup).not.toMatch(/Rated|out of 5|undefined|NaN/);
 });
 
 it("does not offer a shell command when the API has no installation source", () => {
   const unavailable = { ...course, installUrl: null };
-  expect(installCommand(unavailable)).toBeNull();
-  expect(installPrompt(unavailable)).toBeNull();
   const markup = renderToStaticMarkup(createElement(SiteContext.Provider, { value: links }, createElement(CoursePage, { course: unavailable })));
   expect(markup).not.toContain("dojofoo add null");
   expect(markup).toContain("No installation source is available");

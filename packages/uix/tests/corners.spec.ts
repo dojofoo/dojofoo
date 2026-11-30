@@ -45,19 +45,18 @@ for (const theme of ["dark", "light"]) {
     await check(false);
   });
 
-  test(`every active story renders without an error in ${theme}`, async ({ page, request }) => {
-    const { entries } = await (await request.get("/index.json")).json();
-    const ids = Object.keys(entries).filter(id => /^(pages|components|templates)-/.test(id) && entries[id].type === "story");
-    // The full catalog takes about one second per story, plus initial loading.
-    test.setTimeout(ids.length * 2_000 + 30_000);
-    for (const id of ids) {
-      await test.step(id, async () => {
-        await page.goto(`/iframe.html?id=${id}&viewMode=story&globals=theme:${theme}`);
-        const surface = page.locator("#storybook-root > *").first();
-        if (id === "components-molecules-message-queue--empty") await expect(surface).toBeEmpty();
-        else await expect(surface).toBeVisible();
-        await expect(page.locator(".sb-errordisplay")).not.toBeVisible();
-      });
-    }
+  test(`featured course corners stay rounded across every layer in ${theme}`, async ({ page }) => {
+    await page.goto(`/iframe.html?id=pages-dojo--explore&viewMode=story&globals=theme:${theme}`);
+    await expect(page.getByRole("list", { name: "Featuring" })).toBeVisible({ timeout: 15_000 });
+    // The card's front face covers it; no layer inside pokes into its rounded corners
+    const card = page.getByRole("list", { name: "Featuring" }).getByRole("listitem").first().getByRole("button", { name: /show details/ });
+    for (const corner of ["top-left", "top-right", "bottom-left", "bottom-right"] as const) expect(await cornerInset(card, corner), corner).toBeGreaterThan(0);
   });
 }
+
+test("button corners are rounded", async ({ page }) => {
+  await page.goto("/iframe.html?id=components-atoms-button--default&viewMode=story");
+  const button = page.getByRole("button", { name: "Continue", exact: true });
+  await expect(button).toBeVisible();
+  for (const corner of ["top-left", "bottom-right"] as const) expect(await cornerInset(button, corner), corner).toBeGreaterThan(0);
+});

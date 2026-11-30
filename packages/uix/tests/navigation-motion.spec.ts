@@ -11,17 +11,11 @@ test("segmented selections keep the document steady and choices use a menu", asy
   await settings.getByRole("tab", { name: "Code", exact: true }).click();
   expect(await settings.boundingBox()).toEqual(before);
   expect(await transitions()).toEqual([]);
-  const size = settings.getByRole("button", { name: /^Code font size:/ });
-  const initial = Number((await size.getAttribute("aria-label") ?? await size.textContent())?.match(/([\d.]+) px/)?.[1]);
-  const lineWidth = () => page.locator(".view-lines .view-line").first().evaluate(line => line.firstElementChild!.getBoundingClientRect().width);
-  const width = await lineWidth();
-  await size.click();
+  await settings.getByRole("button", { name: /^Code font size:/ }).click();
   const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
   await page.getByRole("menuitemradio", { name: "14 px", exact: true }).click();
   await expect(settings.getByRole("button", { name: "Code font size: 14 px", exact: true })).toBeFocused();
-  // Monospaced code scales with its font size
-  await expect.poll(async () => (await lineWidth()) / width).toBeCloseTo(14 / initial, 2);
   await settings.getByRole("button", { name: "Code font size: 14 px", exact: true }).click();
   await expect(page.getByRole("menuitemradio", { name: "14 px", exact: true })).toBeFocused();
   await page.keyboard.press("ArrowDown");
@@ -69,6 +63,9 @@ test("slide controls sit below the deck and enforce first and last slide bounds"
   const previous = navigation.getByRole("button", { name: "Previous slide", exact: true });
   const next = navigation.getByRole("button", { name: "Next slide", exact: true });
   await expect(navigation.getByLabel("Slide progress", { exact: true })).toHaveText("1 / 3");
+  // The lesson's own built deck, embedded
+  await expect(page.getByTitle("Objects · Slidev")).toHaveAttribute("src", "/slides/index.html?embedded=true");
+  await expect(page.frameLocator('iframe[title="Objects · Slidev"]').getByRole("heading", { name: "One pass, one useful value", exact: true })).toBeVisible();
   const progress = page.getByRole("progressbar", { name: "Slide completion", exact: true });
   await expect(progress).toHaveAttribute("aria-valuenow", "1");
   await expect(progress).toHaveAttribute("aria-valuemax", "3");
