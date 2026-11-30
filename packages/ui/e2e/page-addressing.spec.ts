@@ -60,6 +60,8 @@ test("CUJ 4: a stale link to another agent's conversation opens the selected age
   const row = page.getByRole("list", { name: "Conversations", exact: true }).getByRole("listitem").filter({ hasText: "OpenCode" });
   await expect(row).toContainText("live");
   expect(mounted.runtime.records.map(record => record.id)).toEqual([old.id, current.id]);
+  // The stale conversation was never opened
+  expect(mounted.calls.some(call => call.includes(`/sessions/${old.id}/eve/`))).toBe(false);
 });
 
 test("every course link reaches /learn/$runId", async ({ page, mountAgentChat }) => {
