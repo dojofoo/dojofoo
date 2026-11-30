@@ -29,13 +29,15 @@ it("collects authored lesson evidence and ignores runtime, dependencies and link
 });
 
 it("fails on missing workspace instead of scoring empty evidence", async () => {
-  await expect(readMaterial("/does-not-exist/kyoshi-eval")).rejects.toThrow();
+  await expect(readMaterial("/does-not-exist/kyoshi-eval")).rejects.toThrow("ENOENT");
 });
 
-it("uses the official Eve eval definition, with no paid call during discovery", () => {
-  expect(teaching._tag).toBe("EveEval");
-  expect(teaching.tags).toContain("pedagogy");
-  expect(teaching.test).toBeTypeOf("function");
+it("refuses to run outside an isolated workspace, before any paid author call", async () => {
+  vi.stubEnv("DOJOFOO_EVAL_WORKSPACE", "");
+  const send = vi.fn();
+  await expect(teaching.test({ send, succeeded: vi.fn(), check: vi.fn(), judge: vi.fn() } as unknown as Parameters<typeof teaching.test>[0]))
+    .rejects.toThrow("Use pnpm eval:authoring --live to create an isolated workspace.");
+  expect(send).not.toHaveBeenCalled();
 });
 
 it("judges file snapshots before and after revision, not just the final response", async () => {

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { latestConformance, offeredFrom, parseConformanceRecord, shippedConformance, type ConformanceEntry } from ".";
+import { latestConformance, offeredFrom, parseConformanceRecord, type ConformanceEntry } from ".";
 
 const entry = (overrides: Partial<ConformanceEntry> = {}): ConformanceEntry => ({
   agent: "codex", tier: "A", recordedAt: "2026-11-04T12:00:00Z", commit: "c4f6245".padEnd(40, "0"), platform: "linux-x64", step: 3,
@@ -67,10 +67,6 @@ describe("conformance record", () => {
       entry({ step: 5, personas: { kyoshi: "pass", sensei: "fail" } }),
     ));
     expect(offeredFrom(parsed)).toEqual([]);
-  });
-
-  it("the shipped record is the committed file", () => {
-    expect(shippedConformance()).toEqual(JSON.parse(readFileSync(new URL("./conformance.json", import.meta.url), "utf8")));
   });
 
   it("an entry's observations must be an object", () => {

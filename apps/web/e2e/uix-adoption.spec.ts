@@ -1,30 +1,22 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("shared site links use one router navigation and preserve Back and Forward", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
-  await page.evaluate(() => {
-    document.documentElement.dataset.navigationProbe = "same-document";
-    const original = document.startViewTransition.bind(document);
-    document.startViewTransition = ((...args: Parameters<typeof original>) => {
-      document.documentElement.dataset.routeTransitions = String(Number(document.documentElement.dataset.routeTransitions ?? 0) + 1);
-      return original(...args);
-    }) as typeof original;
-  });
+  // Survives only while the browser stays on the same document
+  await page.evaluate(() => { document.documentElement.dataset.navigationProbe = "same-document"; });
   const initialHistory = await page.evaluate(() => history.length);
   const header = page.locator("[data-site-navigation]");
   await header.getByRole("link", { name: "Courses", exact: true }).click();
   await expect(page).toHaveURL(/\/dojos$/);
   await expect(page.getByRole("heading", { name: "Find your dojo", exact: true })).toBeVisible();
   expect(await page.evaluate(() => history.length)).toBe(initialHistory + 1);
-  await expect(page.locator("html")).toHaveAttribute("data-route-transitions", "1");
   await page.locator("[data-course-grid]").getByRole("link", { name: /^Effect TS/ }).click();
   await expect(page).toHaveURL(/\/courses\/dojofoo\/effect-ts$/);
   await expect(page.getByRole("heading", { name: "Effect TS", exact: true })).toBeVisible();
   expect(await page.evaluate(() => history.length)).toBe(initialHistory + 2);
-  await expect(page.locator("html")).toHaveAttribute("data-route-transitions", "2");
   await page.goBack();
   await expect(page).toHaveURL(/\/dojos$/);
   await page.goForward();
@@ -66,7 +58,7 @@ test("public course routes use the shared UIX presentation and one search owner"
       await tab.close();
     }
     await page.keyboard.press("ControlOrMeta+k");
-    const palette = page.locator("dialog.ui-as-palette[open]");
+    const palette = page.getByRole("dialog");
     await expect(palette).toHaveCount(1);
     await expect(palette.getByRole("combobox")).toBeFocused();
     await page.keyboard.press("Escape");

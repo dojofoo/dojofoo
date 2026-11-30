@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("docs hydrate and search opens", async ({ page }) => {
   const pageErrors: string[] = [];
@@ -13,17 +13,16 @@ test("docs hydrate and search opens", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Usage", level: 1 })).toHaveCSS("font-family", /Inter/);
   await expect(page.getByText("Dojo.foo turns your coding agent into a teacher.", { exact: false })).toHaveCSS("font-family", /Inter/);
   await expect(page.locator("pre").first()).toHaveCSS("font-family", /Iosevka/);
-  const footerItem = page.locator(".ui-docs__pager a").first();
+  const footerItem = page.getByRole("navigation", { name: "More pages", exact: true }).getByRole("link").first();
   await expect(footerItem).toBeVisible();
   await expect(footerItem).toHaveCSS("font-family", /Inter/);
-  await expect(footerItem.locator("span")).toHaveCSS("font-family", /Inter/);
-  expect(await page.evaluate(() => {
-    window.scrollTo(0, 200);
-    const navigation = document.querySelector<HTMLElement>("[data-site-navigation]")!.parentElement!.getBoundingClientRect();
-    const sidebar = document.querySelector<HTMLElement>(".ui-docs-tree")!.getBoundingClientRect();
-    return sidebar.top >= navigation.bottom - 1;
-  })).toBe(true);
-  expect(await page.locator(".prose li").first().evaluate((element) =>
+  // Scrolled, the page list stays below the sticky header
+  await page.evaluate(() => window.scrollTo(0, 200));
+  await expect.poll(async () => {
+    const [header, sidebar] = await Promise.all([page.getByRole("banner").boundingBox(), page.getByRole("complementary", { name: "Pages", exact: true }).boundingBox()]);
+    return sidebar!.y >= header!.y + header!.height - 1;
+  }).toBe(true);
+  expect(await page.getByRole("article").getByRole("listitem").first().evaluate((element) =>
     getComputedStyle(element, "::marker").fontFamily,
   )).toMatch(/Inter/);
   await expect(page.getByRole("navigation", { name: "Documentation", exact: true }).getByRole("link", { name: "Dojos", exact: true })).toHaveCount(0);
@@ -46,15 +45,7 @@ test("docs hydrate and search opens", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "API", level: 1 })).toBeVisible();
   await expect(page.getByText("https://dojo.foo/api/v1", { exact: true })).toBeVisible();
 
-  expect(await page.evaluate(() => {
-    const prose = document.createElement("div");
-    prose.className = "font-prose";
-    const quote = document.createElement("blockquote");
-    quote.textContent = "A quoted lesson rule";
-    prose.append(quote);
-    document.body.append(prose);
-    const family = getComputedStyle(quote).fontFamily;
-    prose.remove();
-    return family;
-  })).toMatch(/Inter/);
+  // A quoted rule in a real page's prose
+  await page.goto("/dojos/effect-ts");
+  await expect(page.getByRole("article").getByRole("blockquote").first()).toHaveCSS("font-family", /Inter/);
 });

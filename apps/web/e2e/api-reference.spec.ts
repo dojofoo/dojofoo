@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("API docs hydrate from the generated Elysia spec, list endpoints by collection and keep examples on phones", async ({ page }) => {
   const errors: string[] = [];
@@ -12,7 +12,7 @@ test("API docs hydrate from the generated Elysia spec, list endpoints by collect
   // The sidebar: each endpoint as its method and path
   await expect(page.getByRole("link", { name: "GET /health, Check health", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "POST /events, Record a lifecycle event", exact: true })).toBeVisible();
-  const api = page.locator(".ui-api-reference");
+  const api = page.getByRole("article");
   // No playground and no response schema: the method and path, the parameters, and the examples on the right
   await expect(api.getByRole("button", { name: "Send", exact: true })).toHaveCount(0);
   await expect(api.getByRole("heading", { name: /^Response Body/ })).toHaveCount(0);
@@ -34,10 +34,8 @@ test("API docs hydrate from the generated Elysia spec, list endpoints by collect
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(api.locator("pre").first()).toBeVisible();
   // The article takes the width; the endpoints fold into the header's menu
-  await expect.poll(() => page.evaluate(() => ({
-    wide: document.querySelector(".ui-docs")!.getBoundingClientRect().width >= 340,
-    treeInPage: getComputedStyle(document.querySelector(".ui-docs-layout > .ui-docs-tree")!).display !== "none",
-  }))).toEqual({ wide: true, treeInPage: false });
+  await expect.poll(async () => (await api.boundingBox())!.width).toBeGreaterThanOrEqual(340);
+  await expect(page.getByRole("complementary", { name: "Pages", exact: true })).toBeHidden();
   const menu = page.getByRole("complementary", { name: "Menu", exact: true });
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(menu.getByRole("link", { name: "GET /health, Check health", exact: true })).toBeVisible();

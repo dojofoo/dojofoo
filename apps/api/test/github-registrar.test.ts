@@ -1,5 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
+import type { Course } from "../src/app";
 import { GitHubCourseRegistrar } from "../src/github-registrar";
+
+// The marketplace's stored snapshots, by course id
+function memoryStore(...ids: string[]) {
+  const courses = new Map<string, Course>(ids.map((id) => [id, { id } as Course]));
+  return {
+    courses,
+    store: {
+      remove: async (id: string) => { courses.delete(id); },
+      upsert: async (course: Course) => { courses.set(course.id, course); },
+    },
+  };
+}
 
 // GitHub's answer for the default branch: its commit and the commit's tree
 const branchAt = (tree: string) => Response.json({ commit: { sha: "commit-sha", commit: { tree: { sha: tree } } } });
@@ -134,16 +147,16 @@ describe("GitHubCourseRegistrar", () => {
       const path = [...files.keys()].find((candidate) => url.endsWith(`/${candidate}`));
       return path ? new Response(files.get(path)) : new Response("missing", { status: 404 });
     });
-    const upsert = vi.fn();
+    const { store, courses } = memoryStore();
 
-    const registered = await new GitHubCourseRegistrar({ fetch, store: { remove: async () => undefined, upsert } }).register({
+    const registered = await new GitHubCourseRegistrar({ fetch, store }).register({
       type: "github",
       repository: "acme/learn-python",
     });
 
     expect(registered).toMatchObject({ mode: "interactive", katas: [], hash: "interactive-sha" });
     expect(registered?.files?.map(({ path }) => path)).toEqual([...files.keys()].sort());
-    expect(upsert).toHaveBeenCalledWith(registered);
+    expect([...courses.values()]).toEqual([registered]);
   });
 
   it("rejects a repository whose dojo manifest is invalid", async () => {
@@ -169,14 +182,11 @@ describe("GitHubCourseRegistrar", () => {
         katas: [{ template: "katas/001/solution.ts" }],
       }));
     });
-    const upsert = vi.fn();
-    const registrar = new GitHubCourseRegistrar({
-      fetch,
-      store: { remove: async () => undefined, upsert },
-    });
+    const { store, courses } = memoryStore();
+    const registrar = new GitHubCourseRegistrar({ fetch, store });
 
     expect(await registrar.register({ type: "github", repository: "acme/invalid" })).toBeNull();
-    expect(upsert).not.toHaveBeenCalled();
+    expect(courses.size).toBe(0);
   });
 
   it("canonicalizes a renamed GitHub repository and removes its stale alias", async () => {
@@ -209,10 +219,9 @@ describe("GitHubCourseRegistrar", () => {
         ? new Response(files.get("dojo.json"))
         : new Response("missing", { status: 404 });
     });
-    const remove = vi.fn();
-    const upsert = vi.fn();
+    const { store, courses } = memoryStore("acme/starter");
 
-    const registered = await new GitHubCourseRegistrar({ fetch, store: { remove, upsert } }).register({
+    const registered = await new GitHubCourseRegistrar({ fetch, store }).register({
       type: "github",
       repository: "acme/starter",
     });
@@ -222,8 +231,7 @@ describe("GitHubCourseRegistrar", () => {
       repository: "acme/starter-kata",
       installUrl: "acme/starter-kata",
     });
-    expect(remove).toHaveBeenCalledWith("acme/starter");
-    expect(upsert).toHaveBeenCalledWith(registered);
+    expect([...courses.entries()]).toEqual([["acme/starter-kata", registered]]);
   });
 
   it("removes a private repository from the marketplace", async () => {
@@ -252,17 +260,15 @@ describe("GitHubCourseRegistrar", () => {
         ? new Response(manifest)
         : new Response("missing", { status: 404 });
     });
-    const remove = vi.fn();
-    const upsert = vi.fn();
+    const { store, courses } = memoryStore("acme/private-starter");
 
-    const registered = await new GitHubCourseRegistrar({ fetch, store: { remove, upsert } }).register({
+    const registered = await new GitHubCourseRegistrar({ fetch, store }).register({
       type: "github",
       repository: "acme/private-starter",
     });
 
     expect(registered).toBeNull();
-    expect(remove).toHaveBeenCalledWith("acme/private-starter");
-    expect(upsert).not.toHaveBeenCalled();
+    expect(courses.size).toBe(0);
   });
   it("still honors the older marketplace: false", async () => {
     const manifest = JSON.stringify({
@@ -290,16 +296,14 @@ describe("GitHubCourseRegistrar", () => {
         ? new Response(manifest)
         : new Response("missing", { status: 404 });
     });
-    const remove = vi.fn();
-    const upsert = vi.fn();
+    const { store, courses } = memoryStore("acme/private-starter");
 
-    const registered = await new GitHubCourseRegistrar({ fetch, store: { remove, upsert } }).register({
+    const registered = await new GitHubCourseRegistrar({ fetch, store }).register({
       type: "github",
       repository: "acme/private-starter",
     });
 
     expect(registered).toBeNull();
-    expect(remove).toHaveBeenCalledWith("acme/private-starter");
-    expect(upsert).not.toHaveBeenCalled();
+    expect(courses.size).toBe(0);
   });
 });

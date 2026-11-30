@@ -48,8 +48,10 @@ async function runFixture(authorsFiles: boolean, batch = false, failed: boolean 
   });
   const context = {
     send, succeeded: vi.fn(), abortSignal: new AbortController().signal,
-    require: async (actual: unknown) => {
-      if (actual === false || actual === 0) throw new Error("No authored lesson");
+    // Like Eve's gate: evaluate the eval's assertion and stop the run, naming it, when it fails
+    require: async (actual: unknown, assertion: { name: string; evaluate(value: unknown): number | { score: number } | Promise<number | { score: number }> }) => {
+      const result = await assertion.evaluate(actual);
+      if ((typeof result === "number" ? result : result.score) < 1) throw new Error(`Gate failed: ${assertion.name}`);
     },
     check: vi.fn(),
   };
@@ -123,7 +125,7 @@ it("rejects feedback edits that change another lesson", async () => {
   vi.stubEnv("DOJOFOO_EVAL_REVISE", "1");
   vi.mocked(judgeMaterial).mockResolvedValueOnce(judgeResults(false));
   const fixture = await runFixture(true, false, false, true);
-  await expect(fixture.execute()).rejects.toThrow();
+  await expect(fixture.execute()).rejects.toThrow("Gate failed: satisfies(Revise one lesson at a time, without editing other lessons)");
   expect(fixture.send).toHaveBeenCalledTimes(3);
   expect(judgeMaterial).toHaveBeenCalledTimes(1);
 });
@@ -138,7 +140,7 @@ it("does not turn a judge infrastructure failure into author feedback", async ()
 
 it("does not pay judges or continue after a completed turn without authored material", async () => {
   const fixture = await runFixture(false);
-  await expect(fixture.execute()).rejects.toThrow("No authored lesson");
+  await expect(fixture.execute()).rejects.toThrow("author exactly 1 lessons before continuing or paying judges (found 0)");
   expect(fixture.send).toHaveBeenCalledTimes(1);
   expect(judgeMaterial).not.toHaveBeenCalled();
 });
@@ -164,7 +166,7 @@ it("retains partial files when sending never returns a completed turn", async ()
 
 it("rejects batch-authored lessons before asking judges", async () => {
   const fixture = await runFixture(true, true);
-  await expect(fixture.execute()).rejects.toThrow();
+  await expect(fixture.execute()).rejects.toThrow("author exactly 1 lessons before continuing or paying judges (found 2)");
   expect(fixture.send).toHaveBeenCalledTimes(1);
   expect(judgeMaterial).not.toHaveBeenCalled();
 });
@@ -177,9 +179,12 @@ it("renders the chain judge from Markdown with every criterion and no unfilled s
   expect(prompt.replace(/EVIDENCE:[\s\S]*$/u, "")).not.toMatch(/\{\{/u);
 });
 
-it("supplies learning goals, not extra human coaching about how to teach", () => {
-  expect(chainPrompts).toHaveLength(2);
-  expect(chainPrompts.join("\n")).not.toMatch(/felt cold|reason to care|without giving the solution|Make it feel|welcom|small step/i);
+it("tells the author only the learning goals, not extra human coaching about how to teach", async () => {
+  const fixture = await runFixture(true);
+  await fixture.execute();
+  const sent = fixture.send.mock.calls.map(([prompt]) => prompt);
+  expect(sent).toEqual(chainPrompts);
+  expect(sent.join("\n")).not.toMatch(/felt cold|reason to care|without giving the solution|Make it feel|welcom|small step/i);
 });
 
 it("does not accept an empty or duplicate judge panel", async () => {
@@ -194,13 +199,13 @@ it("does not accept an empty or duplicate judge panel", async () => {
 it("does not pay judges when the real lesson command cannot run the tests", async () => {
   vi.mocked(verifyCourse).mockResolvedValueOnce([{ report: { total: 0, failed: 0, error: "Permission denied" } }] as never);
   const fixture = await runFixture(true);
-  await expect(fixture.execute()).rejects.toThrow();
+  await expect(fixture.execute()).rejects.toThrow("Gate failed: satisfies(Production checks must run and fail against unsolved scaffolds)");
   expect(judgeMaterial).not.toHaveBeenCalled();
 });
 
 it("rejects tests wired to a bundled stub before judging", async () => {
   vi.mocked(verifyCourse).mockResolvedValueOnce([{ report: { total: 2, failed: 2 }, learnerFileObserved: false }] as never);
   const fixture = await runFixture(true);
-  await expect(fixture.execute()).rejects.toThrow();
+  await expect(fixture.execute()).rejects.toThrow("Gate failed: satisfies(Tests must load the learner's editable file, not the bundled stub)");
   expect(judgeMaterial).not.toHaveBeenCalled();
 });

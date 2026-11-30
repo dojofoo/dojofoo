@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("the shared palette searches docs and marketplace courses and opens results", async ({ page }) => {
   const errors: string[] = [];
@@ -6,7 +6,7 @@ test("the shared palette searches docs and marketplace courses and opens results
   await page.goto("/docs");
   await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
   const opener = page.getByRole("button", { name: "Search docs", exact: true }).first();
-  const palette = page.locator("dialog.ui-as-palette[open]");
+  const palette = page.getByRole("dialog");
   await opener.click();
   await expect(palette).toBeVisible();
   const input = palette.getByRole("combobox");

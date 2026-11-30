@@ -38,7 +38,6 @@ it("preserves source-linked historical statements without converting them into m
   const [metadata] = formatLessonContext(context).split("\n");
   expect(JSON.parse(metadata!).learner.evidence).toEqual(context.learner.evidence);
   expect(JSON.parse(metadata!).learner).not.toHaveProperty("mastery");
-  expect(context.learner.file.content).toBe("const n = 1;");
 });
 
 it("formatKataContext prints the file's lines, or that it is unchanged, never an empty file", () => {

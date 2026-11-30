@@ -13,10 +13,10 @@ it("requires each teaching criterion exactly once", () => {
   const duplicate = verdict();
   duplicate.criteria[3] = duplicate.criteria[0];
   expect(() => parseVerdict(duplicate)).toThrow("omitted or duplicated");
-  expect(() => parseVerdict({ ...verdict(), criteria: [] })).toThrow();
+  expect(() => parseVerdict({ ...verdict(), criteria: [] })).toThrow(`expected array to have exactly ${criterionIds.length} items`);
 });
 it("does not count malformed or contradictory judge output as a pass", () => {
-  expect(() => parseVerdict("looks good")).toThrow();
+  expect(() => parseVerdict("looks good")).toThrow("expected object, received string");
   const contradictory = verdict();
   contradictory.criteria[0].pass = false;
   expect(() => parseVerdict(contradictory)).toThrow("contradicts");
@@ -30,11 +30,11 @@ it("keeps the rubric independent of the author's model and supplies actual mater
 it("requires two distinct complete judge verdicts before accepting an evaluation", () => {
   const first = { judge: "one", verdict: parseVerdict(verdict()) };
   const second = { judge: "two", verdict: parseVerdict(verdict()) };
-  expect(() => requireJudgeResults([])).toThrow();
-  expect(() => requireJudgeResults([first])).toThrow();
-  expect(() => requireJudgeResults([first, first])).toThrow();
+  expect(() => requireJudgeResults([])).toThrow("two distinct judge verdicts");
+  expect(() => requireJudgeResults([first])).toThrow("two distinct judge verdicts");
+  expect(() => requireJudgeResults([first, first])).toThrow("two distinct judge verdicts");
   expect(requireJudgeResults([first, second])).toEqual([first, second]);
-  expect(() => requireJudgeResults([first, { ...second, verdict: { ...second.verdict, criteria: [] } }])).toThrow();
+  expect(() => requireJudgeResults([first, { ...second, verdict: { ...second.verdict, criteria: [] } }])).toThrow(`expected array to have exactly ${criterionIds.length} items`);
 });
 
 it("retains valid failures and insufficient evidence rather than classifying them as infrastructure errors", () => {

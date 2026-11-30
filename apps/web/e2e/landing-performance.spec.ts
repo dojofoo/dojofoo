@@ -1,7 +1,8 @@
-import { expect, test } from "@playwright/test";
+import { expect, fakeThirdParties, test } from "./fixtures";
 
 test("the landing preview works without JavaScript and loads no editor or docs font", async ({ browser, page, baseURL }) => {
   const staticContext = await browser.newContext({ javaScriptEnabled: false, baseURL });
+  await fakeThirdParties(staticContext);
   const staticPage = await staticContext.newPage();
   await staticPage.goto("/");
   const illustration = staticPage.locator("[data-learning-illustration]");
@@ -34,7 +35,7 @@ test("the landing preview works without JavaScript and loads no editor or docs f
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator(".ui-logos__mark")).toHaveCount(3);
+  await expect(page.getByRole("list", { name: "Agents Dojo works with" }).getByRole("img")).toHaveCount(3);
   await page.waitForLoadState("networkidle");
   await expect(page.locator("[data-learning-illustration] canvas, [data-learning-illustration] button, [data-learning-illustration] pre")).toHaveCount(0);
   expect(expensiveRequests).toEqual([]);
@@ -42,26 +43,34 @@ test("the landing preview works without JavaScript and loads no editor or docs f
   const preview = page.getByRole("img", { name: /^Inside a course:/ });
   expect(await preview.ariaSnapshot()).not.toContain("button");
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+  // The theme control picks the preview's picture: dark, then system (light here), then light, then dark again
+  await page.emulateMedia({ colorScheme: "light" });
+  const theme = page.locator("footer").getByRole("button", { name: /^Theme:/ });
+  await expect(theme).toHaveAccessibleName(/^Theme: dark/);
+  await theme.click();
+  await expect(theme).toHaveAccessibleName(/^Theme: system/);
   await expect(page.locator("[data-learning-illustration]")).toHaveCSS("background-image", /light-desktop/);
-  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await theme.click();
+  await theme.click();
+  await expect(theme).toHaveAccessibleName(/^Theme: dark/);
   await expect(page.locator("[data-learning-illustration]")).toHaveCSS("background-image", /dark-desktop/);
 });
 
 test("agent logos expose one named image and use external SVG assets", async ({ page }) => {
   await page.clock.install();
+  const svgAssets = new Set<string>();
+  page.on("response", response => {
+    if (/\/assets\/.+\.svg/.test(new URL(response.url()).pathname) && response.headers()["content-type"]?.includes("image/svg+xml")) svgAssets.add(response.url());
+  });
   await page.goto("/");
-  const logos = page.locator(".ui-logos__mark");
+  const logos = page.getByRole("list", { name: "Agents Dojo works with" }).getByRole("img");
   await expect(logos).toHaveCount(5);
   const client = await page.context().newCDPSession(page);
   const { nodes } = await client.send("Accessibility.getFullAXTree");
   expect(nodes.filter(node => !node.ignored && node.role?.value === "image" && !node.name?.value)).toEqual([]);
-  for (const logo of await logos.all()) {
-    await expect(logo).toHaveAttribute("role", "img");
-    await expect(logo).toHaveAttribute("aria-label", /\S/);
-    await expect(logo.locator("svg")).toHaveCount(0);
-    await expect(logo).toHaveCSS("mask-image", /\/assets\/.+\.svg/);
-  }
+  for (const logo of await logos.all()) await expect(logo).toHaveAccessibleName(/\S/);
+  // The marks are drawn from SVG files the browser fetches
+  await expect.poll(() => svgAssets.size).toBeGreaterThanOrEqual(5);
 });
 
 test("loading the brand font keeps the mobile preview in place", async ({ page }) => {

@@ -1,7 +1,10 @@
-import { expect, test } from "@playwright/test";
+import { expect, fakeThirdParties, test } from "./fixtures";
 
-const apiOrigin = process.env.DOJO_API_TEST_ORIGIN ?? "http://127.0.0.1:4311";
+const apiOrigin = process.env.DOJO_API_TEST_ORIGIN ?? `http://127.0.0.1:${process.env.DOJO_API_TEST_PORT ?? "4311"}`;
 const effectVersion = { version: "0.0.6" };
+
+type Marketplace = { data: Array<{ id: string; trendingRank: number; metrics: { installs: number } }> };
+type Metrics = { started: number; finished: number; completionRate: number };
 
 test("browses, filters, sorts, and opens courses from the catalog", async ({ page, request }) => {
   const oldInstall = new Date(Date.now() - 30 * 24 * 60 * 60_000).toISOString();
@@ -16,12 +19,17 @@ test("browses, filters, sorts, and opens courses from the catalog", async ({ pag
     expect(response.status()).toBe(202);
   }
 
+  // The test API is shared by every spec: the expected leaders come from its marketplace as it stands now
+  const { data: marketplace } = await (await request.get(`${apiOrigin}/api/v1/marketplace`)).json() as Marketplace;
+  const mostInstalled = [...marketplace].sort((left, right) => right.metrics.installs - left.metrics.installs)[0]!.id;
+  const trending = [...marketplace].sort((left, right) => left.trendingRank - right.trendingRank)[0]!.id;
+
   await page.goto("/dojos");
   await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
   await expect(page.getByRole("heading", { name: "Find your dojo", level: 1 })).toBeVisible();
-  const cards = page.locator("[data-course-grid] > a");
-  await expect(cards).toHaveCount(3);
-  await expect(cards.first()).toHaveAttribute("href", "/courses/dojofoo/effect-ts");
+  const cards = page.locator("[data-course-grid]").getByRole("link");
+  await expect(cards).toHaveCount(marketplace.length);
+  await expect(cards.first()).toHaveAttribute("href", `/courses/${mostInstalled}`);
   const sort = page.getByRole("button", { name: /^Sort courses:/ });
   await sort.click();
   await expect(page.getByRole("menuitemradio", { name: "Newest" })).toBeVisible();
@@ -30,7 +38,7 @@ test("browses, filters, sorts, and opens courses from the catalog", async ({ pag
   await expect(page.getByRole("menuitemradio", { name: "Newest" })).toBeHidden();
   await sort.click();
   await page.getByRole("menuitemradio", { name: "Trending" }).click();
-  await expect(cards.first()).toHaveAttribute("href", "/courses/dojofoo/pydantic");
+  await expect(cards.first()).toHaveAttribute("href", `/courses/${trending}`);
   await expect(page.getByRole("menuitemradio", { name: "Trending" })).toBeHidden();
 
   const languages = page.getByRole("navigation", { name: "Language", exact: true });
@@ -48,7 +56,7 @@ test("browses, filters, sorts, and opens courses from the catalog", async ({ pag
   await expect(cards).toHaveCount(0);
   await page.locator("[data-course-count]").getByRole("button", { name: "Clear filters", exact: true }).click();
   await expect(search).toHaveValue("");
-  await expect(cards).toHaveCount(3);
+  await expect(cards).toHaveCount(marketplace.length);
 
   const effectCard = cards.filter({ hasText: "Effect TS" });
   await expect(effectCard).toHaveAttribute("href", "/courses/dojofoo/effect-ts");
@@ -57,7 +65,7 @@ test("browses, filters, sorts, and opens courses from the catalog", async ({ pag
   await expect(page.getByRole("heading", { name: "Effect TS", exact: true })).toBeVisible();
   await expect(page.getByText("Master Effect through 40 hands-on katas.", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "dojofoo/effect-ts", exact: true })).toHaveAttribute("href", "https://github.com/dojofoo/effect-ts");
-  await expect(page.locator(".ui-crp-facts").getByText(`v${effectVersion.version}`, { exact: true })).toBeVisible();
+  await expect(page.getByRole("definition").filter({ hasText: new RegExp(`^v${effectVersion.version.replaceAll(".", "\\.")}$`) })).toBeVisible();
   const copy = page.getByRole("button", { name: "Copy npx dojofoo add dojofoo/effect-ts", exact: true });
   await expect(page.getByText("npx dojofoo add dojofoo/effect-ts", { exact: true })).toBeVisible();
   await page.context().grantPermissions(["clipboard-write"]);
@@ -67,29 +75,34 @@ test("browses, filters, sorts, and opens courses from the catalog", async ({ pag
   // One chart for the lessons: reached and finished, a step each, the axis every fifth, the legend naming both
   const reach = page.getByRole("region", { name: "Lesson by lesson" });
   await expect(reach.getByRole("listitem").filter({ hasText: /^Lesson \d+,/ })).toHaveCount(40);
-  await expect(reach.locator("[data-axis=x] span")).toHaveText(["1", "5", "10", "15", "20", "25", "30", "35", "40"]);
+  const lessons = reach.getByRole("group", { name: /^Lessons/ });
+  for (const tick of ["1", "5", "10", "15", "20", "25", "30", "35", "40"]) await expect(lessons.getByText(tick, { exact: true })).toBeVisible();
+  await expect(lessons.getByText("2", { exact: true })).toHaveCount(0);
   await expect(reach.getByRole("list", { name: "Legend" })).toHaveText(/Reached\s*Finished/);
   await expect(page.getByRole("heading", { name: "Weekly activity" })).toHaveCount(0);
 });
 
-test("server-renders course data without route loading screens", async ({ request }) => {
-  const marketplace = await request.get("/");
-  expect(marketplace.status()).toBe(200);
-  expect(marketplace.headers()["cache-control"]).toContain("s-maxage=300");
-  const marketplaceHtml = await marketplace.text();
-  expect(marketplaceHtml).toContain("Effect TS");
-  expect(marketplaceHtml).not.toContain("Loading courses");
+test("server-renders course data without route loading screens", async ({ browser, baseURL }) => {
+  // Without JavaScript, only what the server rendered is on the page
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+  await fakeThirdParties(context);
+  const page = await context.newPage();
+  const marketplace = await page.goto("/");
+  expect(marketplace?.status()).toBe(200);
+  expect(marketplace?.headers()["cache-control"]).toContain("s-maxage=300");
+  await expect(page.getByText("Effect TS").first()).toBeVisible();
+  await expect(page.getByText("Loading courses")).toHaveCount(0);
 
-  const course = await request.get("/courses/dojofoo/effect-ts");
-  expect(course.status()).toBe(200);
-  expect(course.headers()["cache-control"]).toContain("s-maxage=300");
-  const courseHtml = await course.text();
-  expect(courseHtml.match(/<li>Lesson \d+, /g)).toHaveLength(40);
-  expect(courseHtml).not.toContain("Loading course");
+  const course = await page.goto("/courses/dojofoo/effect-ts");
+  expect(course?.status()).toBe(200);
+  expect(course?.headers()["cache-control"]).toContain("s-maxage=300");
+  await expect(page.getByRole("region", { name: "Lesson by lesson" }).getByRole("listitem").filter({ hasText: /^Lesson \d+, / })).toHaveCount(40);
+  await expect(page.getByText("Loading course")).toHaveCount(0);
 
-  const legacyCourse = await request.get("/courses/dojocho/effect-ts");
-  expect(legacyCourse.status()).toBe(200);
-  expect(await legacyCourse.text()).toContain("Effect TS");
+  const legacyCourse = await page.goto("/courses/dojocho/effect-ts");
+  expect(legacyCourse?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Effect TS", level: 1 })).toBeVisible();
+  await context.close();
 });
 
 test("uses the same site navigation on marketplace and docs", async ({ page }) => {
@@ -113,10 +126,12 @@ test("uses the same site navigation on marketplace and docs", async ({ page }) =
 });
 
 test("reflects install, progress, and completion events", async ({ page, request }) => {
-  const instanceId = "playwright-completed-course";
+  // The test API is shared by every spec, so this learner is new on every run and the page must move by exactly one
+  const instanceId = `playwright-completed-course-${test.info().repeatEachIndex}-${test.info().retry}-${Date.now()}`;
+  const metrics = async () => await (await request.get(`${apiOrigin}/api/v1/courses/dojofoo/effect-ts/metrics`)).json() as Metrics;
+  const before = await metrics();
   for (const event of [
-    // The test API is shared by every spec: an old install leaves the trending
-    // order alone, and the fixture's own lesson names leave the lesson reach at 40.
+    // An old install leaves the trending order alone
     { event: "installed", occurredAt: new Date(Date.now() - 30 * 24 * 60 * 60_000).toISOString() },
     { event: "started", kata: "001-lesson" },
     { event: "kata_completed", kata: "001-lesson" },
@@ -127,9 +142,12 @@ test("reflects install, progress, and completion events", async ({ page, request
     });
     expect(response.status()).toBe(202);
   }
+  const after = await metrics();
+  expect(after).toMatchObject({ started: before.started + 1, finished: before.finished + 1 });
 
   await page.goto("/courses/dojofoo/effect-ts");
-  const finished = page.getByRole("region", { name: "Course activity" }).locator(".ui-crp-stat").filter({ hasText: "Finished" });
-  await expect(finished.locator("b")).toHaveText("1");
-  await expect(finished.getByText("100% of starts", { exact: true })).toBeVisible();
+  const activity = page.getByRole("region", { name: "Course activity" });
+  // Each figure follows its label, and the completion rate follows the finished count
+  await expect(activity).toContainText(new RegExp(`Started\\s*${after.started}\\s*In progress`));
+  await expect(activity).toContainText(new RegExp(`Finished\\s*${after.finished}\\s*${after.completionRate}% of starts`));
 });
