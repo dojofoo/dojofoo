@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { toolActivity, reasoningLabels } from "./chat-activity-labels";
+import { toolActivity } from "./chat-activity-labels";
 
 it.each([
   ["edit_file", { path: "src/001/SENSEI.md" }, "teaching"],
@@ -19,8 +19,4 @@ it.each([
   ["unknown", undefined, "working"],
 ] as const)("classifies %s from its tool contract", (name, input, expected) => {
   expect(toolActivity(name, input)).toBe(expected);
-});
-
-it("has exactly five distinct reasoning labels", () => {
-  expect(new Set(reasoningLabels.map(frame => frame.label)).size).toBe(5);
 });

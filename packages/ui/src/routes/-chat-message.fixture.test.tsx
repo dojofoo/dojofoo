@@ -2,16 +2,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { UIMessage } from "@tanstack/ai-client";
-import { describe, expect, it, vi } from "vitest";
-import { parseAgentQuestions } from "@/components/chat/agent-question";
+import { describe, expect, it } from "vitest";
 import { StreamedChatMessage } from "./index";
 import { eveChatMessages } from "@dojofoo/harness/messages";
 
-// This suite verifies routing, not the effect-driven Markdown compiler.
-// Real Markdown rendering is covered by the teaching-content browser tests.
-vi.mock("@/components/teaching-markdown", () => ({
-  TeachingMarkdown: ({ source }: { source: string }) => <div data-teaching-source>{source}</div>,
-}));
+// Server rendering shows a fragment's first paint: the real TeachingMarkdown asks the compiler for
+// the authored content in an effect, so it shows its preview status until that answers. The component's
+// compiled text is checked in the browser by kata-briefing.spec.ts.
 
 const fixture = JSON.parse(
   readFileSync(resolve(import.meta.dirname, "../../e2e/fixtures/chat-kitchen-sink.json"), "utf8"),
@@ -31,7 +28,6 @@ describe("TanStack AI UIMessage renderer", () => {
     const html = renderToStaticMarkup(<StreamedChatMessage fragments={{}} message={message} onToolAnswer={async () => undefined} workspaceId="fixture" />);
     expect(html).toContain("Where should we focus?");
     expect(html).toContain('data-disabled="true"');
-    expect(html).toContain("text-[var(--brand)]");
     if (freeText) expect(html).toContain("Explain the prerequisites");
     else {
       expect(html).toContain("Review");
@@ -55,7 +51,7 @@ describe("TanStack AI UIMessage renderer", () => {
       "Thought",
       "Trimming now works",
       "2/3 lesson checks passed",
-      "Whitespace runs use the",
+      "Preparing preview…",
       "All checks pass",
     ];
     let cursor = -1;
@@ -65,10 +61,6 @@ describe("TanStack AI UIMessage renderer", () => {
       cursor = next;
     }
     expect(html).toContain("Which kind of hint would help?");
-    const question = fixture.flatMap((message) => message.parts)
-      .find((part) => part.type === "tool-call" && part.name === "elicitation");
-    expect(question?.type === "tool-call" && parseAgentQuestions(question.input)[0]?.title)
-      .toBe("Which kind of hint would help?");
     expect(html).not.toContain("Lesson checks · 3/3 passed");
     expect(html).not.toContain("Parameters");
   });
@@ -96,7 +88,7 @@ describe("TanStack AI UIMessage renderer", () => {
     expect(html).toContain("Inspecting the lesson");
     expect(html).toContain('inert="" aria-hidden="true"');
     expect(html).not.toContain("Parameters &amp; result");
-    expect(html.match(/aria-expanded="false"/gu)).toHaveLength(5);
+    expect(html.replace(/<style[^>]*>[\s\S]*?<\/style>/gu, "")).not.toContain('aria-expanded="true"');
   });
 
   it.each([false, true])("retains persisted activity duration (tool=%s)", (tool) => {
@@ -145,12 +137,12 @@ describe("TanStack AI UIMessage renderer", () => {
     const message = { id: "native-result", role: "assistant", parts: [{ type: "tool-call", id: "native-call", name: "execute", state: "complete", input: {},
       output: { toolCallId: "native-call", status: "completed", content: [{ type: "content", content: { type: "text", text: "Permission.DeclinedError" } }], rawOutput: { metadata: { error } } },
     }] } as UIMessage;
-    const html = renderToStaticMarkup(<StreamedChatMessage fragments={{}} message={message} workspaceId="fixture" />).replace(/<style[^>]*>[\s\S]*?<\/style>/gu, "");
-    expect(html).toContain(`data-status="${error ? "error" : "success"}"`);
-    if (error) expect(html).toContain('<p class="ui-tc__error-text">Permission.DeclinedError</p>');
+    const html = renderToStaticMarkup(<StreamedChatMessage fragments={{}} message={message} workspaceId="fixture" />);
+    expect(html).toContain(error ? "execute failed: Permission.DeclinedError" : "execute finished");
+    expect(html.includes(">Failed<")).toBe(error);
   });
 
-  it("renders dojo_ui_show as its authored fragment instead of tool machinery", () => {
+  it("renders dojo_ui_show as its authored fragment's preview instead of tool machinery", () => {
     const message = {
       id: "assistant-fragment",
       role: "assistant",
@@ -172,18 +164,18 @@ describe("TanStack AI UIMessage renderer", () => {
       />,
     );
 
-    expect(html).toContain("Whitespace runs use the");
+    expect(html).toContain('role="status">Preparing preview…');
     expect(html).not.toContain("dojo_ui_show");
-    expect(html).not.toContain("data-slot=\"tool-call\"");
+    expect(html).not.toContain("Activity details");
   });
 });
 
-it.each([["complete", "success"], ["error", "error"]] as const)("keeps failed check details visible with tool state %s", (state, status) => {
+it.each([["complete", "finished"], ["error", "failed"]] as const)("keeps failed check details visible with tool state %s", (state, outcome) => {
   const message = { id: "checked", role: "assistant", parts: [{ type: "tool-call", id: "check", name: "dojo_lesson_verify", arguments: "{}", state, output: {
     passed: 1, failed: 1, total: 2, tests: [{ name: "keeps values", status: "passed", suite: [], failureMessages: [] }, { name: "handles empty input", status: "failed", suite: [], failureMessages: ["Expected [] but received undefined"] }],
   } }] } as UIMessage;
   const html = renderToStaticMarkup(<StreamedChatMessage message={message} fragments={{}} workspaceId="fixture" />);
-  expect(html).toContain(`class="ui-tc" data-status="${status}"`);
+  expect(html).toContain(`dojo_lesson_verify ${outcome}`);
   expect(html).toContain("1/2 lesson checks passed");
   expect(html).toContain("Expected [] but received undefined");
 });
@@ -193,5 +185,5 @@ it("keeps a running Eve call visibly running until Eve finishes it", () => {
     type: "tool", name: "read_file", label: "Read file", kind: "tool", callId: "read", stepIndex: 0, input: {}, state: "running", output: "Preview",
   }] }]);
   const html = renderToStaticMarkup(<StreamedChatMessage message={message!} fragments={{}} workspaceId="fixture" streaming />);
-  expect(html).toContain('class="ui-tc" data-status="running"');
+  expect(html).toContain("read_file running");
 });

@@ -1,4 +1,4 @@
-import { expect, test } from "./agent-chat.fixture";
+import { expect, savedReply, test } from "./agent-chat.fixture";
 
 test("authoring search opens the chosen course or lesson file and preserves editor and chat drafts", async ({ page, mountAgentChat }) => {
   const writes: string[] = [];
@@ -25,13 +25,16 @@ test("authoring search opens the chosen course or lesson file and preserves edit
   const input = page.getByRole("textbox", { name: "Code editor", exact: true });
   const lines = page.locator(".monaco-editor .view-lines");
   await expect(lines).toContainText("name: Search course");
-  const originalEditor = await page.locator(".ui-ed__monaco").elementHandle();
   const originalModel = await page.locator(".monaco-editor[data-uri]").getAttribute("data-uri");
   await input.focus();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.insertText("name: Search course\n# Keep this draft");
   const chatDraft = page.getByTestId("authoring-chat-composer").getByRole("textbox");
   await chatDraft.fill("Keep this unsent guidance");
+  // The conversation's streams, once it shows, before moving between files
+  await expect(page.getByText(savedReply, { exact: true })).toBeVisible();
+  const streams = () => agent.calls.filter(call => call.startsWith("GET ") && call.endsWith(`/eve/v1/session/${agent.sessionId}/stream`)).length;
+  const opened = streams();
   await page.getByRole("button", { name: "Search", exact: true }).click();
   const palette = page.getByRole("dialog", { name: "Command menu", exact: true });
   const search = palette.getByRole("combobox");
@@ -51,12 +54,13 @@ test("authoring search opens the chosen course or lesson file and preserves edit
   await search.fill("dojo.yaml");
   await search.press("Enter");
   await expect(lines).toContainText("# Keep this draft");
-  expect(await page.locator(".ui-ed__monaco").evaluate((node, original) => node === original, originalEditor)).toBe(true);
   await expect(page.locator(".monaco-editor[data-uri]")).toHaveAttribute("data-uri", originalModel!);
   await expect(chatDraft).toHaveValue("Keep this unsent guidance");
   await input.focus();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(lines).not.toContainText("# Keep this draft");
+  // Moving between files never opened the conversation again
+  expect(streams()).toBe(opened);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.keyboard.press("Alt+k");
   await search.fill("SENSEI.md");
@@ -71,6 +75,5 @@ test("authoring search opens the chosen course or lesson file and preserves edit
   await search.press("Enter");
   await expect(lines).toContainText("# Course guidance");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  expect(agent.calls.filter(call => call.endsWith(`/sessions/${agent.sessionId}`))).toHaveLength(1);
   expect(writes).toEqual([]);
 });

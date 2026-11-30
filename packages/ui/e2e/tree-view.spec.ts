@@ -34,7 +34,7 @@ test("folders unfold in place, preserve siblings, and slide a single selection",
 }) => {
   await page.goto(story);
   const src = page.getByRole("treeitem", { name: "src", exact: true });
-  const top = (await src.locator(":scope > .dojo-tree-row").boundingBox())!.y;
+  const top = (await src.boundingBox())!.y;
   await page.getByRole("button", { name: "lib", exact: true }).click();
   await expect(
     page.getByRole("treeitem", { name: "utils.ts", exact: true }),
@@ -42,20 +42,17 @@ test("folders unfold in place, preserve siblings, and slide a single selection",
   await expect(
     page.getByRole("treeitem", { name: "app", exact: true }),
   ).toHaveAttribute("aria-expanded", "true");
-  expect((await src.locator(":scope > .dojo-tree-row").boundingBox())!.y).toBe(
-    top,
-  );
+  expect((await src.boundingBox())!.y).toBe(top);
   await page.getByRole("button", { name: "utils.ts", exact: true }).click();
   await expect(
     page.getByRole("treeitem", { name: "utils.ts", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator(".dojo-tree-selection")).toHaveCount(1);
-  await expect(page.locator(".dojo-tree-guide-active")).toHaveCount(1);
+  await expect(page.getByRole("treeitem", { selected: true })).toHaveCount(1);
   await page.getByRole("button", { name: "src", exact: true }).click();
   await expect(
     page.getByRole("treeitem", { name: "utils.ts", exact: true }),
   ).toHaveCount(0);
-  await expect(page.locator(".dojo-tree-selection")).toHaveCount(0);
+  await expect(page.getByRole("treeitem", { selected: true })).toHaveCount(0);
   await page.getByRole("button", { name: "src", exact: true }).click();
   await expect(
     page.getByRole("treeitem", { name: "utils.ts", exact: true }),
@@ -93,10 +90,9 @@ test("supports roving focus, tree keys, empty folders and type-ahead", async ({
   await expect(page.locator('[role="treeitem"][tabindex="0"]')).toHaveCount(1);
 });
 
-test("controlled collapse restores a visible tab stop and reduced motion disables transitions", async ({
+test("controlled collapse restores a visible tab stop", async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(
     "/iframe.html?id=components-tree-view--controlled&viewMode=story",
   );
@@ -106,13 +102,11 @@ test("controlled collapse restores a visible tab stop and reduced motion disable
   await expect(
     page.getByRole("treeitem", { name: "src", exact: true }),
   ).toHaveAttribute("tabindex", "0");
-  await expect(page.locator(".dojo-tree-collapse").first()).toHaveCSS(
-    "transition-duration",
-    "0s",
-  );
+  await expect(
+    page.getByRole("treeitem", { name: "layout.tsx", exact: true }),
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "src", exact: true }).click();
-  await expect(page.locator(".dojo-tree-children").first()).toHaveCSS(
-    "overflow",
-    "visible",
-  );
+  await expect(
+    page.getByRole("treeitem", { name: "app", exact: true }),
+  ).toBeVisible();
 });

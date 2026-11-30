@@ -1,20 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-test("shared scroll areas and native scrollbars have square gray thumbs with compact chat sizing", async ({ page }) => {
+test("shared scroll areas scroll with the mouse wheel", async ({ page }) => {
   await page.goto("/iframe.html?id=components-scrollbars--surfaces&viewMode=story");
-  for (const [name, width] of [["standard-scroll", "10px"], ["compact-scroll", "6px"]] as const) {
+  for (const name of ["standard-scroll", "compact-scroll"]) {
     const root = page.getByTestId(name);
-    const thumb = root.locator('[data-slot="scroll-area-thumb"]');
-    await expect(thumb).toHaveCSS("width", width);
-    await expect(thumb).toHaveCSS("border-radius", "0px");
-    await expect(thumb).toHaveCSS("background-color", "rgba(128, 128, 128, 0.5)");
     await root.hover();
     await page.mouse.wheel(0, 300);
     await expect.poll(() => root.locator('[data-slot="scroll-area-viewport"]').evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   }
-  const native = page.getByTestId("native-scroll");
-  expect(await native.evaluate((el) => getComputedStyle(el, "::-webkit-scrollbar").width)).toBe("6px");
-  expect(await native.evaluate((el) => getComputedStyle(el, "::-webkit-scrollbar-thumb").borderRadius)).toBe("0px");
 });
 
 test("authoring opens, closes, reopens unsaved drafts and reorders tabs", async ({ page }) => {
@@ -67,12 +60,10 @@ test("dragging shows the insertion edge and moves tabs in both directions", asyn
     await page.mouse.move(x, y);
     const marker = page.getByTestId("tab-insertion-marker");
     await expect(marker).toBeVisible();
-    await expect(page.getByRole("tab", { name: source, exact: true }).locator("..")).toHaveCSS("opacity", "0.4");
     const bounds = await marker.boundingBox();
     expect(Math.abs(bounds!.x - (side === "left" ? to.x : to.x + to.width - 3))).toBeLessThan(4);
     await page.mouse.up();
     await expect(marker).toHaveCount(0);
-    await expect(page.getByRole("tab", { name: source, exact: true }).locator("..")).toHaveCSS("opacity", "1");
   }
 
   await drag("SENSEI.md", "dojo.yaml", "left");

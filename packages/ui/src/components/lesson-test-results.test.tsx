@@ -12,9 +12,9 @@ describe("production lesson results", () => {
     <LessonTestResults running={false} filePath="tokenize.ts" onReveal={() => {}} {...props} />,
   );
 
-  it("renders the shared clean table with actual pass/skip status and no collapsibles", () => {
+  it("renders actual pass/skip status in a table with no collapsibles", () => {
     const html = render({ report });
-    expect(html).toContain('class="ui-dtc ui-ed-results');
+    expect(html).toContain("<table");
     expect(html).toContain('aria-label="Passed"');
     expect(html).toContain('aria-label="Skipped"');
     expect(html).toContain("4.12 ms");

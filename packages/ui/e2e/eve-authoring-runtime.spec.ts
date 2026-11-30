@@ -36,18 +36,26 @@ test("the starter tutorial creates an independent draft, trials it and returns a
     const learningRoot = await realpath(join(root, "learning"));
     const learning = workspaces.find(workspace => workspace.path === learningRoot);
     expect(learning, "The installed learning workspace must remain available").toBeDefined();
+    // Finish the local setup on OpenCode, as onboarding does, so the dashboard opens and new drafts run on the fixture's agent
+    const setup = await page.request.post(`${url}api/local/setup`, { headers: { Origin: new URL(url).origin }, data: { agents: ["opencode"], courses: [] } });
+    expect(setup.status(), await setup.text()).toBe(200);
     const tutorial = await context.newPage();
-    await tutorial.goto(`${url}explore?course=create-your-own-dojo`);
-    const install = tutorial.getByRole("dialog", { name: "Create your own dojo", exact: true });
-    await install.getByRole("button", { name: /^Course workspace:/ }).click();
-    await tutorial.getByRole("menuitemradio", { name: learning!.path, exact: true }).click();
-    await install.getByRole("button", { name: "Install course", exact: true }).click();
+    // The starter installs from its course page into the workspace Dojo started in
+    await tutorial.goto(`${url}course/create-your-own-dojo`);
+    const installation = tutorial.waitForResponse(response => response.request().method() === "POST"
+      && new URL(response.url()).pathname === "/api/control/starters/create-your-own-dojo/install");
+    await tutorial.getByRole("button", { name: "Install course", exact: true }).click();
+    expect((await installation).status()).toBe(201);
+    const starter = await (await tutorial.request.get(`${url}api/control/courses/create-your-own-dojo`)).json() as { workspaceId: string; runId: string };
+    await expect(tutorial).toHaveURL(new RegExp(`/learn/${starter.runId}$`, "u"));
+    const starterWorkspace = workspaces.find(workspace => workspace.id === starter.workspaceId);
+    expect(starterWorkspace, "The starter installs into a known workspace").toBeDefined();
     const material = tutorial.getByTestId("interactive-material");
     await expect(material).toContainText("Choose someone you want to help");
     await tutorial.getByRole("button", { name: "Next", exact: true }).click();
     await tutorial.getByRole("button", { name: "Next", exact: true }).click();
     await expect(material).toContainText("Use the Dashboard breadcrumb");
-    const tutorialRoot = join(learning!.path, "courses/create-your-own-dojo");
+    const tutorialRoot = join(starterWorkspace!.path, "courses/create-your-own-dojo");
     const tutorialFiles = (await readdir(tutorialRoot, { recursive: true, withFileTypes: true }))
       .filter(file => file.isFile()).map(file => join(file.parentPath, file.name));
     const tutorialBefore = await Promise.all(tutorialFiles.map(path => readFile(path, "utf8")));
@@ -81,7 +89,7 @@ test("the starter tutorial creates an independent draft, trials it and returns a
     await page.reload();
     await expect(page.getByRole("radio", { name: /^Beginners/ })).toBeVisible();
     await expect(page.getByText(/Eve stream ended|no saved events/)).toHaveCount(0);
-    await expect(page.locator(".ui-as-chat__composer .ui-as-composer")).toBeVisible();
+    await expect(page.getByTestId("authoring-chat-composer")).toBeVisible();
     await expect(page.getByRole("link", { name: "Dojo dashboard", exact: true })).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("authoring-pages-layout.png"), animations: "disabled" });
 
@@ -166,8 +174,9 @@ test("the starter tutorial creates an independent draft, trials it and returns a
     await page.getByRole("button", { name: "Trial", exact: true }).click();
     const trialScope = await (await launched).json();
     const trial = await opened;
-    await expect(trial).toHaveURL(/\/course\/[^/]+\/browser-authoring-fixture\/lesson\/001-untitled-lesson/);
-    await expect(trial.getByRole("textbox", { name: "Message the sensei" })).toBeEnabled({ timeout: 60_000 });
+    await expect(trial).toHaveURL(new RegExp(`/learn/${trialScope.runId}/001-untitled-lesson$`, "u"));
+    const message = trial.getByTestId("authoring-chat-composer").getByRole("textbox");
+    await expect(message).toBeEnabled({ timeout: 60_000 });
     await expect(trial.getByText("Ready to teach.", { exact: true })).toBeVisible({ timeout: 120_000 });
     const api = `/api/workspaces/${trialScope.workspaceId}/courses/${trialScope.courseId}/lessons/${trialScope.lessonId}`;
     await trial.getByRole("button", { name: "Check", exact: true }).click();
@@ -181,11 +190,9 @@ test("the starter tutorial creates an independent draft, trials it and returns a
     await expect.poll(async () => (await (await trial.request.get(new URL(api, url).href)).json()).result,
       { timeout: 120_000 }).toMatchObject({ total: 2, passed: 2, complete: true });
     expect(await readFile(join(course, "src/001-untitled-lesson/kata.ts"), "utf8")).toContain('throw new Error("Your turn")');
-    const message = trial.getByRole("textbox", { name: "Message the sensei" });
     for (const [index, choice] of ["Review", "Move on"].entries()) {
       await message.fill("Complete this fixture lesson");
       const submitted = trial.waitForRequest(request => request.method() === "POST"
-        && new URL(request.url()).pathname.endsWith("/messages")
         && (request.postData() ?? "").includes("Complete this fixture lesson"));
       await trial.getByRole("button", { name: "Send", exact: true }).click({ timeout: 30_000 });
       await submitted;
@@ -201,7 +208,7 @@ test("the starter tutorial creates an independent draft, trials it and returns a
     }
     await expect(trial.getByRole("heading", { level: 2, name: /002 Untitled Lesson/ })).toBeVisible();
     await expect(trial.getByText("Ready to teach.", { exact: true })).toBeVisible();
-    await expect(trial).toHaveURL(/\/session\/ses_/);
+    await expect(trial).toHaveURL(new RegExp(`/learn/${trialScope.runId}/002-untitled-lesson$`, "u"));
     const learnerUrl = trial.url();
     const nextApi = api.replace("001-untitled-lesson", "002-untitled-lesson");
     const beforeRestart = await (await trial.request.get(new URL(nextApi, url).href)).json();
