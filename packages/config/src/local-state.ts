@@ -218,14 +218,28 @@ export function setWorkspaceKind(workspaceId: string, kind: WorkspaceKind, optio
   } finally { db.close(); }
 }
 
-/** An installed course's durable learning session, independent of agent conversations. */
+/** An installed course's durable learning session, independent of agent conversations. Looking a course up leaves its
+ *  run's last_seen_at alone, so opening a course does not reorder the library; progress moves it (`touchCourseRun`). */
 export function observeCourseRun(root: string, dojo: string, options: LocalStateOptions = {}): { workspaceId: string; runId: string } {
   readCourseManifest(root, dojo);
   const db = openDatabase(options);
   try {
     const now = options.now ?? Date.now();
     const workspaceId = observeWorkspace(db, root, now);
-    return { workspaceId, runId: currentDojoRun(db, workspaceId, dojo, now).id };
+    return { workspaceId, runId: currentDojoRun(db, workspaceId, dojo, now, false).id };
+  } finally { db.close(); }
+}
+
+/** The learner changed the course's progress: its open run becomes the most recent one. It never registers a workspace
+ *  or starts a run, and does nothing before the state database exists. */
+export function touchCourseRun(root: string, dojo: string, options: LocalStateOptions = {}): void {
+  if (!existsSync(resolve(stateHomeFor(options), "dojofoo.db"))) return;
+  const db = openDatabase(options);
+  try {
+    db.prepare(`
+      UPDATE dojo_runs SET last_seen_at = ?
+      WHERE completed_at IS NULL AND dojo = ? AND workspace_id = (SELECT id FROM workspaces WHERE path = ?)
+    `).run(options.now ?? Date.now(), dojo, resolve(root));
   } finally { db.close(); }
 }
 
@@ -342,8 +356,12 @@ function readRowsFromDatabase<T>(db: DatabaseSync, sql: string): T[] {
   return db.prepare(sql).all() as T[];
 }
 
+function stateHomeFor(options: LocalStateOptions): string {
+  return options.stateHome ?? process.env.DOJOFOO_HOME ?? resolve(homedir(), ".dojofoo");
+}
+
 function openDatabase(options: LocalStateOptions): DatabaseSync {
-  const stateHome = options.stateHome ?? process.env.DOJOFOO_HOME ?? resolve(homedir(), ".dojofoo");
+  const stateHome = stateHomeFor(options);
   mkdirSync(stateHome, { recursive: true });
   const db = new DatabaseSync(resolve(stateHome, "dojofoo.db"));
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
@@ -466,14 +484,15 @@ function observeWorkspace(db: DatabaseSync, root: string, now: number, kind?: Wo
   return workspaceId;
 }
 
-/** The course's newest run, or a first one. A finished run comes back as it is: looking at a course never reopens it or starts another. */
-function currentDojoRun(db: DatabaseSync, workspaceId: string, dojo: string, now: number): { id: string; completed: boolean } {
+/** The course's newest run, or a first one. A finished run comes back as it is: looking at a course never reopens it or starts another.
+ *  `touch` marks an open run as just seen; a plain lookup passes false. */
+function currentDojoRun(db: DatabaseSync, workspaceId: string, dojo: string, now: number, touch = true): { id: string; completed: boolean } {
   const current = db.prepare(`
     SELECT id, completed_at FROM dojo_runs WHERE workspace_id = ? AND dojo = ?
     ORDER BY started_at DESC LIMIT 1
   `).get(workspaceId, dojo) as { id: string; completed_at: number | null } | undefined;
   if (!current) return { id: startDojoRun(db, workspaceId, dojo, now), completed: false };
-  if (current.completed_at === null) db.prepare("UPDATE dojo_runs SET last_seen_at = ? WHERE id = ?").run(now, current.id);
+  if (touch && current.completed_at === null) db.prepare("UPDATE dojo_runs SET last_seen_at = ? WHERE id = ?").run(now, current.id);
   return { id: current.id, completed: current.completed_at !== null };
 }
 
