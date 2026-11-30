@@ -20,9 +20,13 @@ test("the landing preview works without JavaScript and loads no editor or docs f
   await expect(illustration).toHaveCSS("background-image", /dark-phone/);
   const mobile = await frame.boundingBox();
   expect(mobile!.width / mobile!.height).toBeCloseTo(5 / 8, 2);
-  // Both FAQ prose and its matching structured data are present in server HTML.
+  // The FAQ the page shows is the FAQ its structured data names, both in the server's HTML
   const faq = JSON.parse(await staticPage.locator('script[type="application/ld+json"]').first().textContent() ?? "{}")["@graph"].find((node: {"@type": string}) => node["@type"] === "FAQPage");
-  expect(await staticPage.locator("[data-faq-answer] p").allTextContents()).toEqual(faq.mainEntity.map((item: {acceptedAnswer: {text: string}}) => item.acceptedAnswer.text));
+  const displayed = await staticPage.locator("[data-faq-item]").evaluateAll(items => items.map(item => ({
+    question: item.querySelector("[data-faq-trigger]")?.textContent,
+    answer: item.querySelector("[data-faq-answer] p")?.textContent,
+  })));
+  expect(displayed).toEqual(faq.mainEntity.map((item: { name: string; acceptedAnswer: { text: string } }) => ({ question: item.name, answer: item.acceptedAnswer.text })));
   await staticContext.close();
 
   const errors: string[] = [];
@@ -37,6 +41,7 @@ test("the landing preview works without JavaScript and loads no editor or docs f
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("list", { name: "Agents Dojo works with" }).getByRole("img")).toHaveCount(3);
   await page.waitForLoadState("networkidle");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(page.locator("[data-learning-illustration] canvas, [data-learning-illustration] button, [data-learning-illustration] pre")).toHaveCount(0);
   expect(expensiveRequests).toEqual([]);
   expect(errors).toEqual([]);

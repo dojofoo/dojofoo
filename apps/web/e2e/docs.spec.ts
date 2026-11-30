@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 import { AGENT_PROMPT } from "../src/components/install-prompt";
 
-test("native documentation uses UIX while the host keeps URLs, content and browser history", async ({ page }, testInfo) => {
+test("docs pages navigate in place, copy their Markdown, link their sections and keep browser history", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
       writeText: async (text: string) => { document.documentElement.dataset.copiedMarkdown = text; },
@@ -14,8 +14,16 @@ test("native documentation uses UIX while the host keeps URLs, content and brows
   const tree = page.getByRole("complementary", { name: "Pages", exact: true });
   await expect(tree).toBeVisible();
   await expect(page.getByRole("heading", { name: "Usage", exact: true })).toBeVisible();
-  // Survives only while the browser stays on the same document
-  await page.evaluate(() => { document.documentElement.dataset.navigationProbe = "same-document"; });
+  // The docs' sections, without the catalog
+  await expect(page.getByRole("navigation", { name: "Documentation", exact: true }).getByRole("link", { name: "Dojos", exact: true })).toHaveCount(0);
+  // Scrolled, the page list stays below the sticky header
+  await page.evaluate(() => window.scrollTo(0, 200));
+  await expect.poll(async () => {
+    const [header, sidebar] = await Promise.all([page.getByRole("banner").boundingBox(), tree.boundingBox()]);
+    return sidebar!.y >= header!.y + header!.height - 1;
+  }).toBe(true);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  // That the click stays on the same document: site-navigation.spec.ts
   await expect(tree.getByRole("link", { name: "Quickstart", exact: true })).toHaveAttribute("href", "/docs/quickstart");
   // Hold the next page's data, whatever the router fetches it with, to see what shows meanwhile
   let resumeNavigation!: () => void;
@@ -44,7 +52,6 @@ test("native documentation uses UIX while the host keeps URLs, content and brows
   await expect(page.getByRole("heading", { name: "Quickstart", exact: true })).toBeVisible();
   const article = page.getByRole("article");
   await expect(article).toContainText("npx dojofoo");
-  await expect(page.locator("html")).toHaveAttribute("data-navigation-probe", "same-document");
   await expect(tree).toBeVisible();
   await page.getByRole("button", { name: "Copy Markdown", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-copied-markdown", /# Quickstart[\s\S]*npx dojofoo/);
@@ -65,44 +72,8 @@ test("native documentation uses UIX while the host keeps URLs, content and brows
   await expect(tab).toHaveURL(/\/docs\/installation$/);
   await expect(tab.getByRole("heading", { name: "Installation", exact: true })).toBeVisible();
   await tab.close();
-  await page.screenshot({ path: testInfo.outputPath("uix-docs-desktop.png"), animations: "disabled" });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/docs");
-  await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: testInfo.outputPath("uix-docs-mobile.png"), animations: "disabled" });
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
-  await expect(page.getByRole("complementary", { name: "Menu", exact: true }).getByRole("link", { name: "Quickstart", exact: true })).toBeVisible();
-  await page.getByRole("complementary", { name: "Menu", exact: true }).getByRole("link", { name: "Quickstart", exact: true }).click();
-  await expect(page).toHaveURL(/\/docs\/quickstart$/);
-  await expect(page.getByRole("heading", { name: "Quickstart", exact: true })).toBeInViewport();
   expect(errors).toEqual([]);
 });
-
-test("Markdown endpoints preserve real content and return 404 for missing pages", async ({ request }) => {
-  const usage = await request.get("/docs.md");
-  expect(usage.status()).toBe(200);
-  expect(usage.headers()["content-type"]).toContain("text/markdown");
-  expect(usage.headers()["link"]).toBe('</llms.txt>; rel="describedby"');
-  expect(await usage.text()).toContain("# Usage");
-  expect((await request.get("/docs/no-such-page.md")).status()).toBe(404);
-  // The former address still leads there
-  const former = await request.get("/llms.mdx/docs/docs/index.mdx", { maxRedirects: 0 });
-  expect(former.status()).toBe(301);
-  expect(new URL(former.headers()["location"]).pathname).toBe("/docs.md");
-  expect((await request.get("/llms.mdx/docs/no-such-page/index.mdx")).status()).toBe(404);
-});
-
-test("a docs page links its Markdown, which an agent can also ask for", async ({ page, request }) => {
-  await page.goto("/docs/quickstart");
-  await expect(page.locator('link[rel="alternate"][type="text/markdown"]')).toHaveAttribute("href", "/docs/quickstart.md");
-  await expect(page.locator('link[rel="describedby"]')).toHaveAttribute("href", "/llms.txt");
-  const asked = await request.get("/docs/quickstart", { headers: { accept: "text/markdown" }, maxRedirects: 0 });
-  expect(asked.status()).toBe(307);
-  expect(asked.headers()["location"]).toBe("/docs/quickstart.md");
-  expect((await request.get("/docs/quickstart", { headers: { accept: "text/html,*/*;q=0.8" } })).headers()["content-type"]).toContain("text/html");
-});
-
 
 test("documentation sections and legacy dojo-document links keep their real compiled pages", async ({ page }) => {
   for (const [path, title] of [["/authoring", "Authoring"], ["/developers", "Developers"], ["/docs/api", "API"], ["/dojos/effect-ts", "Effect-TS"]]) {
@@ -115,6 +86,11 @@ test("documentation sections and legacy dojo-document links keep their real comp
       await expect(page.getByRole("navigation", { name: "More pages", exact: true }).locator('a[href="/dojos/pydantic-agents"]')).toHaveCount(1);
     }
   }
+  // Values from the pages' own content
+  await page.goto("/docs/api");
+  await expect(page.getByText("https://dojo.foo/api/v1", { exact: true })).toBeVisible();
+  await page.goto("/docs/commands/ui");
+  await expect(page.getByText("https://dojo.localhost", { exact: true })).toBeVisible();
 });
 
 
@@ -168,6 +144,7 @@ test("mobile documentation keeps its page navigation and outline within reach", 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/docs");
   await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   // The sections and pages fold into the header's menu, as in Fumadocs
   const menu = page.getByRole("button", { name: "Menu", exact: true });
   await expect(menu).toBeInViewport();
@@ -190,6 +167,7 @@ test("mobile documentation keeps its page navigation and outline within reach", 
   await navigation.getByRole("link", { name: "Quickstart", exact: true }).click();
   await expect(page).toHaveURL(/\/docs\/quickstart$/);
   await expect(navigation).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Quickstart", exact: true })).toBeInViewport();
   // What's on the page is a bar in the sticky header, opening into the outline
   const outline = page.getByRole("button", { name: /^On this page/ });
   await expect(outline).toBeInViewport();

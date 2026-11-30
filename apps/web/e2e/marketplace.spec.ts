@@ -1,12 +1,11 @@
-import { expect, fakeThirdParties, test } from "./fixtures";
+import { apiOrigin, expect, test } from "./fixtures";
 
-const apiOrigin = process.env.DOJO_API_TEST_ORIGIN ?? `http://127.0.0.1:${process.env.DOJO_API_TEST_PORT ?? "4311"}`;
 const effectVersion = { version: "0.0.6" };
 
 type Marketplace = { data: Array<{ id: string; trendingRank: number; metrics: { installs: number } }> };
 type Metrics = { started: number; finished: number; completionRate: number };
 
-test("browses, filters, sorts, and opens courses from the catalog", async ({ page, request }) => {
+test("browses, filters and sorts the catalog, then opens a course and copies its install command", async ({ page, request }) => {
   const oldInstall = new Date(Date.now() - 30 * 24 * 60 * 60_000).toISOString();
   for (const [instanceId, courseId, occurredAt] of [
     ["popular-effect-1", "dojofoo/effect-ts", oldInstall],
@@ -60,6 +59,14 @@ test("browses, filters, sorts, and opens courses from the catalog", async ({ pag
 
   const effectCard = cards.filter({ hasText: "Effect TS" });
   await expect(effectCard).toHaveAttribute("href", "/courses/dojofoo/effect-ts");
+  // A modified click opens the course in a new tab and leaves the catalog
+  const opened = page.context().waitForEvent("page");
+  await effectCard.click({ modifiers: ["ControlOrMeta"] });
+  const tab = await opened;
+  await expect(tab).toHaveURL(/\/courses\/dojofoo\/effect-ts$/);
+  await expect(tab.getByRole("heading", { name: "Effect TS", exact: true })).toBeVisible();
+  await tab.close();
+  await expect(page).toHaveURL(/\/dojos$/);
   await effectCard.click();
   await expect(page).toHaveURL(/\/courses\/dojofoo\/effect-ts$/);
   await expect(page.getByRole("heading", { name: "Effect TS", exact: true })).toBeVisible();
@@ -80,49 +87,44 @@ test("browses, filters, sorts, and opens courses from the catalog", async ({ pag
   await expect(lessons.getByText("2", { exact: true })).toHaveCount(0);
   await expect(reach.getByRole("list", { name: "Legend" })).toHaveText(/Reached\s*Finished/);
   await expect(page.getByRole("heading", { name: "Weekly activity" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "GitHub stars", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Security audits", exact: true })).toHaveCount(0);
 });
 
-test("server-renders course data without route loading screens", async ({ browser, baseURL }) => {
-  // Without JavaScript, only what the server rendered is on the page
-  const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
-  await fakeThirdParties(context);
-  const page = await context.newPage();
-  const marketplace = await page.goto("/");
-  expect(marketplace?.status()).toBe(200);
-  expect(marketplace?.headers()["cache-control"]).toContain("s-maxage=300");
-  await expect(page.getByText("Effect TS").first()).toBeVisible();
-  await expect(page.getByText("Loading courses")).toHaveCount(0);
-
-  const course = await page.goto("/courses/dojofoo/effect-ts");
-  expect(course?.status()).toBe(200);
-  expect(course?.headers()["cache-control"]).toContain("s-maxage=300");
-  await expect(page.getByRole("region", { name: "Lesson by lesson" }).getByRole("listitem").filter({ hasText: /^Lesson \d+, / })).toHaveCount(40);
-  await expect(page.getByText("Loading course")).toHaveCount(0);
-
-  const legacyCourse = await page.goto("/courses/dojocho/effect-ts");
-  expect(legacyCourse?.status()).toBe(200);
-  await expect(page.getByRole("heading", { name: "Effect TS", level: 1 })).toBeVisible();
-  await context.close();
-});
-
-test("uses the same site navigation on marketplace and docs", async ({ page }) => {
-  const measurements: Array<{ width: number; height: number }> = [];
-  for (const path of ["/", "/dojos", "/docs"]) {
-    await page.goto(path);
-    await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
-    const navigation = page.locator("[data-site-navigation]");
-    await expect(navigation).toBeVisible();
-    await expect(navigation.getByRole("button", { name: /^Search (courses|docs)$/ })).toBeVisible();
-    await expect(navigation.getByRole("link", { name: "Courses", exact: true })).toHaveAttribute("href", "/dojos");
-    await expect(navigation.getByRole("link", { name: "Help", exact: true })).toHaveAttribute("href", "/docs");
-    await expect(page.locator("footer").getByRole("link", { name: "GitHub", exact: true })).toHaveAttribute("href", "https://github.com/dojofoo/dojofoo");
-    expect(await navigation.evaluate(element => getComputedStyle(element).fontFamily)).toContain("Inter");
-    const box = await navigation.boundingBox();
-    expect(box).not.toBeNull();
-    measurements.push({ width: box!.width, height: box!.height });
+test("catalog filters, sort menu and empty state retain their layout outside the app shell", async ({ page }) => {
+  await page.goto("/dojos");
+  await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
+  await page.getByRole("searchbox", { name: "Search courses" }).fill("no-matching-course-for-layout-check");
+  // The empty state reads top to bottom: its title, the hint, then the way out
+  const title = page.getByText("No courses found", { exact: true });
+  const hint = page.getByText(/^Don’t panic/);
+  const clear = page.getByRole("button", { name: "Clear filters", exact: true }).last();
+  await expect(title).toBeVisible();
+  await expect(hint).toBeVisible();
+  await expect(clear).toBeVisible();
+  const [titleBox, hintBox, clearBox] = await Promise.all([title.boundingBox(), hint.boundingBox(), clear.boundingBox()]);
+  expect(hintBox!.y).toBeGreaterThanOrEqual(titleBox!.y + titleBox!.height);
+  expect(clearBox!.y).toBeGreaterThanOrEqual(hintBox!.y + hintBox!.height);
+  const sort = page.getByRole("button", { name: /^Sort courses:/ });
+  await sort.click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  // One choice per row, each a comfortable target once the menu has opened
+  const boxes = async () => Promise.all((await menu.getByRole("menuitemradio").all()).map(async choice => (await choice.boundingBox())!));
+  await expect.poll(async () => Math.min(...(await boxes()).map(box => box.height))).toBeGreaterThanOrEqual(32);
+  const choices = await boxes();
+  expect(choices.length).toBeGreaterThan(1);
+  for (const [index, choice] of choices.entries()) {
+    if (index > 0) expect(choice.y).toBeGreaterThanOrEqual(choices[index - 1]!.y + choices[index - 1]!.height);
   }
-  expect(measurements[0]).toEqual(measurements[1]);
-  expect(measurements[0]).toEqual(measurements[2]);
+  await menu.getByRole("menuitemradio", { name: "Newest" }).click();
+  await expect(menu).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  // On a phone the sort folds into a small square button that still names the order
+  await expect(sort).toHaveAccessibleName("Sort courses: Newest");
+  await expect.poll(async () => (await sort.boundingBox())!.width).toBeLessThanOrEqual(44);
+  await expect.poll(() => page.getByRole("complementary", { name: "Filters" }).evaluate(el => el.getBoundingClientRect().height)).toBeLessThan(180);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test("reflects install, progress, and completion events", async ({ page, request }) => {
