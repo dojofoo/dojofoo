@@ -8,10 +8,9 @@ export { ChatStyles } from "../components/chat-message";
  * Sits in the affectUI App Shell; icons from the Hugeicons free set.
  */
 
-import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ComposerPicker, ComposerSurface } from "../components/composer";
 import { ModelPicker } from "../components/model-picker";
-import type { ThinkingStep } from "../components/thinking-state";
 import type { IconGlyph } from "../lib/icons";
 import {
   AiBrain01Icon,
@@ -195,6 +194,26 @@ export function AssistantHomeScreen(props: AssistantHomeScreenProps) {
 }
 
 /* ---------- Chat ---------- */
+
+type ThinkingSource = {
+  label: string;
+  icon?: ReactNode;
+  /** Opens in a new tab */
+  href?: string;
+  /** Tooltip on hover – defaults to the link */
+  tooltip?: string;
+};
+
+export type ThinkingStep =
+  | {
+      kind: "search";
+      label: string;
+      activeLabel?: string;
+      sources: ThinkingSource[];
+      /** Hidden behind a "+N more" chip until it is clicked */
+      moreSources?: ThinkingSource[];
+    }
+  | { kind: "step"; label: string };
 
 /** An answer: thinking steps first, then the text, written out word by word */
 export type ChatReply = { steps: ThinkingStep[]; paragraphs: string[] };
