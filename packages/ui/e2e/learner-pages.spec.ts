@@ -48,79 +48,6 @@ test("New course retries failed creation and reopens the accepted native session
   expect(names).toEqual(["New course", "New course"]);
 });
 
-for (const [courseId, title] of [["create-your-own-dojo", "Create your own dojo"], ["how-to-run-a-dojo", "How to run a dojo"]] as const) {
-  test(`starter course opens its installation flow: ${courseId}`, async ({ page }) => {
-    const installs: unknown[] = [];
-    const writes: string[] = [];
-    let installed = false;
-    const course = { id: courseId, title, workspaceId: "starter-workspace", runId: "starter-run", mode: "interactive", kata: null,
-      description: "", version: "0.0.3", language: "Other", tags: [], lessons: [] };
-    await page.route("**/api/**", async route => {
-      if (new URL(route.request().url()).pathname === "/api/local/setup") return route.fallback();
-      const request = route.request();
-      const path = new URL(request.url()).pathname;
-      if (request.method() !== "GET") writes.push(path);
-      if (path === "/api/control/courses" || path === "/api/control/authoring" || path === "/api/control/starters") return route.fulfill({ json: [] });
-      if (path === `/api/control/courses/${courseId}`) return installed ? route.fulfill({ json: course }) : route.fulfill({ status: 404, json: { error: "Course not installed" } });
-      // The installed run's page: an id that is not a run would land on the dashboard (D33)
-      if (path === "/api/control/learning-sessions/starter-run") return installed ? route.fulfill({ json: course }) : route.fulfill({ status: 404, json: { error: "This learning session does not exist." } });
-      if (path === `/api/control/starters/${courseId}/install`) {
-        installs.push(request.postDataJSON());
-        installed = true;
-        return route.fulfill({ status: 201, json: { workspaceId: "starter-workspace", courseId } });
-      }
-      return route.fulfill({ status: 404 });
-    });
-    await page.goto("/");
-    await page.getByRole("region", { name: "Studying", exact: true }).getByRole("button", { name: "Explore courses", exact: true }).click();
-    await page.getByRole("button", { name: `Details ${title}`, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/course/${courseId}$`), { timeout: 5000 });
-    await page.reload();
-    await expect(page.getByRole("button", { name: "Install course", exact: true })).toBeEnabled();
-    expect(writes).toEqual([]);
-    await page.getByRole("button", { name: "Install course", exact: true }).click();
-    await expect(page).toHaveURL(/\/learn\/starter-run$/);
-    expect(installs).toEqual([{}]);
-    expect(writes).toEqual([`/api/control/starters/${courseId}/install`]);
-  });
-}
-
-test("the account menu opens local Settings and Profile through the Pages layout", async ({ page }) => {
-  await page.route("**/api/control/courses", route => route.fulfill({ json: [] }));
-  await page.route("**/api/control/authoring", route => route.fulfill({ json: [] }));
-  await page.goto("/");
-  await expect(page.getByRole("button", { name: "Anonymous", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Anonymous", exact: true }).click();
-  await expect(page.getByRole("menuitem", { name: "Profile", exact: true })).toBeVisible();
-  // No accounts locally: the menu ends at the theme row
-  await expect(page.getByRole("menuitem", { name: "Log in", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("menuitem", { name: "Log out", exact: true })).toHaveCount(0);
-  await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
-  await expect(page).toHaveURL(/\/settings\/theme$/);
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
-  await expect(page.getByRole("switch", { name: "Dark mode", exact: true })).toBeVisible();
-  await page.getByRole("switch", { name: "Dark mode", exact: true }).click();
-  await expect(page.locator("html")).not.toHaveClass(/dark/);
-  await page.getByRole("switch", { name: "Dark mode", exact: true }).click();
-  await expect(page.locator("html")).toHaveClass(/dark/);
-  await page.getByRole("button", { name: "Anonymous", exact: true }).click();
-  // Profile opens the learner's own page; its Edit profile opens the profile settings
-  await page.getByRole("menuitem", { name: "Profile", exact: true }).click();
-  await expect(page).toHaveURL(/\/me$/);
-  await expect(page.getByRole("heading", { name: "Anonymous", level: 1, exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Edit profile", exact: true }).click();
-  await expect(page).toHaveURL(/\/settings\/profile$/);
-  await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Anonymous", { timeout: 5000 });
-  await expect(page.getByRole("textbox", { name: "Name", exact: true })).toBeDisabled();
-  await expect(page.getByRole("textbox", { name: "Handle", exact: true })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Upload photo", exact: true })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Save changes", exact: true })).toBeDisabled();
-  await expect(page.getByRole("complementary", { name: "About Profile", exact: true })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "API keys", exact: true })).toHaveCount(0);
-  await page.screenshot({ path: test.info().outputPath("local-profile-settings.png"), animations: "disabled" });
-});
-
 test("the learner sidebar uses the Pages course card and Dashboard breadcrumb", async ({ page }) => {
   const writes: string[] = [];
   await page.route("**/api/workspaces/pages-course/**", route => {
@@ -180,6 +107,12 @@ test("the route error keeps its full trace and uses UIX recovery controls on a p
 test("Explore installs a starter and retries after a failed installation", async ({ page }) => {
   test.setTimeout(30_000);
   const writes: unknown[] = [];
+  // Any other request that could change the learner's files (the course's conversation opens through the agent API)
+  const otherWrites: string[] = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() !== "GET" && path.startsWith("/api/") && !path.startsWith("/api/v1/") && !path.endsWith("/install") && path !== "/api/teaching/preview") otherWrites.push(path);
+  });
   let installed = false;
   const course = { id: "create-your-own-dojo", title: "Create your own dojo", workspaceId: "beta", runId: "beta-run", mode: "interactive", kata: null,
     description: "", version: "0.0.3", language: "Other", tags: [], lessons: ["first"] };
@@ -207,10 +140,16 @@ test("Explore installs a starter and retries after a failed installation", async
     }
     return route.fulfill({ json: [] });
   });
-  await page.goto("/explore");
+  // The empty dashboard's Explore courses opens Explore; Details opens the course's own page, which survives a reload
+  await page.goto("/");
+  await page.getByRole("region", { name: "Studying", exact: true }).getByRole("button", { name: "Explore courses", exact: true }).click();
+  await expect(page).toHaveURL(/\/explore$/u);
   await page.getByRole("button", { name: "Details Create your own dojo", exact: true }).click();
-  expect(writes).toEqual([]);
+  await expect(page).toHaveURL(/\/course\/create-your-own-dojo$/u);
+  await page.reload();
   const install = page.getByRole("button", { name: "Install course", exact: true });
+  await expect(install).toBeEnabled();
+  expect(writes).toEqual([]);
   await install.click();
   await expect(page.getByRole("alert")).toContainText("Installation unavailable");
   expect(writes).toEqual([{}]);
@@ -222,4 +161,5 @@ test("Explore installs a starter and retries after a failed installation", async
   await page.getByRole("button", { name: "Continue Create your own dojo", exact: true }).click();
   await expect(page).toHaveURL(/\/learn\/beta-run$/);
   expect(writes).toHaveLength(2);
+  expect(otherWrites).toEqual([]);
 });

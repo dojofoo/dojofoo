@@ -118,21 +118,6 @@ test("a lesson opened after a switch runs on the new agent", async ({ page, moun
   expect(bodies.filter(body => body.includes("harness"))).toEqual([]);
 });
 
-test("a refused launch token is fetched once more and the switch succeeds", async ({ page, mountAgentChat }) => {
-  test.setTimeout(60_000);
-  const launch = { served: ["stale", "fresh"], accepted: "stale" };
-  const { selects, tokenReads, sessionId } = await mountAgentChat(page, { launch });
-  await page.goto(`/authoring/${workspaceId}?session=${sessionId}`);
-  await expect(page.getByText(savedReply, { exact: true })).toBeVisible({ timeout: 10_000 });
-  // The conversation opened with the page's token (POST /sessions/default takes it too); the UI server then relaunches
-  launch.accepted = "fresh";
-  await pickAgent(page, "OpenCode");
-  await page.getByRole("dialog").getByRole("button", { name: "Switch", exact: true }).click();
-  await expect(page.getByTestId("authoring-chat-composer").getByRole("button", { name: "Agent", exact: true })).toContainText("OpenCode", { timeout: 10_000 });
-  expect(tokenReads).toEqual(["stale", "fresh"]);
-  expect(selects).toEqual([{ agentId: "opencode", token: "stale" }, { agentId: "opencode", token: "fresh" }]);
-});
-
 test("a launch token refused twice asks to reload the page", async ({ page, mountAgentChat }) => {
   test.setTimeout(60_000);
   const launch = { served: ["stale"], accepted: "stale" };

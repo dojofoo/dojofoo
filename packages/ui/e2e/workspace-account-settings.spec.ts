@@ -47,8 +47,11 @@ for (const [name, { mount, url }] of Object.entries(pages)) test(`from the ${nam
   await expect(editor).toBeVisible();
   const workspaceUrl = page.url();
   const account = page.getByRole("button", { name: "Anonymous", exact: true });
-  // Settings opens on Theme
+  // Settings opens on Theme; with no accounts locally, the menu has no Log in or Log out
   await account.click();
+  await expect(page.getByRole("menuitem", { name: "Profile", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Log in", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Log out", exact: true })).toHaveCount(0);
   await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/theme$/u);
   const settings = page.getByRole("region", { name: "Account settings", exact: true });
@@ -70,4 +73,14 @@ for (const [name, { mount, url }] of Object.entries(pages)) test(`from the ${nam
   await expect(page).toHaveURL(/\/me$/u);
   await expect(page.getByRole("heading", { name: "Anonymous", level: 1, exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Courses", exact: true })).toContainText("Agent course");
+  // Edit profile opens the local profile settings, read-only, and they survive a reload
+  await page.getByRole("button", { name: "Edit profile", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/profile$/u);
+  await page.reload();
+  await expect(settings.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Anonymous");
+  await expect(settings.getByRole("textbox", { name: "Name", exact: true })).toBeDisabled();
+  await expect(settings.getByRole("textbox", { name: "Handle", exact: true })).toBeDisabled();
+  await expect(settings.getByRole("button", { name: "Upload photo", exact: true })).toBeDisabled();
+  await expect(settings.getByRole("button", { name: "Save changes", exact: true })).toBeDisabled();
+  await expect(page.getByRole("complementary", { name: "About Profile", exact: true })).toBeVisible();
 });

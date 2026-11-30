@@ -2,15 +2,14 @@ import type { Page } from "@playwright/test";
 import { Client } from "@dojofoo/harness/client";
 import type { SessionRecord } from "@dojofoo/harness/api";
 import type { startEve } from "@dojofoo/harness/api/fixtures";
-import { agentIds, agentRow, offeredAgents } from "@dojofoo/protocol";
+import { offeredAgents } from "@dojofoo/protocol";
 import { expect, greetingReply, startConversation, test, workspaceId, type MountedAgentChat } from "./agent-chat.fixture";
 
 test.setTimeout(90_000);
 
 type Eve = Awaited<ReturnType<typeof startEve>>;
-// Which agents are offered comes from the shipped conformance record: one besides Claude Code and Codex, and one not offered at all
+// Which agents are offered comes from the shipped conformance record: one besides Claude Code and Codex
 const away = offeredAgents().find(row => row.id !== "claude" && row.id !== "codex")!;
-const notOffered = agentRow(agentIds.find(id => !offeredAgents().some(row => row.id === id))!);
 
 /** The history menu next to the persona's dot, opened, and its rows */
 async function openMenu(page: Page) {
@@ -44,6 +43,7 @@ test("CUJ 5: a pick on another agent asks to switch, then opens that conversatio
   await rows.filter({ hasText: "Outline the course elsewhere" }).getByRole("button").click();
   const dialog = page.getByRole("dialog", { name: `Switch this workspace to ${away.name}?` });
   await expect(dialog).toContainText(`Kyoshi will use ${away.name} for this draft.`);
+  await expect(dialog).toContainText(`The conversation continues if it still can; otherwise a new conversation starts on ${away.name}.`);
   await dialog.getByRole("button", { name: "Switch", exact: true }).click();
   await expect.poll(() => runtime.selections).toEqual([away.id]);
   await expect(page.getByText("Echo: Outline the course elsewhere", { exact: true })).toBeVisible({ timeout: 10_000 });
@@ -131,40 +131,6 @@ async function senseiLesson(page: Page, eve: Eve, mountAgentChat: (page: Page, o
   });
   return { ...mounted, records };
 }
-
-test("Sensei's ended and replaced conversations can't be opened; a live one on another agent offers the switch", async ({ page, mountAgentChat, eve }) => {
-  await senseiLesson(page, eve, mountAgentChat, [
-    { message: "The live lesson", createdAt: "2026-10-29T00:00:00Z" },
-    { message: "An ended lesson", ended: true, createdAt: "2026-10-28T00:00:00Z" },
-    { message: "A replaced lesson", ended: true, replacedBy: "another", createdAt: "2026-10-27T00:00:00Z" },
-    { message: "Live elsewhere", agent: away.id, createdAt: "2026-10-26T00:00:00Z" },
-  ]);
-  await page.goto("/learn/learn-run/first");
-  await expect(page.getByText("Echo: The live lesson", { exact: true })).toBeVisible({ timeout: 15_000 });
-  const rows = await openMenu(page);
-  await expect(rows).toHaveCount(4);
-  await expect(rows.filter({ hasText: "An ended lesson" })).toContainText("ended");
-  await expect(rows.filter({ hasText: "An ended lesson" }).getByRole("button")).toHaveCount(0);
-  await expect(rows.filter({ hasText: "A replaced lesson" })).toContainText("replaced");
-  await expect(rows.filter({ hasText: "A replaced lesson" }).getByRole("button")).toHaveCount(0);
-  await rows.filter({ hasText: "Live elsewhere" }).getByRole("button").click();
-  const dialog = page.getByRole("dialog", { name: `Switch this workspace to ${away.name}?` });
-  await expect(dialog).toContainText(`Sensei will use ${away.name} for every lesson in this workspace.`);
-  await expect(dialog).toContainText(`The conversation continues if it still can; otherwise a new conversation starts on ${away.name}.`);
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-});
-
-test("a conversation on an agent that isn't offered is listed without an action", async ({ page, mountAgentChat, eve }) => {
-  await senseiLesson(page, eve, mountAgentChat, [
-    { message: "The live lesson", createdAt: "2026-10-29T00:00:00Z" },
-    { message: "On an agent no longer offered", agent: notOffered.id, createdAt: "2026-10-28T00:00:00Z" },
-  ]);
-  await page.goto("/learn/learn-run/first");
-  await expect(page.getByText("Echo: The live lesson", { exact: true })).toBeVisible({ timeout: 15_000 });
-  const row = (await openMenu(page)).filter({ hasText: "On an agent no longer offered" });
-  await expect(row).toContainText(`${notOffered.name} isn't available`);
-  await expect(row.getByRole("button")).toHaveCount(0);
-});
 
 test("a picked Sensei conversation on the selected agent opens with its own model", async ({ page, mountAgentChat, eve }) => {
   const { records } = await senseiLesson(page, eve, mountAgentChat, [

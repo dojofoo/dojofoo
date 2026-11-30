@@ -7,6 +7,8 @@ test("legacy briefing links use the UIX lesson presentation through loading, con
   const source = "### Goal\nRead **one example**.\n\n```typescript\nconst answer = 42;\n```";
   await page.route("**/api/**", async route => {
     const path = new URL(route.request().url()).pathname;
+    // A finished local setup opens the dashboard
+    if (path === "/api/local/setup") return route.fulfill({ json: { completed: true, user: { name: "Anonymous" }, agents: ["codex"] } });
     if (route.request().method() !== "GET" && path !== "/api/teaching/preview") writes.push(path);
     if (path.endsWith("/katas/example/briefing")) {
       requests.push(path);
@@ -30,7 +32,7 @@ test("legacy briefing links use the UIX lesson presentation through loading, con
   await expect(page.locator(".teaching-markdown strong")).toHaveText("one example");
   await expect(page.locator("pre.shiki code")).toContainText("const answer = 42;");
   await expect(page.getByRole("navigation", { name: "Main menu", exact: true }).getByText("Courses", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "You", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Anonymous", exact: true })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("kata-briefing-desktop.png"), animations: "disabled" });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

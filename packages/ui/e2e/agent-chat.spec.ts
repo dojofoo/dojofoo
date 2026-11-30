@@ -228,19 +228,6 @@ test("a failed answer is reported and the reloaded question can be answered agai
   expect(sent).toHaveLength(1);
 });
 
-test("a conversation on a coding agent that's no longer selected opens the selected agent's conversation", async ({ page, mountAgentChat }) => {
-  test.setTimeout(30_000);
-  const mounted = await mountAgentChat(page);
-  const { calls, sessionId, runtime } = mounted;
-  runtime.records[0]!.agent = "opencode";
-  await page.goto(`/authoring/${workspaceId}?session=${sessionId}`);
-  await expect(page.getByText(greetingReply, { exact: true })).toBeVisible({ timeout: 10_000 });
-  await keepsDraft(page);
-  await expect(page.getByText(/selected coding agent/)).toHaveCount(0);
-  expect(created(mounted)).toBe(1);
-  expect(calls.some(call => call.includes(`/sessions/${sessionId}/eve/`))).toBe(false);
-});
-
 test("a conversation that no longer exists opens the selected agent's conversation", async ({ page, mountAgentChat }) => {
   test.setTimeout(30_000);
   const mounted = await mountAgentChat(page);

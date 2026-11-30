@@ -9,6 +9,14 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { observeLocalContext } from "@dojofoo/config/local-state";
 
+/** Stops the built CLI's UI server and removes the scratch folder. An afterEach hook, so a test timeout can't orphan the server. */
+let teardown: (() => Promise<void>) | undefined;
+test.afterEach(async ({ page }) => {
+  await page.goto("about:blank").catch(() => {});
+  await teardown?.();
+  teardown = undefined;
+});
+
 test("the UIX library separates installed sessions from course previews and preserves sidebar navigation", async ({ page, mountAgentChat }, info) => {
   test.setTimeout(120_000);
   const scratch = await mkdtemp(join(tmpdir(), "dojo-library-browser-"));
@@ -22,6 +30,18 @@ test("the UIX library separates installed sessions from course previews and pres
   let output = "";
   let releaseSetup = () => {};
   let releaseRefresh = () => {};
+  teardown = async () => {
+    releaseSetup();
+    releaseRefresh();
+    if (server?.pid && server.exitCode === null && server.signalCode === null) {
+      // The CLI waits for the UI, which stops its persona hosts; Eve kills a host that has not exited after 20 s
+      const group = process.platform === "win32" ? server.pid : -server.pid;
+      const exited = once(server, "exit", { signal: AbortSignal.timeout(30_000) });
+      process.kill(group, "SIGTERM");
+      await exited.catch(() => { try { process.kill(group, "SIGKILL"); } catch { /* already gone */ } });
+    }
+    await rm(scratch, { recursive: true, force: true });
+  };
   try {
     for (const [name, language, file] of [["library-course", "JavaScript", "kata.cjs"], ["python-course", "Python", "kata.py"]]) {
       const source = join(scratch, "sources", name);
@@ -315,17 +335,6 @@ test("the UIX library separates installed sessions from course previews and pres
   } catch (error) {
     await page.screenshot({ path: info.outputPath("library-failure.png") });
     throw error;
-  } finally {
-    releaseSetup();
-    releaseRefresh();
-    await page.goto("about:blank").catch(() => {});
-    if (server?.pid && server.exitCode === null && server.signalCode === null) {
-      // The CLI waits for the UI, which stops its persona hosts; Eve kills a host that has not exited after 20 s
-      const exited = once(server, "exit", { signal: AbortSignal.timeout(30_000) });
-      process.kill(process.platform === "win32" ? server.pid : -server.pid, "SIGTERM");
-      await exited;
-    }
-    await rm(scratch, { recursive: true, force: true });
   }
 });
 
