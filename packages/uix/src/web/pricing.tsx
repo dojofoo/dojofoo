@@ -1,14 +1,15 @@
 "use client";
 
 import NumberFlow from "@number-flow/react";
-import { Check, ChevronDown, Clover, Fan, Gem, Quote } from "lucide-react";
-import { Accordion, Tooltip } from "radix-ui";
+import { Check, Clover, Fan, Gem, Quote } from "lucide-react";
+import { Tooltip } from "radix-ui";
 import { useState, type ReactNode } from "react";
 import { ButtonLink } from "../components/button";
 import { SegmentedControl } from "../components/segmented-control";
 import { Stripe } from "../components/svgs/stripe";
 import { useMedia } from "../hooks/use-media";
 import { MESCHAC_AVATAR } from "../lib/const";
+import { QuestionAccordion } from "./questions";
 import { SitePage } from "./site";
 
 /*
@@ -296,21 +297,7 @@ function FAQs() {
         {faqItems.map((group) => (
           <div key={group.group}>
             <h3>{group.group}</h3>
-            <Accordion.Root type="single" collapsible className="ui-prc-acc">
-              {group.items.map((item) => (
-                <Accordion.Item key={item.id} value={item.id} className="ui-prc-acc__item">
-                  <Accordion.Header className="ui-prc-acc__header">
-                    <Accordion.Trigger className="ui-prc-acc__trigger">
-                      {item.question}
-                      <ChevronDown aria-hidden="true" />
-                    </Accordion.Trigger>
-                  </Accordion.Header>
-                  <Accordion.Content className="ui-prc-acc__content">
-                    <p>{item.answer}</p>
-                  </Accordion.Content>
-                </Accordion.Item>
-              ))}
-            </Accordion.Root>
+            <QuestionAccordion items={group.items} />
           </div>
         ))}
       </div>
@@ -404,20 +391,5 @@ const css = /* css */ `
 .ui-prc-faqs__contact--narrow { display: none; }
 @container ui-prc (max-width: 767px) { .ui-prc-faqs__intro .ui-prc-faqs__contact { display: none; } .ui-prc-faqs__contact--narrow { display: block; } }
 .ui-prc-faqs__groups { display: grid; gap: 48px; }
-.ui-prc-faqs__groups h3 { margin: 0 0 12px; padding-left: 24px; font-size: 18px; font-weight: 600; }
-.ui-prc-acc { display: grid; gap: 4px; }
-.ui-prc-acc__item { border-radius: calc(14px * var(--squircle-factor, 1)); transition: background-color 200ms ease, box-shadow 200ms ease; }
-.ui-prc-acc__item[data-state="open"] { background: var(--card); box-shadow: var(--shadow-3); }
-.ui-prc-acc__header { display: flex; margin: 0; }
-.ui-prc-acc__trigger { display: flex; flex: 1; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 16px 24px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; font-weight: 500; text-align: left; cursor: pointer; }
-.ui-prc-acc__trigger svg { width: 16px; height: 16px; flex: none; margin-top: 4px; color: var(--muted); transition: transform 200ms ease; }
-.ui-prc-acc__trigger:hover svg { transform: translateY(2px); }
-.ui-prc-acc__trigger[data-state="open"] svg { transform: rotate(180deg); }
-.ui-prc-acc__content { overflow: hidden; }
-.ui-prc-acc__content[data-state="open"] { animation: ui-prc-acc-down 220ms cubic-bezier(.16, 1, .3, 1); }
-.ui-prc-acc__content[data-state="closed"] { animation: ui-prc-acc-up 180ms ease; }
-.ui-prc-acc__content p { margin: 0; padding: 0 24px 18px; color: var(--muted); font-size: 16px; line-height: 1.6; }
-@keyframes ui-prc-acc-down { from { height: 0; } to { height: var(--radix-accordion-content-height); } }
-@keyframes ui-prc-acc-up { from { height: var(--radix-accordion-content-height); } to { height: 0; } }
-@media (prefers-reduced-motion: reduce) { .ui-prc-acc__content { animation: none !important; } }
+.ui-prc-faqs__groups > div > h3 { margin: 0 0 12px; padding-left: 24px; font-size: 18px; font-weight: 600; }
 `;
