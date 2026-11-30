@@ -1,5 +1,5 @@
 import { Icon } from "./icon";
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type CSSProperties } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ReactElement, type ReactNode, type CSSProperties } from "react";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { Tooltip } from "radix-ui";
 import { spring } from "../lib/springs";
@@ -281,6 +281,14 @@ function ShellRow({ entry, nested, current, lit, layoutId, rail, reduce, expande
   return entry.actions ? <div className="ui-as-side__row">{row}<span className="ui-as-side__row-actions">{entry.actions}</span></div> : row;
 }
 
+type ShellLayout = "wide" | "narrow" | "drawer";
+function shellLayout(layout: ShellLayout, event: "wide" | "narrow" | "open" | "close" | "toggle"): ShellLayout {
+  if (event === "wide") return "wide";
+  if (layout === "wide") return event === "narrow" ? "narrow" : layout;
+  if (event === "open" || (event === "toggle" && layout === "narrow")) return "drawer";
+  return event === "close" || event === "toggle" ? "narrow" : layout;
+}
+
 const ShellNarrow = createContext(false);
 /** Whether the shell is in its narrow layout (tablet, phone) – for content that moves between the panel and a drawer */
 export const useShellNarrow = () => useContext(ShellNarrow);
@@ -337,25 +345,24 @@ export function AppShell({
   };
   // Narrow (tablet, phone): the sidebar waits off screen and slides in as a drawer over the main area
   const root = useRef<HTMLDivElement>(null);
-  const [narrow, setNarrow] = useState(false);
+  const [layout, sendLayout] = useReducer(shellLayout, "wide");
+  const narrow = layout !== "wide";
+  const drawer = layout === "drawer";
   const [initialLayout, setInitialLayout] = useState<number[] | undefined>(() => initialPaneSizes ? [0, ...initialPaneSizes] : undefined);
-  const [drawer, setDrawer] = useState(false);
-  const [AccountPage, setAccountPage] = useState<typeof import("./settings-billing").SettingsContent>();
-  const [accountTab, setAccountTab] = useState<import("./settings-billing").SettingsTab>("Theme");
-  const accountOpen = Boolean(AccountPage);
+  const [account, setAccount] = useState<{ Page: typeof import("./settings-billing").SettingsContent; tab: import("./settings-billing").SettingsTab }>();
+  const accountOpen = Boolean(account);
   const settingsRequest = useRef(0);
   const rightSettings = asideCovered && !accountOpen;
   const endOpen = Boolean(endDrawer) && endDrawerOpen && !accountOpen;
-  const closeAccount = () => fadeViewTransition(() => setAccountPage(undefined));
+  const closeAccount = () => fadeViewTransition(() => setAccount(undefined));
   const openAccount = async (tab: import("./settings-billing").SettingsTab = "Theme") => {
     const request = ++settingsRequest.current;
     const AccountContent = loadAccountPage ? await loadAccountPage() : (await import("./settings-billing")).SettingsContent;
     if (request !== settingsRequest.current) return;
     fadeViewTransition(() => {
-      setDrawer(false);
+      sendLayout("close");
       onAsideOpenChange?.(false);
-      setAccountTab(tab);
-      setAccountPage(() => AccountContent);
+      setAccount({ Page: AccountContent, tab });
       requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(".ui-as-account-page h1")?.focus({ preventScroll: true }));
     });
   };
@@ -364,7 +371,7 @@ export function AppShell({
     if (!el) return;
     // Same width as the @container ui-as (max-width: 900px) rules below – measured in layout pixels, so a scaled preview stays wide
     const measure = () => {
-      setNarrow(el.offsetWidth <= NARROW);
+      sendLayout(el.offsetWidth <= NARROW ? "narrow" : "wide");
       const columns = getComputedStyle(el).gridTemplateColumns.split(" ").map(parseFloat);
       setInitialLayout(current => current ?? columns);
     };
@@ -373,9 +380,6 @@ export function AppShell({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  useEffect(() => {
-    if (!narrow) setDrawer(false);
-  }, [narrow]);
   // Wide, collapsing leaves the icon rail; narrow, the sidebar is a drawer that is either open or away
   const rail = collapsed && !narrow;
   const sideHidden = narrow ? !drawer : false;
@@ -433,7 +437,7 @@ export function AppShell({
       if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.closest(".monaco-editor"))) return;
       event.preventDefault();
       paneViewTransition(() => {
-        if (narrow) setDrawer((open) => !open);
+        if (narrow) sendLayout("toggle");
         else setCollapsed((value) => !value);
       });
     };
@@ -443,8 +447,8 @@ export function AppShell({
   const go = (label: string) => {
     settingsRequest.current += 1;
     const navigate = () => {
-      setDrawer(false);
-      setAccountPage(undefined);
+      sendLayout("close");
+      setAccount(undefined);
       onNavigate?.(label);
     };
     if (navigationTransition) fadeViewTransition(navigate); else navigate();
@@ -493,7 +497,7 @@ export function AppShell({
   // Escape closes the drawer – unless the setup guide is open, then it closes the guide first
   useEffect(() => {
     if (!drawer || guide !== "closed") return;
-    const key = (e: KeyboardEvent) => e.key === "Escape" && paneViewTransition(() => setDrawer(false));
+    const key = (e: KeyboardEvent) => e.key === "Escape" && paneViewTransition(() => sendLayout("close"));
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
   }, [drawer, guide]);
@@ -546,7 +550,7 @@ export function AppShell({
               aria-label={narrow ? "Close sidebar" : rail ? "Expand sidebar" : "Collapse sidebar"}
               aria-expanded={narrow ? undefined : !rail}
               aria-keyshortcuts="["
-              onClick={() => paneViewTransition(() => (narrow ? setDrawer(false) : setCollapsed((value) => !value)))}
+              onClick={() => paneViewTransition(() => (narrow ? sendLayout("close") : setCollapsed((value) => !value)))}
             >
               <Icon icon={SidebarLeftIcon} size={16} />
             </button>
@@ -560,7 +564,7 @@ export function AppShell({
           {sections.map((section, index) => {
             const headingId = `${baseId}-${section.id}`;
             const layoutId = `${baseId}-${section.layout ?? "nav"}-lit`;
-            const shared = { layoutId, rail, reduce, onLinkActivate: () => { setDrawer(false); setAccountPage(undefined); } };
+            const shared = { layoutId, rail, reduce, onLinkActivate: () => { sendLayout("close"); setAccount(undefined); } };
             const renderEntry = (entry: ShellEntry, nested = false): ReactNode => {
               const on = actives.includes(entry.id);
               if (!entry.children && !entry.preview) return <ShellRow key={entry.id} entry={entry} nested={nested} current={on} lit={on} onClick={() => go(entry.id)} {...shared} />;
@@ -691,7 +695,7 @@ export function AppShell({
     <div className="ui-as-main__scroll scroll-fade" inert={accountOpen} aria-hidden={accountOpen || undefined}>
       <ShellNarrow.Provider value={narrow}>{children}</ShellNarrow.Provider>
     </div>
-    {AccountPage && <div className="ui-as-main__scroll ui-as-account-page scroll-fade"><AccountPage key={accountTab} defaultTab={accountTab} workspace={workspace} userName={user.name} onClose={closeAccount} /></div>}
+    {account && <div className="ui-as-main__scroll ui-as-account-page scroll-fade"><account.Page key={account.tab} defaultTab={account.tab} workspace={workspace} userName={user.name} onClose={closeAccount} /></div>}
   </main>;
 
   return (
@@ -707,7 +711,7 @@ export function AppShell({
       data-aside-open={aside && narrow && asideOpen ? "" : undefined}
       data-narrow={narrow || undefined}
       data-collapsed={rail || undefined}
-      data-drawer={(narrow && drawer) || undefined}
+      data-drawer={drawer || undefined}
       data-end-drawer={(narrow && endOpen) || undefined}
     >
       <style href="ui-app-shell" precedence="default">
@@ -719,12 +723,12 @@ export function AppShell({
         type="button"
         aria-label="Open sidebar"
         tabIndex={sideHidden ? 0 : -1}
-        onClick={() => paneViewTransition(() => (narrow ? setDrawer(true) : setCollapsed(false)))}
+        onClick={() => paneViewTransition(() => (narrow ? sendLayout("open") : setCollapsed(false)))}
       >
         <Icon icon={SidebarLeftIcon} size={16} />
       </button>
       {/* Narrow only: dims the main area behind the open drawer; a tap closes it */}
-      <div className="ui-as-scrim" aria-hidden="true" onClick={() => paneViewTransition(() => { setDrawer(false); onDrawerOpenChange?.(false); })} />
+      <div className="ui-as-scrim" aria-hidden="true" onClick={() => paneViewTransition(() => { sendLayout("close"); onDrawerOpenChange?.(false); })} />
       {initialLayout && <div className="ui-as-panels">
         <div className="ui-as-sidebar-pane">
           {sidebarPane}

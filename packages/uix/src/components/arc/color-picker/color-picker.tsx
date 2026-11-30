@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
@@ -216,6 +216,19 @@ function Chip({ color, className }: { color: string; className?: string }) {
   return <span className={cn("relative block size-8 shrink-0 overflow-hidden rounded-full [corner-shape:round] bg-[repeating-conic-gradient(#ddd_0_25%,#fff_0_50%)] bg-size-[10px_10px] dark:bg-[repeating-conic-gradient(#555_0_25%,#333_0_50%)]", className)}><span className="absolute inset-0 rounded-full [corner-shape:round] shadow-[inset_0_0_0_1px_#0002]" style={{ background: color }} /></span>;
 }
 
+type Panel = { phase: "closed" | "closing" } | { phase: "open"; from: string; draft: { text: string; invalid: boolean } | null };
+type PanelAction = { type: "show"; from: string } | { type: "hide" } | { type: "closed" } | { type: "edit"; text: string } | { type: "reject" } | { type: "discard" };
+function transition(panel: Panel, event: PanelAction): Panel {
+  if (panel.phase !== "open") return event.type === "show" ? { phase: "open", from: event.from, draft: null } : event.type === "closed" && panel.phase === "closing" ? { phase: "closed" } : panel;
+  switch (event.type) {
+    case "hide": return { phase: "closing" };
+    case "edit": return { ...panel, draft: { text: event.text, invalid: false } };
+    case "reject": return panel.draft ? { ...panel, draft: { ...panel.draft, invalid: true } } : panel;
+    case "discard": return { ...panel, draft: null };
+    default: return panel;
+  }
+}
+
 export function ColorPicker({
   value, defaultValue = "#2F6BFF", onValueChange, label = "Color",
   defaultFormat = "hex", className, compact = false, disabled = false, portal = false, onValueCommit,
@@ -231,21 +244,17 @@ export function ColorPicker({
     setSynced(value);
     if (value.toUpperCase() !== toHex(hsva)) { const next = parseColor(value, hsva.h); if (next) setHsva(next); }
   }
-  const [open, setOpen] = useState(false);
-  const [shown, setShown] = useState(false);
+  const [panel, send] = useReducer(transition, { phase: "closed" });
+  const open = panel.phase === "open", shown = panel.phase !== "closed";
+  const draft = open ? panel.draft : null, invalid = !!draft?.invalid;
   const [position, setPosition] = useState({ left: 0, top: 0 });
   const [kind, setKind] = useState<ColorFormat>(defaultFormat);
-  const [draft, setDraft] = useState<string | null>(null);
-  const [invalid, setInvalid] = useState(false);
   const [active, setActive] = useState<"area" | "hue" | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const areaThumb = useRef<HTMLDivElement>(null);
-  /** Whether the panel is meant to be open right now, read when a closing animation finishes. */
-  const openNow = useRef(false);
-  const openedColor = useRef<string>("");
 
   const hex = toHex(hsva);
   const rgb = hsvToRgb(hsva);
@@ -289,12 +298,12 @@ export function ColorPicker({
     if (reduced) {
       progress.jump(open ? 1 : progress.get());
       const controls = animate(fade, open ? 1 : 0, open ? motionSpring.fast : motionSpring.fast.exit);
-      controls.then(() => { if (!openNow.current) { progress.jump(0); setShown(false); } });
+      controls.then(() => { if (!open) { progress.jump(0); send({ type: "closed" }); } });
       return () => controls.stop();
     }
     fade.jump(1);
     const controls = animate(progress, open ? 1 : 0, open ? openSpring : closeSpring);
-    if (!open) controls.then(() => { if (!openNow.current) setShown(false); });
+    if (!open) controls.then(() => send({ type: "closed" }));
     return () => controls.stop();
   }, [fade, open, progress, reduced, shown]);
 
@@ -302,13 +311,12 @@ export function ColorPicker({
     if (open) requestAnimationFrame(() => areaThumb.current?.focus({ preventScroll: true }));
   }, [open]);
 
-  function show() { if (disabled) return; openedColor.current = hex; openNow.current = true; setShown(true); setOpen(true); }
+  function show() { if (!disabled) send({ type: "show", from: hex }); }
   function hide(returnFocus = true) {
-    const parsed = draft === null ? null : parseColor(draft, hsva.h);
+    const parsed = draft && parseColor(draft.text, hsva.h);
     const selected = parsed ? toHex({ ...parsed, a: 1 }) : hex;
-    if (openNow.current && !disabled && selected !== openedColor.current) onValueCommit?.(selected);
-    openNow.current = false;
-    setOpen(false); setDraft(null); setInvalid(false);
+    if (open && !disabled && selected !== panel.from) onValueCommit?.(selected);
+    send({ type: "hide" });
     if (returnFocus) triggerRef.current?.focus({ preventScroll: true });
   }
 
@@ -335,17 +343,17 @@ export function ColorPicker({
 
   function cycleFormat() {
     const next = formats[(formats.indexOf(kind) + 1) % formats.length]!;
-    setKind(next); setDraft(null); setInvalid(false);
+    setKind(next); send({ type: "discard" });
   }
 
   function submitDraft() {
-    if (draft === null) return true;
-    const next = parseColor(draft, hsva.h);
+    if (!draft) return true;
+    const next = parseColor(draft.text, hsva.h);
     if (!next) {
-      setInvalid(true);
+      send({ type: "reject" });
       return false;
     }
-    commit(next); setDraft(null); setInvalid(false);
+    commit(next); send({ type: "discard" });
     return true;
   }
 
@@ -381,14 +389,14 @@ export function ColorPicker({
               {formatNames[kind]}
             </button>
             <span className="relative flex min-w-0 flex-1">
-              <input className={cn(colorTextClassName, "w-full min-w-0 border-0 bg-transparent text-(--fluid-foreground) caret-(--fluid-foreground)")} value={draft ?? text} spellCheck={false} autoComplete="off" aria-label={`${label} in ${formatNames[kind]}`}
+              <input className={cn(colorTextClassName, "w-full min-w-0 border-0 bg-transparent text-(--fluid-foreground) caret-(--fluid-foreground)")} value={draft?.text ?? text} spellCheck={false} autoComplete="off" aria-label={`${label} in ${formatNames[kind]}`}
                 aria-invalid={invalid || undefined} aria-describedby={invalid ? `${uid}-error` : undefined}
-                onChange={event => { setDraft(event.target.value); setInvalid(false); }}
+                onChange={event => send({ type: "edit", text: event.target.value })}
                 onKeyDown={event => {
                   if (event.key === "Enter") { event.preventDefault(); if (submitDraft()) event.currentTarget.select(); }
-                  if (event.key === "Escape" && draft !== null) { event.stopPropagation(); event.nativeEvent.stopImmediatePropagation(); setDraft(null); setInvalid(false); }
+                  if (event.key === "Escape" && draft !== null) { event.stopPropagation(); event.nativeEvent.stopImmediatePropagation(); send({ type: "discard" }); }
                 }}
-                onBlur={() => { if (!submitDraft()) { setDraft(null); setInvalid(false); } }} />
+                onBlur={() => { if (!submitDraft()) send({ type: "discard" }); }} />
             </span>
           </div>
           <p id={`${uid}-error`} className="mx-0.5 -mt-2.5 -mb-1 min-h-0 text-(length:--fs-caption) text-(--danger) empty:hidden" aria-live="polite">{invalid ? "Enter a hex, RGB, HSL, or OKLCH color" : ""}</p>

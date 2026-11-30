@@ -380,11 +380,10 @@ const InputMessage = forwardRef<HTMLDivElement, InputMessageProps>(
     const streaming = status === "streaming";
     const [liveMsg, setLiveMsg] = useState("");
 
-    // Sent-message history navigation (readline-style). `historyIndex` is null
-    // when not browsing; `draftBeforeHistory` stashes the in-progress text so
-    // ArrowDown past the newest entry restores it.
-    const [historyIndex, setHistoryIndex] = useState<number | null>(null);
-    const draftBeforeHistory = useRef("");
+    // Sent-message history navigation (readline-style): null when not
+    // browsing; `draft` stashes the in-progress text so ArrowDown past the
+    // newest entry restores it.
+    const [browsing, setBrowsing] = useState<{ index: number; draft: string } | null>(null);
 
     // Parsed line-height, cached per textarea element — getComputedStyle on
     // every keystroke is needless work when the value only changes with font
@@ -429,7 +428,7 @@ const InputMessage = forwardRef<HTMLDivElement, InputMessageProps>(
 
     const handleSend = useCallback(() => {
       if (!canSend) return;
-      setHistoryIndex(null);
+      setBrowsing(null);
       // While the assistant is streaming, a submit enqueues instead of sending:
       // snapshot the draft (text + currently-attached files) into a queue item,
       // then clear the composer and keep focus.
@@ -486,7 +485,7 @@ const InputMessage = forwardRef<HTMLDivElement, InputMessageProps>(
         if (!supportsQueue) return;
         // Silent replace: pull the item out of the queue into the composer,
         // overwriting any current draft. Re-sending re-queues it to the end.
-        setHistoryIndex(null);
+        setBrowsing(null);
         onValueChange(item.text);
         if (supportsFiles) {
           onFilesChange?.(
@@ -573,29 +572,27 @@ const InputMessage = forwardRef<HTMLDivElement, InputMessageProps>(
           const caret = el.selectionStart ?? 0;
           const end = el.selectionEnd ?? caret;
           if (e.key === "ArrowUp" && !value.slice(0, caret).includes("\n")) {
-            const start = historyIndex == null ? history.length : historyIndex;
+            const start = browsing ? browsing.index : history.length;
             if (start > 0) {
               e.preventDefault();
-              if (historyIndex == null) draftBeforeHistory.current = value;
-              const ni = start - 1;
-              setHistoryIndex(ni);
-              onValueChange(history[ni]);
+              setBrowsing({ index: start - 1, draft: browsing ? browsing.draft : value });
+              onValueChange(history[start - 1]);
               setCaretEnd();
             }
             return;
           }
           if (
             e.key === "ArrowDown" &&
-            historyIndex != null &&
+            browsing &&
             !value.slice(end).includes("\n")
           ) {
             e.preventDefault();
-            const ni = historyIndex + 1;
+            const ni = browsing.index + 1;
             if (ni >= history.length) {
-              setHistoryIndex(null);
-              onValueChange(draftBeforeHistory.current);
+              setBrowsing(null);
+              onValueChange(browsing.draft);
             } else {
-              setHistoryIndex(ni);
+              setBrowsing({ ...browsing, index: ni });
               onValueChange(history[ni]);
             }
             setCaretEnd();
@@ -608,7 +605,7 @@ const InputMessage = forwardRef<HTMLDivElement, InputMessageProps>(
           handleSend();
         }
       },
-      [history, value, historyIndex, onValueChange, setCaretEnd, handleSend]
+      [history, value, browsing, onValueChange, setCaretEnd, handleSend]
     );
 
     const handleContainerMouseDown = useCallback(
@@ -871,7 +868,7 @@ const InputMessage = forwardRef<HTMLDivElement, InputMessageProps>(
             onChange={(e) => {
               // Real typing exits history mode (recall sets the value
               // programmatically, which doesn't fire onChange).
-              setHistoryIndex(null);
+              setBrowsing(null);
               onValueChange(e.target.value);
             }}
             onKeyDown={handleKeyDown}

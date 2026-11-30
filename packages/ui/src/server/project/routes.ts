@@ -275,19 +275,17 @@ function toProjectKata(
 function extractSenpaiBriefing(markdown: string): string {
   const lines = markdown.split(/\r?\n/);
   const out: string[] = [];
-  let inBriefing = false;
-  let inHints = false;
+  let section: "other" | "briefing" | "hints" = "other";
 
   for (const line of lines) {
     const h2 = /^##\s+(.+?)\s*$/.exec(line);
     const h3 = /^###\s+(.+?)\s*$/.exec(line);
     if (h2) {
-      inBriefing = h2[1].toLowerCase() === "briefing";
-      inHints = false;
+      section = h2[1].toLowerCase() === "briefing" ? "briefing" : "other";
       continue;
     }
-    if (inBriefing && h3) inHints = h3[1].toLowerCase() === "hints";
-    if (inBriefing && !inHints) out.push(line);
+    if (section !== "other" && h3) section = h3[1].toLowerCase() === "hints" ? "hints" : "briefing";
+    if (section === "briefing") out.push(line);
   }
 
   return out.join("\n").trim();

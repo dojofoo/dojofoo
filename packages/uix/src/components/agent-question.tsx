@@ -1,5 +1,5 @@
 import type { ToolCallPart } from "@tanstack/ai-client";
-import { useState, type CSSProperties } from "react";
+import { useReducer, type CSSProperties } from "react";
 import { AskUserQuestions, type AskUserAnswer, type AskUserQuestion } from "./ask-user-questions";
 
 /** A question a tool call puts to the learner: what it asks, what was answered, and whether it can still be answered */
@@ -35,6 +35,11 @@ export function toolQuestion(part: ToolCallPart): AgentQuestionState | undefined
   return { id: native?.requestId ?? part.id, questions, ...(answers ? { answers } : {}), ...(part.state === "complete" ? { disabled: true } : {}) };
 }
 
+type Reply = { status: "open" } | { status: "sent"; answers: Record<string, AskUserAnswer> } | { status: "failed"; error: string };
+const replyStep = (reply: Reply, event: { type: "send"; answers: Record<string, AskUserAnswer> } | { type: "fail"; error: string }): Reply =>
+  event.type === "send" ? (reply.status === "sent" ? reply : { status: "sent", answers: event.answers })
+  : reply.status === "sent" ? { status: "failed", error: event.error } : reply;
+
 export function AgentQuestion({
   className,
   answers,
@@ -52,26 +57,22 @@ export function AgentQuestion({
   onAnswer: (answers: Record<string, AskUserAnswer>) => void | Promise<void>;
   questions: AskUserQuestion[];
 }) {
-  const [submitted, setSubmitted] = useState<Record<string, AskUserAnswer> | null>(null);
-  const [error, setError] = useState<string>();
+  const [reply, send] = useReducer(replyStep, { status: "open" });
+  const error = reply.status === "failed" ? reply.error : undefined;
   return (
     <>
     <AskUserQuestions
-      answers={answers ?? submitted ?? undefined}
+      answers={answers ?? (reply.status === "sent" ? reply.answers : undefined)}
       className={["max-sm:[&_.ui-button__icon]:hidden", className].filter(Boolean).join(" ")}
       shape="rounded"
       style={{ borderRadius: "var(--box-radius)", background: "var(--surface-3)", border: 0, boxShadow: "var(--shadow-3)", "--focus-ring": "var(--brand)" } as CSSProperties}
-      disabled={disabled || cancelled || submitted !== null}
+      disabled={disabled || cancelled || reply.status === "sent"}
       status={cancelled ? <><span aria-hidden="true">×</span>Cancelled</> : undefined}
       onComplete={async (answers) => {
-        if (disabled || cancelled || submitted) return;
-        setError(undefined);
-        setSubmitted(answers);
+        if (disabled || cancelled || reply.status === "sent") return;
+        send({ type: "send", answers });
         try { await onAnswer(answers); }
-        catch (cause) {
-          setSubmitted(null);
-          setError(cause instanceof Error ? cause.message : String(cause));
-        }
+        catch (cause) { send({ type: "fail", error: cause instanceof Error ? cause.message : String(cause) }); }
       }}
       questions={questions}
     />

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useReducer, useRef, type DragEvent, type ReactNode } from "react";
 import { CloseRegular } from "@mingcute/react/core-regular";
 import type { EditorAppearance } from "../lib/editor-appearance";
 
@@ -52,14 +52,18 @@ export type EditorTabsProps = {
   onSelect: (path: string) => void;
 } & ({ mode: "learning" } | { mode: "authoring"; onClose: (path: string) => void; onMove: (path: string, index: number) => void });
 
+type TabDrag = { path: string; insertion: number | null } | null;
+const tabDrag = (drag: TabDrag, event: { type: "start"; path: string } | { type: "over"; insertion: number } | { type: "leave" | "end" }): TabDrag =>
+  event.type === "start" ? { path: event.path, insertion: null }
+  : event.type === "end" || !drag ? null
+  : { ...drag, insertion: event.type === "over" ? event.insertion : null };
+
 export function EditorTabs(props: EditorTabsProps & { scheme: { type: "light" | "dark" } }) {
   // The open tab is part of the code below it: the color scheme's island, like the editor's body
   const scheme = props.scheme;
   const container = useRef<HTMLDivElement>(null);
-  const dragged = useRef<string | null>(null);
-  const [insertion, setInsertion] = useState<number | null>(null);
-  const [dragging, setDragging] = useState<string | null>(null);
-  const clearDrag = () => { dragged.current = null; setDragging(null); setInsertion(null); };
+  const [drag, sendDrag] = useReducer(tabDrag, null);
+  const insertion = drag?.insertion ?? null;
   // Hit-test the gaps, not the tab index: either half of a tab is a drop target.
   const insertionAt = (clientX: number) => {
     const nodes = container.current?.querySelectorAll<HTMLElement>("[data-file-tab]");
@@ -71,32 +75,32 @@ export function EditorTabs(props: EditorTabsProps & { scheme: { type: "light" | 
     return nodes.length;
   };
   const dragOver = (event: DragEvent<HTMLDivElement>) => {
-    if (props.mode !== "authoring" || !dragged.current) return;
+    if (props.mode !== "authoring" || !drag) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
-    setInsertion(insertionAt(event.clientX));
+    sendDrag({ type: "over", insertion: insertionAt(event.clientX) });
   };
   useEffect(() => {
     container.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [props.active, props.tabs.map((tab) => tab.path).join("\0")]);
   return <div ref={container} className="ui-ed__tablist scroll-fade-x" role="tablist" aria-label={props.label}
     onDragOver={dragOver}
-    onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInsertion(null); }}
+    onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) sendDrag({ type: "leave" }); }}
     onDrop={(event) => {
-      if (props.mode !== "authoring" || !dragged.current) return;
+      if (props.mode !== "authoring" || !drag) return;
       event.preventDefault();
-      const source = props.tabs.findIndex((tab) => tab.path === dragged.current);
+      const source = props.tabs.findIndex((tab) => tab.path === drag.path);
       const gap = insertionAt(event.clientX);
       // Removing the source shifts every gap to its right one place left.
-      if (source >= 0) props.onMove(dragged.current, gap > source ? gap - 1 : gap);
-      clearDrag();
+      if (source >= 0) props.onMove(drag.path, gap > source ? gap - 1 : gap);
+      sendDrag({ type: "end" });
     }}>
     {props.tabs.map((tab, index) => {
       const active = props.active === tab.path;
-      return <div key={tab.path} data-file-tab={tab.path} className={active ? `ui-ed__tab ui-ed__scheme ${scheme.type}` : "ui-ed__tab"} data-active={active || undefined} data-dragging={dragging === tab.path || undefined}
+      return <div key={tab.path} data-file-tab={tab.path} className={active ? `ui-ed__tab ui-ed__scheme ${scheme.type}` : "ui-ed__tab"} data-active={active || undefined} data-dragging={drag?.path === tab.path || undefined}
         draggable={props.mode === "authoring"}
-        onDragStart={(event) => { if (props.mode === "authoring") { dragged.current = tab.path; setDragging(tab.path); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", tab.path); } }}
-        onDragEnd={clearDrag}>
+        onDragStart={(event) => { if (props.mode === "authoring") { sendDrag({ type: "start", path: tab.path }); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", tab.path); } }}
+        onDragEnd={() => sendDrag({ type: "end" })}>
         {insertion === index || (index === props.tabs.length - 1 && insertion === props.tabs.length)
           ? <span data-testid="tab-insertion-marker" aria-hidden className="ui-ed__marker" data-side={insertion === index ? "start" : "end"} />
           : null}

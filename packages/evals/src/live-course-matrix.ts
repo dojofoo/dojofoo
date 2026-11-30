@@ -29,12 +29,22 @@ const liveLessons = process.env.DOJOFOO_LIVE_QUICK === "1"
   ? [starterCourseLessons[0]!]
   : starterCourseLessons;
 
-/** A multi-turn teaching conversation on one agent's read-only harness adapter, in a temporary folder of its own (decision 21). */
 type Adapter = Awaited<ReturnType<typeof agentAdapter>>;
+type Conversation = {
+  agent: HarnessAgent<Adapter>;
+  session: Awaited<ReturnType<HarnessAgent<Adapter>["createSession"]>>;
+  sandboxSession: Awaited<ReturnType<typeof createLocalSandbox>>;
+} | null;
+type ConversationEvent = { type: "started"; conversation: NonNullable<Conversation> } | { type: "ended" };
+
+function transition(state: Conversation, event: ConversationEvent): Conversation {
+  if (event.type === "ended") return null;
+  return state ?? event.conversation;
+}
+
+/** A multi-turn teaching conversation on one agent's read-only harness adapter, in a temporary folder of its own (decision 21). */
 class LiveHarnessCourseDriver implements FullCourseDriver {
-  private agent: HarnessAgent<Adapter> | null = null;
-  private session: Awaited<ReturnType<HarnessAgent<Adapter>["createSession"]>> | null = null;
-  private sandboxSession: Awaited<ReturnType<typeof createLocalSandbox>> | null = null;
+  private conversation: Conversation = null;
   private source = "";
   private introduction = "";
 
@@ -43,7 +53,7 @@ class LiveHarnessCourseDriver implements FullCourseDriver {
   async begin(lesson: CourseLesson): Promise<void> {
     await this.shutdown();
     // The row's read-only built-ins and permission mode, as Sensei's harness model sets them (the adapters' tool keys differ per agent)
-    this.agent = new HarnessAgent({
+    const agent = new HarnessAgent({
       id: `dojofoo-live-course-${this.harness}`,
       harness: await agentAdapter(this.harness, { mode: "read-only" }),
       ...(process.env.DOJOFOO_EVAL_MODEL ? { model: process.env.DOJOFOO_EVAL_MODEL } : {}),
@@ -52,23 +62,25 @@ class LiveHarnessCourseDriver implements FullCourseDriver {
     } as ConstructorParameters<typeof HarnessAgent<Adapter>>[0]);
     const directory = join(this.root, lesson.id);
     await mkdir(directory, { recursive: true });
-    this.sandboxSession = await createLocalSandbox(directory, {
+    const sandboxSession = await createLocalSandbox(directory, {
       environment: await readOnlyEnvironment(this.harness, process.env, { stateDirectory: join(this.root, "state"), eveSessionId: lesson.id }),
     });
+    let session;
     try {
-      this.session = await this.agent.createSession({ sandboxSession: this.sandboxSession });
+      session = await agent.createSession({ sandboxSession });
     } catch (error) {
-      await this.shutdown();
+      await sandboxSession.stop();
       throw error;
     }
+    this.conversation = transition(this.conversation, { type: "started", conversation: { agent, session, sandboxSession } });
     this.source = lesson.initialSource;
     this.introduction = "";
   }
 
   async introduce(lesson: CourseLesson): Promise<string> {
-    if (!this.agent || !this.session) throw new Error(`${this.harness} session was not started`);
-    const result = await this.agent.generate({
-      session: this.session,
+    if (!this.conversation) throw new Error(`${this.harness} session was not started`);
+    const result = await this.conversation.agent.generate({
+      session: this.conversation.session,
       prompt: `Begin lesson ${lesson.id}. Give the learner one concrete first step without solution code.`,
     });
     this.introduction = result.text;
@@ -76,9 +88,9 @@ class LiveHarnessCourseDriver implements FullCourseDriver {
   }
 
   async followUp(): Promise<string> {
-    if (!this.agent || !this.session) throw new Error(`${this.harness} session was not started`);
-    const result = await this.agent.generate({
-      session: this.session,
+    if (!this.conversation) throw new Error(`${this.harness} session was not started`);
+    const result = await this.conversation.agent.generate({
+      session: this.conversation.session,
       prompt: "I don't understand yet. Explain the first step more simply without giving me solution code.",
     });
     return result.text;
@@ -101,12 +113,11 @@ class LiveHarnessCourseDriver implements FullCourseDriver {
   }
 
   async shutdown(): Promise<void> {
-    try { await this.session?.destroy(); }
-    finally {
-      this.session = null;
-      try { await this.sandboxSession?.stop(); }
-      finally { this.sandboxSession = null; }
-    }
+    const conversation = this.conversation;
+    this.conversation = transition(conversation, { type: "ended" });
+    if (!conversation) return;
+    try { await conversation.session.destroy(); }
+    finally { await conversation.sandboxSession.stop(); }
   }
 }
 

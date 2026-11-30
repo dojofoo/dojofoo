@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { CSSProperties, DragEvent, KeyboardEvent, PointerEvent, ReactNode } from "react";
 import { AnimatePresence, animate, motion, useReducedMotion } from "motion/react";
 import { Camera, Check, CircleAlert, ImagePlus, Minus, Plus } from "lucide-react";
@@ -32,10 +32,21 @@ export interface AvatarUploadProps {
   style?: CSSProperties;
 }
 export interface AvatarUploadHandle { open: () => void; selectFile: (file: File) => void; }
-type Phase = "idle" | "crop" | "uploading" | "failed";
 type Draft = { url: string; file: File; width: number; height: number };
 type View = { zoom: number; x: number; y: number };
 type Pending = { url: string; blob: Blob; original: File };
+type State = { phase: "idle" } | { phase: "crop"; draft: Draft } | { phase: "uploading" | "failed"; pending: Pending; progress: number | null };
+type Action = { type: "load"; draft: Draft } | { type: "cancel" } | { type: "upload"; pending: Pending } | { type: "progress"; value: number } | { type: "done" } | { type: "fail" };
+function transition(state: State, event: Action): State {
+  switch (event.type) {
+    case "load": return state.phase === "uploading" ? state : { phase: "crop", draft: event.draft };
+    case "cancel": return state.phase === "idle" ? state : { phase: "idle" };
+    case "upload": return { phase: "uploading", pending: event.pending, progress: null };
+    case "progress": return state.phase === "uploading" ? { ...state, progress: event.value } : state;
+    case "done": return state.phase === "uploading" ? { phase: "idle" } : state;
+    case "fail": return state.phase === "uploading" ? { ...state, phase: "failed" } : state;
+  }
+}
 type Message = { tone: "hint" | "error" | "success"; text: ReactNode; key: string };
 const MAX_ZOOM = 4, CROP = 184;
 const typeNames: Record<string, string> = { "image/png": "PNG", "image/jpeg": "JPG", "image/webp": "WebP", "image/gif": "GIF", "image/avif": "AVIF", "image/heic": "HEIC" };
@@ -58,12 +69,10 @@ export const AvatarUpload = forwardRef<AvatarUploadHandle, AvatarUploadProps>(fu
   const [current, setCurrent] = useState(src);
   const [seenSrc, setSeenSrc] = useState(src);
   if (src !== seenSrc) { setSeenSrc(src); setCurrent(src); }
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [state, send] = useReducer(transition, { phase: "idle" });
+  const { phase } = state, draft = phase === "crop" ? state.draft : null;
   const [view, setView] = useState<View>({ zoom: 1, x: 0, y: 0 });
   const [interacting, setInteracting] = useState(false);
-  const [preview, setPreview] = useState<Pending | null>(null);
-  const [progress, setProgress] = useState<number | null>(null);
   const [settled, setSettled] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
@@ -73,6 +82,7 @@ export const AvatarUpload = forwardRef<AvatarUploadHandle, AvatarUploadProps>(fu
   const owned = useRef(new Set<string>());
   const release = useCallback((url?: string | null) => { if (url && owned.current.has(url)) { URL.revokeObjectURL(url); owned.current.delete(url); } }, []);
   useEffect(() => { const urls = owned.current; return () => urls.forEach(url => URL.revokeObjectURL(url)); }, []);
+  useEffect(() => () => release(draft?.url), [draft?.url, release]);
   const abortRef = useRef<AbortController | null>(null);
   useEffect(() => () => abortRef.current?.abort(), []);
   const messageTimer = useRef<number | undefined>(undefined);
@@ -97,10 +107,7 @@ export const AvatarUpload = forwardRef<AvatarUploadHandle, AvatarUploadProps>(fu
     if (file.size > maxSize) { fail("size", `That photo is ${formatSize(file.size)}. Choose one up to ${formatSize(maxSize)}.`); return; }
     const url = URL.createObjectURL(file); owned.current.add(url);
     const image = new Image();
-    image.onload = () => {
-      setDraft(previous => { release(previous?.url); return { url, file, width: image.naturalWidth, height: image.naturalHeight }; });
-      setView({ zoom: 1, x: 0, y: 0 }); setMessage(null); setPhase("crop");
-    };
+    image.onload = () => { send({ type: "load", draft: { url, file, width: image.naturalWidth, height: image.naturalHeight } }); setView({ zoom: 1, x: 0, y: 0 }); setMessage(null); };
     image.onerror = () => { release(url); fail("decode", "That image couldn’t be opened. Try another file."); };
     image.src = url;
   }, [accept, disabled, fail, maxSize, phase, release, typeList]);
@@ -190,11 +197,10 @@ export const AvatarUpload = forwardRef<AvatarUploadHandle, AvatarUploadProps>(fu
   }
   useEffect(() => { if (phase === "crop") circleRef.current?.focus({ preventScroll: true }); }, [phase]);
   function cancelCrop() {
-    release(draft?.url); setDraft(null); setPhase("idle");
+    send({ type: "cancel" });
     requestAnimationFrame(() => primaryRef.current?.focus({ preventScroll: true }));
   }
-  async function crop(): Promise<Blob | null> {
-    if (!draft) return null;
+  async function crop(draft: Draft): Promise<Blob | null> {
     const image = new Image(); image.src = draft.url;
     await image.decode().catch(() => undefined);
     const base = Math.min(draft.width, draft.height), { zoom, x, y } = settle(viewRef.current), side = base / zoom;
@@ -209,30 +215,30 @@ export const AvatarUpload = forwardRef<AvatarUploadHandle, AvatarUploadProps>(fu
   }
   async function upload(next: Pending) {
     abortRef.current?.abort(); const controller = new AbortController(); abortRef.current = controller;
-    setPhase("uploading"); setProgress(null); setMessage(null);
+    send({ type: "upload", pending: next }); setMessage(null);
     try {
-      const stored = await onUpload(next.blob, { report: value => { if (!controller.signal.aborted) setProgress(clamp(value, 0, 1)); }, signal: controller.signal, original: next.original });
+      const stored = await onUpload(next.blob, { report: value => { if (!controller.signal.aborted) send({ type: "progress", value: clamp(value, 0, 1) }); }, signal: controller.signal, original: next.original });
       if (controller.signal.aborted) return;
-      setProgress(1); await new Promise(resolve => window.setTimeout(resolve, reduced ? 0 : 280));
+      send({ type: "progress", value: 1 }); await new Promise(resolve => window.setTimeout(resolve, reduced ? 0 : 280));
       if (controller.signal.aborted) return;
       const url = typeof stored === "string" && stored ? stored : next.url;
       if (url !== next.url) release(next.url);
       if (currentRef.current !== url) release(currentRef.current);
-      setCurrent(url); setPreview(null); setPhase("idle"); setSettled(count => count + 1);
+      setCurrent(url); send({ type: "done" }); setSettled(count => count + 1);
       flash({ tone: "success", text: "Photo updated", key: `done:${Date.now()}` }, 2600);
     } catch (error) {
       if (controller.signal.aborted) return;
-      setPhase("failed"); fail("upload", error instanceof Error && error.message ? error.message : "Upload failed. Your previous photo is unchanged.");
+      send({ type: "fail" }); fail("upload", error instanceof Error && error.message ? error.message : "Upload failed. Your previous photo is unchanged.");
     }
   }
   async function save() {
-    if (!draft || phase !== "crop") return;
-    const blob = await crop(); if (!blob) { fail("decode", "That image couldn’t be cropped. Try another file."); return; }
+    if (!draft) return;
+    const blob = await crop(draft); if (!blob) { fail("decode", "That image couldn’t be cropped. Try another file."); return; }
     const url = URL.createObjectURL(blob); owned.current.add(url);
-    const next = { url, blob, original: draft.file }; setPreview(next); release(draft.url); setDraft(null); void upload(next);
+    void upload({ url, blob, original: draft.file });
   }
-  function cancelUpload() {
-    abortRef.current?.abort(); release(preview?.url); setPreview(null); setPhase("idle");
+  function cancelUpload(pending: Pending) {
+    abortRef.current?.abort(); release(pending.url); send({ type: "cancel" });
     flash({ tone: "hint", text: "Upload canceled", key: `cancel:${Date.now()}` }, 2200);
     requestAnimationFrame(() => primaryRef.current?.focus({ preventScroll: true }));
   }
@@ -249,15 +255,16 @@ export const AvatarUpload = forwardRef<AvatarUploadHandle, AvatarUploadProps>(fu
     onDragLeave: () => { depth.current = Math.max(0, depth.current - 1); if (!depth.current) setDragging(false); },
     onDrop: (event: DragEvent) => { event.preventDefault(); depth.current = 0; setDragging(false); const file = event.dataTransfer.files[0]; if (file) selectFile(file); },
   };
-  const cropping = phase === "crop" && !!draft, busy = phase === "uploading" || phase === "failed", diameter = cropping ? CROP : size;
+  const busy = "pending" in state ? state : null;
+  const cropping = !!draft, diameter = cropping ? CROP : size;
   const imageStyle = (layer: "ghost" | "sharp"): CSSProperties => ({
     width: `${ratio.w * 100}%`, height: `${ratio.h * 100}%`,
     transform: `translate(-50%, -50%) translate(${(view.x / ratio.w) * 100}%, ${(view.y / ratio.h) * 100}%) scale(${view.zoom})`,
     opacity: layer === "ghost" ? (interacting ? .42 : .24) : 1,
   });
-  const photo = busy ? preview?.url : current, showPhoto = photo && imageFailed !== photo;
+  const photo = busy ? busy.pending.url : current, showPhoto = photo && imageFailed !== photo;
   const layoutTransition = reduced ? { duration: 0 } : motionTokens.spring.smooth;
-  const pct = progress === null ? null : Math.round(progress * 100);
+  const pct = busy?.progress == null ? null : Math.round(busy.progress * 100);
   const statusMessage: Message = phase === "uploading"
     ? { tone: "hint", text: <>Uploading{pct === null ? "" : <> <span className={styles.number}>{pct}%</span></>}</>, key: "uploading" }
     : message ?? { tone: "hint", text: defaultHint, key: "hint" };
@@ -280,7 +287,7 @@ export const AvatarUpload = forwardRef<AvatarUploadHandle, AvatarUploadProps>(fu
               </AnimatePresence>
             </motion.div>
             {!cropping && !busy ? <button type="button" className={styles.hit} onClick={open} disabled={disabled} aria-label={current ? `Change ${label.toLowerCase()}` : `Upload ${label.toLowerCase()}`}><span className={styles.hitIcon} aria-hidden="true">{dragging ? <ImagePlus size={20} strokeWidth={1.75} /> : <Camera size={20} strokeWidth={1.75} />}</span></button> : null}
-            {busy ? <ProgressRing progress={progress} failed={phase === "failed"} reduced={reduced} /> : null}
+            {busy ? <ProgressRing progress={busy.progress} failed={busy.phase === "failed"} reduced={reduced} /> : null}
             <SettleRing count={settled} reduced={reduced} />
           </motion.div>
         </div>
@@ -299,8 +306,8 @@ export const AvatarUpload = forwardRef<AvatarUploadHandle, AvatarUploadProps>(fu
             </> : <>
               <MessageLine message={statusMessage} reduced={reduced} />
               <div className={styles.actions}>
-                {phase === "uploading" ? <button type="button" className={styles.outline} onClick={cancelUpload}>Cancel upload</button>
-                  : phase === "failed" ? <><button type="button" className={styles.solid} onClick={() => { if (preview) void upload(preview); }}>Try again</button><button type="button" className={styles.ghostButton} onClick={cancelUpload}>Discard</button></>
+                {busy?.phase === "uploading" ? <button type="button" className={styles.outline} onClick={() => cancelUpload(busy.pending)}>Cancel upload</button>
+                  : busy ? <><button type="button" className={styles.solid} onClick={() => void upload(busy.pending)}>Try again</button><button type="button" className={styles.ghostButton} onClick={() => cancelUpload(busy.pending)}>Discard</button></>
                     : <>
                       <button ref={primaryRef} type="button" className={styles.outline} onClick={open} disabled={disabled}><span className={styles.stack}><span aria-hidden="true" className={styles.sizer}>Upload photo</span><span aria-hidden="true" className={styles.sizer}>Replace photo</span><span>{current ? "Replace photo" : "Upload photo"}</span></span></button>
                       <AnimatePresence initial={false} mode="popLayout">{current && onRemove ? <motion.button key="remove" type="button" className={styles.ghostButton} onClick={remove} disabled={disabled} initial={{ opacity: 0, filter: `blur(${motionTokens.blur.subtle}px)` }} animate={{ opacity: 1, filter: "blur(0px)" }} exit={{ opacity: 0, filter: `blur(${motionTokens.blur.subtle}px)` }} transition={{ duration: reduced ? 0 : motionTokens.duration.fast }}>Remove</motion.button> : null}</AnimatePresence>
