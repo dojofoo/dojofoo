@@ -1,7 +1,7 @@
 import { fadeViewTransition } from "../lib/view-transition";
 import { SettingsContent } from "../components/settings-billing";
 import { SlideDeck } from "../components/slide-deck";
-import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { prepareEditor } from "../lib/preload-editor";
 import { AgentChatWorkspace } from "../containers/agent-chat";
 import { LearningLibrary } from "../containers/learning-library";
@@ -164,22 +164,6 @@ const lockNote = (items: Array<{ title: string; state: Progress }>, index: numbe
 /* ---------- The journey ---------- */
 
 type View = "courses" | "explore" | "certificates" | "changelog" | "settings";
-type Screen = { name: "setup"; step: number; done: number[] } | { name: "dashboard"; view: View } | { name: "course"; id: string };
-type ScreenEvent = { type: "next" | "back" | "skip" | "finish" | "close" } | { type: "navigate"; view: View } | { type: "open"; id: string };
-function screenTransition(screen: Screen, event: ScreenEvent): Screen {
-  const last = setupSteps.length - 1;
-  if (screen.name === "setup") switch (event.type) {
-    case "next": return { name: "setup", step: Math.min(screen.step + 1, last), done: [...new Set([...screen.done, screen.step])] };
-    case "skip": return { ...screen, step: Math.min(screen.step + 1, last) };
-    case "back": return { ...screen, step: Math.max(screen.step - 1, 0) };
-    case "finish": return { name: "dashboard", view: "courses" };
-    default: return screen;
-  }
-  if (screen.name === "course") return event.type === "close" ? { name: "dashboard", view: "courses" } : screen;
-  return event.type === "navigate" ? { name: "dashboard", view: event.view } : event.type === "open" ? { name: "course", id: event.id } : screen;
-}
-const startScreen = (start: LearnerStart): Screen => ["Intro", "Kata", "Slides"].includes(start) ? { name: "course", id: "everyday" } : start === "Fresh" ? { name: "setup", step: 0, done: [] }
-  : { name: "dashboard", view: start === "Settings" ? "settings" : start === "Explore" ? "explore" : start === "Certificates" ? "certificates" : "courses" };
 
 export function LearnerPage({ start, slideSource = "/slides/index.html?embedded=true", documentationUrl, settings = false }: { start: LearnerStart; slideSource?: string; documentationUrl?: string; settings?: boolean }) {
   // The cards' classes are used here without a card component (the rectangles), so their styles load with the story
@@ -187,15 +171,18 @@ export function LearnerPage({ start, slideSource = "/slides/index.html?embedded=
 }
 
 function Journey({ start, slideSource, documentationUrl, settings }: { start: LearnerStart; slideSource: string; documentationUrl?: string; settings: boolean }) {
-  const [screen, send] = useReducer(screenTransition, start, startScreen);
-  const onboarded = screen.name !== "setup";
+  const [setupStep, setSetupStep] = useState(0);
+  const [setupDone, setSetupDone] = useState<number[]>([]);
+  const [onboarded, setOnboarded] = useState(start !== "Fresh");
   const [installed, setInstalled] = useState<string[]>(start === "Fresh" ? [] : ["everyday", "advanced"]);
+  const [view, setView] = useState<View>(start === "Settings" ? "settings" : start === "Explore" ? "explore" : start === "Certificates" ? "certificates" : "courses");
+  const [courseId, setCourseId] = useState<string | null>(["Intro", "Kata", "Slides"].includes(start) ? "everyday" : null);
   const [toast, showToast] = useToast();
 
   // One list from the first run on: setting Dojo up (the wizard's steps, ticked as they're done), then learning, then
   // sharing what you know
   const setup: SetupGroup[] = [
-    { id: "setup", title: "Set up Dojo", tasks: setupSteps.map((item, index) => ({ id: item.id, label: item.title, done: screen.name !== "setup" || screen.done.includes(index) })) },
+    { id: "setup", title: "Set up Dojo", tasks: setupSteps.map((item, index) => ({ id: item.id, label: item.title, done: onboarded || setupDone.includes(index) })) },
     { id: "learn", title: "Set up learning", tasks: [
       { id: "install", label: "Install a course", done: installed.length > 0 },
       { id: "lesson", label: "Finish your first lesson", done: onboarded },
@@ -215,22 +202,22 @@ function Journey({ start, slideSource, documentationUrl, settings }: { start: Le
     setupPinned: !onboarded,
   };
 
-  if (screen.name === "course") return <CourseWorkspace key={screen.id} settings={settings} shell={shell} item={byId(screen.id)} documentationUrl={documentationUrl} initialView={start === "Intro" ? "intro" : start === "Slides" ? "slides" : "kata"} slideSource={slideSource} onClose={() => fadeViewTransition(() => send({ type: "close" }))} />;
+  if (courseId) return <CourseWorkspace key={courseId} settings={settings} shell={shell} item={byId(courseId)} documentationUrl={documentationUrl} initialView={start === "Intro" ? "intro" : start === "Slides" ? "slides" : "kata"} slideSource={slideSource} onClose={() => fadeViewTransition(() => { setCourseId(null); setView("courses"); })} />;
 
   // Fresh: the only menu point is Documentation; Getting started follows the steps
-  if (screen.name === "setup") {
+  if (!onboarded) {
     const navigation: ShellSection[] = [{ id: "main", items: [{ id: "docs", label: "Documentation", icon: BookOpen01Icon }] }];
+    const next = () => fadeViewTransition(() => { setSetupDone((list) => [...new Set([...list, setupStep])]); setSetupStep((n) => Math.min(n + 1, setupSteps.length - 1)); });
     return (
       <AppShell {...shell} navigation={navigation} navigationKey="setup" active={[]} onNavigate={() => {}}>
-        <AgentSetup step={screen.step} done={screen.done}
+        <AgentSetup step={setupStep} done={setupDone}
           // The top courses, as their cards
-          courses={[...library].sort((a, b) => b.rating - a.rating).slice(0, 4).map((item) => ({ id: item.id, title: item.title, color: colorOf(item), shader: item.shader, mark: markOf(item), author: item.author, rating: item.rating, lessons: item.lessons, hours: item.hours }))} onNext={() => fadeViewTransition(() => send({ type: "next" }))} onBack={() => fadeViewTransition(() => send({ type: "back" }))} onSkip={() => fadeViewTransition(() => send({ type: "skip" }))}
-          onFinish={(values) => fadeViewTransition(() => { setInstalled(values.courses); send({ type: "finish" }); })} />
+          courses={[...library].sort((a, b) => b.rating - a.rating).slice(0, 4).map((item) => ({ id: item.id, title: item.title, color: colorOf(item), shader: item.shader, mark: markOf(item), author: item.author, rating: item.rating, lessons: item.lessons, hours: item.hours }))} onNext={next} onBack={() => fadeViewTransition(() => setSetupStep((n) => Math.max(n - 1, 0)))} onSkip={() => fadeViewTransition(() => setSetupStep((n) => Math.min(n + 1, setupSteps.length - 1)))}
+          onFinish={(values) => fadeViewTransition(() => { setSetupDone(setupSteps.map((_, index) => index)); setInstalled(values.courses); setOnboarded(true); setView("courses"); })} />
       </AppShell>
     );
   }
 
-  const { view } = screen;
   const navigation: ShellSection[] = [
     { id: "main", items: [
       { id: "courses", label: "Courses", icon: CoursesIcon, count: installed.length || undefined },
@@ -241,16 +228,16 @@ function Journey({ start, slideSource, documentationUrl, settings }: { start: Le
     ] },
   ];
   return (
-    <AppShell {...shell} navigation={navigation} navigationKey="dashboard" active={[view]} onNavigate={(id) => send({ type: "navigate", view: id as View })}>
+    <AppShell {...shell} navigation={navigation} navigationKey="dashboard" active={[view]} onNavigate={(id) => setView(id as View)}>
       {view === "explore" ? <Explore installed={installed} onInstall={(id) => { setInstalled((list) => [...list, id]); showToast(`${byId(id).title} is in your courses`); }} />
         : view === "certificates" ? <Certificates />
         : view === "changelog" ? <Changelog />
-        : view === "settings" ? <SettingsContent workspace="Dojo" onClose={() => fadeViewTransition(() => send({ type: "navigate", view: "courses" }))} />
-        : <Courses installed={installed} onOpen={id => fadeViewTransition(() => send({ type: "open", id }))} onAuthor={(id) => {
+        : view === "settings" ? <SettingsContent workspace="Dojo" onClose={() => fadeViewTransition(() => setView("courses"))} />
+        : <Courses installed={installed} onOpen={id => fadeViewTransition(() => setCourseId(id))} onAuthor={(id) => {
           const url = new URL("/", window.location.href);
           url.search = new URLSearchParams({ path: "/story/pages-dojo--course-authoring", args: `initialCourse:${byId(id)?.title ?? "New course"}` }).toString();
           (window.parent ?? window).location.assign(url);
-        }} onExplore={() => fadeViewTransition(() => send({ type: "navigate", view: "explore" }))} />}
+        }} onExplore={() => fadeViewTransition(() => setView("explore"))} />}
       {toast}
     </AppShell>
   );

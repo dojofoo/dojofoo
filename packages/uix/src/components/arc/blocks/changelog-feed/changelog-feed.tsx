@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent } from "react";
 import { AnimatePresence, motion, useAnimate, useReducedMotion, type Transition, type Variants } from "motion/react";
 import { ArrowRight, Bell, ChevronDown } from "@mynaui/icons-react";
 import { Button } from "../../../button";
@@ -96,21 +96,14 @@ function RollingNumber({ value, reduce }: { value: number; reduce: boolean }) {
 }
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-type SubscribeState = { phase: "idle" | "done" } | { phase: "editing"; error: boolean };
-type SubscribeAction = { type: "edit" | "invalid" | "change" | "submit" | "close" };
-function subscribeTransition(state: SubscribeState, { type }: SubscribeAction): SubscribeState {
-  if (type === "close") return state.phase === "idle" ? state : { phase: "idle" };
-  if (type === "edit") return state.phase === "idle" ? { phase: "editing", error: false } : state;
-  if (state.phase !== "editing") return state;
-  return type === "submit" ? { phase: "done" } : type === "invalid" ? { phase: "editing", error: true } : state.error ? { phase: "editing", error: false } : state;
-}
+type SubscribeState = "idle" | "editing" | "done";
 
 /** One pill that becomes a field, then a confirmation. The shell morphs its width; the content swaps a beat later inside it. */
 function SubscribeControl({ reduce }: { reduce: boolean }) {
   const inputId = useId();
-  const [subscribe, send] = useReducer(subscribeTransition, { phase: "idle" });
-  const state = subscribe.phase, error = subscribe.phase === "editing" && subscribe.error;
+  const [state, setState] = useState<SubscribeState>("idle");
   const [email, setEmail] = useState("");
+  const [error, setError] = useState(false);
   const [width, setWidth] = useState<number | null>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -134,20 +127,21 @@ function SubscribeControl({ reduce }: { reduce: boolean }) {
     target?.focus({ preventScroll: true });
   }, [state]);
 
-  function go(event: SubscribeAction, focus = true) { focusNext.current = focus; send(event); }
+  function go(next: SubscribeState, focus = true) { focusNext.current = focus; setState(next); }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!emailPattern.test(email.trim())) {
-      send({ type: "invalid" });
+      setError(true);
       if (!reduce && shakeScope.current) animate(shakeScope.current, { x: [0, -6, 5, -3, 2, 0] }, { duration: motionTokens.duration.considered, ease: [...motionTokens.ease.standard] });
       inputRef.current?.focus();
       return;
     }
-    go({ type: "submit" });
+    setError(false);
+    go("done");
   }
-  function onKeyDown(event: KeyboardEvent<HTMLFormElement>) { if (event.key === "Escape") go({ type: "close" }); }
-  function onBlur(event: FocusEvent<HTMLFormElement>) { if (!event.currentTarget.contains(event.relatedTarget) && !email.trim()) go({ type: "close" }, false); }
-  function undo() { setEmail(""); go({ type: "close" }); }
+  function onKeyDown(event: KeyboardEvent<HTMLFormElement>) { if (event.key === "Escape") { setError(false); go("idle"); } }
+  function onBlur(event: FocusEvent<HTMLFormElement>) { if (!event.currentTarget.contains(event.relatedTarget) && !email.trim()) { setError(false); go("idle", false); } }
+  function undo() { setEmail(""); go("idle"); }
 
   const swap: Transition = reduce ? { duration: motionTokens.duration.instant } : { opacity: { duration: motionTokens.duration.fast, delay: 0.05 }, filter: { duration: motionTokens.duration.fast, delay: 0.05 }, scale: { ...motionTokens.spring.morph, delay: 0.03 } };
   const leave = { opacity: 0, scale: 0.96, filter: blurSubtle, transition: { duration: motionTokens.duration.instant } };
@@ -160,11 +154,11 @@ function SubscribeControl({ reduce }: { reduce: boolean }) {
           <AnimatePresence mode="popLayout" initial={false}>
             {/* uix: idle, it's the app's own secondary button */}
             {state === "idle" && <motion.div key="idle" className={styles.subscribeIdle} initial={{ opacity: 0, scale: 0.96, filter: blurSubtle }} animate={{ opacity: 1, scale: 1, filter: none }} exit={leave} transition={swap}>
-              <Button ref={idleRef} variant="secondary" size="sm" icon={<Bell size={14} aria-hidden="true" />} onClick={() => go({ type: "edit" })}>Subscribe</Button>
+              <Button ref={idleRef} variant="secondary" size="sm" icon={<Bell size={14} aria-hidden="true" />} onClick={() => go("editing")}>Subscribe</Button>
             </motion.div>}
             {state === "editing" && <motion.form key="form" className={styles.subscribeForm} noValidate onSubmit={submit} onKeyDown={onKeyDown} onBlur={onBlur} initial={{ opacity: 0, scale: 0.96, filter: blurSubtle }} animate={{ opacity: 1, scale: 1, filter: none }} exit={leave} transition={swap}>
               <label className={styles.srOnly} htmlFor={inputId}>Email address</label>
-              <input ref={inputRef} id={inputId} type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" value={email} aria-invalid={error || undefined} onChange={(event) => { setEmail(event.target.value); send({ type: "change" }); }} />
+              <input ref={inputRef} id={inputId} type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" value={email} aria-invalid={error || undefined} onChange={(event) => { setEmail(event.target.value); if (error) setError(false); }} />
               <button type="submit" className={styles.subscribeSubmit} aria-label="Subscribe to release notes"><ArrowRight size={14} /></button>
             </motion.form>}
             {state === "done" && <motion.div key="done" className={styles.subscribeDone} initial={{ opacity: 0, scale: 0.96, filter: blurSubtle }} animate={{ opacity: 1, scale: 1, filter: none }} exit={leave} transition={swap}>
