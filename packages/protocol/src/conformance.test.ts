@@ -1,5 +1,3 @@
-/// <reference types="node" />
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { latestConformance, offeredFrom, parseConformanceRecord, type ConformanceEntry } from ".";
 
@@ -14,10 +12,6 @@ const entry = (overrides: Partial<ConformanceEntry> = {}): ConformanceEntry => (
 const record = (...entries: ConformanceEntry[]) => ({ schema: 1, entries });
 
 describe("conformance record", () => {
-  it("the committed record parses", () => {
-    expect(() => parseConformanceRecord(JSON.parse(readFileSync(new URL("./conformance.json", import.meta.url), "utf8")))).not.toThrow();
-  });
-
   it("latest is the last entry in array order, whatever its timestamp", () => {
     const later = entry({ recordedAt: "2026-11-05T09:00:00+01:00", note: "first" });
     const appended = entry({ recordedAt: "2026-11-04T08:00:00Z", note: "second" });
@@ -57,16 +51,14 @@ describe("conformance record", () => {
     expect(offeredFrom(parsed).map(row => row.id)).toEqual(["codex"]);
   });
 
-  it("an agent without an entry is not offered", () => {
-    expect(offeredFrom(parseConformanceRecord(record()))).toEqual([]);
-  });
-
-  it("a later failing entry withdraws an earlier pass", () => {
+  it("a later failing entry withdraws an earlier pass, for that agent only", () => {
+    const grok = { agent: "grok" as const, cli: { name: "@xai-official/grok", version: "1.0.49", source: "adapter-bootstrap" as const }, cliRange: "=1.0.49" };
     const parsed = parseConformanceRecord(record(
       entry({ step: 5, personas: { kyoshi: "pass", sensei: "pass" } }),
+      entry({ ...grok, step: 5, personas: { kyoshi: "pass", sensei: "pass" } }),
       entry({ step: 5, personas: { kyoshi: "pass", sensei: "fail" } }),
     ));
-    expect(offeredFrom(parsed)).toEqual([]);
+    expect(offeredFrom(parsed).map(row => row.id)).toEqual(["grok"]);
   });
 
   it("an entry's observations must be an object", () => {

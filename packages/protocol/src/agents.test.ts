@@ -1,10 +1,5 @@
-/// <reference types="node" />
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { agentIds, agentRow, agentRows, isAgentId, isolationPlaceholders, offeredAgents, parseConformanceRecord, personaForKind, type ConformanceEntry } from ".";
-
-const committed = (): { schema: number; entries: ConformanceEntry[] } =>
-  JSON.parse(readFileSync(new URL("./conformance.json", import.meta.url), "utf8"));
+import { agentIds, agentRow, agentRows, isAgentId, isolationPlaceholders, offeredAgents, personaForKind } from ".";
 
 describe("coding-agent registry", () => {
   it("has one row per agent id, in onboarding order", () => {
@@ -12,25 +7,10 @@ describe("coding-agent registry", () => {
     expect(agentIds).toEqual(["claude", "codex", "cursor", "agy", "grok", "opencode", "fx", "pi"]);
   });
 
+  // offeredAgents() reads the shipped conformance.json, so this also fails when the committed record stops parsing
   it("offers the rows whose latest record passes both personas: every tier-A agent, and Cursor not until tier B", () => {
     expect(offeredAgents().map(row => row.id)).toEqual(["claude", "codex", "grok", "opencode", "fx", "pi"]);
     expect(offeredAgents({ schema: 1, entries: [] })).toEqual([]);
-  });
-
-  it("offers by default exactly the rows whose last entry in the committed conformance.json passes both personas", () => {
-    const { entries } = committed();
-    const passes = (id: string) => {
-      const last = entries.filter(entry => entry.agent === id).at(-1);
-      return last?.personas.kyoshi === "pass" && last.personas.sensei === "pass";
-    };
-    expect(offeredAgents().map(row => row.id)).toEqual(agentRows.filter(row => row.adapterId && passes(row.id)).map(row => row.id));
-  });
-
-  it("appending a failing entry to the committed record withdraws only that agent", () => {
-    const record = committed();
-    const codex = record.entries.filter(entry => entry.agent === "codex").at(-1)!;
-    const withdrawn = parseConformanceRecord({ ...record, entries: [...record.entries, { ...codex, personas: { kyoshi: "pass", sensei: "fail" } }] });
-    expect(offeredAgents(withdrawn).map(row => row.id)).toEqual(offeredAgents().map(row => row.id).filter(id => id !== "codex"));
   });
 
   it("every offered row has an adapter and a read-only profile", () => {

@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
-import { courseContent, ensureCourseContent, readIntroduction } from "./course-content";
+import { courseContent, ensureCourseContent, readIntroduction } from "./index";
 
 it("creates a course README and chapter/lesson INTRO files without replacing authored MDX", () => {
   const root = mkdtempSync(resolve(tmpdir(), "dojo-intros-"));

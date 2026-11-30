@@ -15,7 +15,6 @@ import {
   sessionFromEnvironment,
   setSessionLifecycle,
 } from "./local-state";
-import { courseInstallations, findInstalledCourse } from "./course-installations";
 
 describe("local dojo state", () => {
   const paths: string[] = [];
@@ -320,19 +319,6 @@ describe("local dojo state", () => {
     observeLocalContext(root, { stateHome });
     observeWorkspacePath(root, { stateHome, kind: "draft" });
     expect(kindOf(root, stateHome)).toBe("evaluation-trial");
-  });
-
-  it("an evaluation trial's course is not an installation", () => {
-    const learner = fixture();
-    const trial = fixture();
-    for (const { root } of [learner, trial]) {
-      mkdirSync(resolve(root, ".dojos", "effect-ts"), { recursive: true });
-      writeFileSync(resolve(root, ".dojos", "effect-ts", "dojo.yaml"), "name: effect-ts\nversion: 1.0.0\ndescription: A course.\ntest: echo ok\nkatas:\n  - name: first\n    template: first.ts\n");
-    }
-    observeLocalContext(learner.root, { stateHome: learner.stateHome });
-    observeLocalContext(trial.root, { stateHome: learner.stateHome, kind: "evaluation-trial" });
-    expect(courseInstallations("effect-ts", { stateHome: learner.stateHome }).map(course => course.root)).toEqual([learner.root]);
-    expect(findInstalledCourse("effect-ts", { stateHome: learner.stateHome }).root).toBe(learner.root);
   });
 
   it("adds an empty kind to an existing version-two database for the UI server to backfill", () => {

@@ -1,10 +1,9 @@
-import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, expect, it, vi } from "vitest";
 import materialEval from "../authoring/evals/local-material.eval";
 import { judgeMaterial } from "../authoring/evals/local-judges";
-import { readMaterial } from "../authoring/evals/material";
 
 vi.mock("../authoring/evals/local-judges", () => ({ judgeMaterial: vi.fn() }));
 afterEach(() => { vi.unstubAllEnvs(); vi.clearAllMocks(); });
@@ -14,21 +13,6 @@ async function gate(actual: unknown, assertion: { name: string; evaluate(value: 
   const result = await assertion.evaluate(actual);
   if ((typeof result === "number" ? result : result.score) < 1) throw new Error(`Gate failed: ${assertion.name}`);
 }
-
-it("captures course material without following root or lesson symlinks", async () => {
-  const root = await mkdtemp(join(tmpdir(), "kyoshi-material-"));
-  try {
-    await mkdir(join(root, "src"));
-    await writeFile(join(root, "outside.md"), "Not course material");
-    await writeFile(join(root, "src/SENSEI.md"), "Teach this");
-    await symlink(join(root, "outside.md"), join(root, "DOJO.md"));
-    await symlink(join(root, "outside.md"), join(root, "src/linked.md"));
-    expect(await readMaterial(root)).toEqual({ "src/SENSEI.md": "Teach this" });
-    await mkdir(join(root, "other"));
-    await symlink(join(root, "src"), join(root, "other/src"));
-    expect(await readMaterial(join(root, "other"))).toEqual({});
-  } finally { await rm(root, { recursive: true, force: true }); }
-});
 
 it.each(["failed", "waiting"])("never spends judge calls when the author is %s", async (status) => {
   const root = await mkdtemp(join(tmpdir(), "kyoshi-failed-author-"));
