@@ -1,5 +1,5 @@
 import { useContentPreferences } from "../lib/content-preferences";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useReducer, useRef } from "react";
 import type * as Monaco from "modern-monaco/editor-core";
 import { editorLineHeight, useEditorScheme, useUiPreferences } from "../lib/ui-preferences";
 import type { CodeHighlight } from "../lib/code-highlight";
@@ -20,6 +20,13 @@ export type CodeEditorProps = {
   highlight?: CodeHighlight & { nonce: number };
 };
 type MonacoEditor = Monaco.editor.IStandaloneCodeEditor;
+type Load = { status: "loading" } | { status: "ready"; editor: MonacoEditor; monaco: typeof Monaco } | { status: "failed"; message: string };
+type LoadEvent = { type: "start" } | { type: "ready"; editor: MonacoEditor; monaco: typeof Monaco } | { type: "fail"; message: string };
+function loadTransition(state: Load, event: LoadEvent): Load {
+  if (event.type === "start") return state.status === "loading" ? state : { status: "loading" };
+  if (state.status !== "loading") return state;
+  return event.type === "ready" ? { status: "ready", editor: event.editor, monaco: event.monaco } : { status: "failed", message: event.message };
+}
 
 /** A lesson/API boundary owns one editor; its file models never escape that workspace. */
 export function CodeEditor(props: CodeEditorProps) {
@@ -30,8 +37,8 @@ function FileEditor(props: CodeEditorProps) {
   const container = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
   latest.current = props;
-  const [instance, setInstance] = useState<{ editor: MonacoEditor; monaco: typeof Monaco }>();
-  const [error, setError] = useState<string>();
+  const [load, send] = useReducer(loadTransition, { status: "loading" });
+  const instance = load.status === "ready" ? load : undefined;
   // The person's editor size (Brief → Typography); a change resizes the open editor in place
   const { editorSize } = useUiPreferences();
   const { code: display } = useContentPreferences();
@@ -57,8 +64,7 @@ function FileEditor(props: CodeEditorProps) {
   useEffect(() => {
     let cancelled = false;
     let dispose: (() => void) | undefined;
-    setInstance(undefined);
-    setError(undefined);
+    send({ type: "start" });
     // Monaco's start takes the main thread for ~150 ms; it waits until the page's view transition has finished
     afterViewTransition().then(preloadEditor).then((monaco) => {
       if (cancelled || !container.current) return;
@@ -147,7 +153,7 @@ function FileEditor(props: CodeEditorProps) {
       const scrolls = editor.onDidScrollChange(() => { fade(); tokenizeVisible(); });
       const sizes = editor.onDidContentSizeChange(fade);
       fade();
-      setInstance({ editor, monaco });
+      send({ type: "ready", editor, monaco });
       // Monaco measures the font when it starts; Iosevka may arrive later, so measure again once it is in
       void document.fonts.ready.then(() => { if (!cancelled) monaco.editor.remeasureFonts(); });
       dispose = () => {
@@ -156,7 +162,7 @@ function FileEditor(props: CodeEditorProps) {
         for (const file of files.current.values()) file.model.dispose();
         files.current.clear(); overlay.remove();
       };
-    }).catch((cause) => { if (!cancelled) setError(cause instanceof Error ? cause.message : String(cause)); });
+    }).catch((cause) => { if (!cancelled) send({ type: "fail", message: cause instanceof Error ? cause.message : String(cause) }); });
     return () => { cancelled = true; dispose?.(); };
   }, []);
 
@@ -241,8 +247,8 @@ function FileEditor(props: CodeEditorProps) {
 
   return <div className="ui-ed__code" data-file-path={filePath}>
     <div ref={container} className="ui-ed__monaco" />
-    {error ? <div role="alert" className="ui-ed__state">Editor could not load: {error}</div>
-      : !instance && <>
+    {load.status === "failed" ? <div role="alert" className="ui-ed__state">Editor could not load: {load.message}</div>
+      : load.status === "loading" && <>
         {/* The file as text until Monaco takes over, at the editor's own size */}
         <pre aria-hidden="true" className="ui-ed__placeholder" style={{ fontSize: editorSize, lineHeight: `${editorLineHeight(editorSize)}px` }}>{code}</pre>
         <div role="status" className="sr-only">Loading editor…</div>

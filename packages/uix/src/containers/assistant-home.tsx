@@ -8,7 +8,7 @@ export { ChatStyles } from "../components/chat-message";
  * Sits in the affectUI App Shell; icons from the Hugeicons free set.
  */
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type RefObject } from "react";
 import { ComposerPicker, ComposerSurface } from "../components/composer";
 import { ModelPicker } from "../components/model-picker";
 import type { ThinkingStep } from "../components/thinking-state";
@@ -285,6 +285,14 @@ const pluginList = [
   { label: "Image generation", description: "Create images from a prompt", icon: Image01Icon },
 ];
 
+type Submission = { status: "idle" | "sending" } | { status: "failed"; message: string };
+type SubmissionEvent = { type: "send" | "sent" } | { type: "fail"; message: string };
+function submissionTransition(state: Submission, event: SubmissionEvent): Submission {
+  if (event.type === "send") return state.status === "sending" ? state : { status: "sending" };
+  if (state.status !== "sending") return state;
+  return event.type === "fail" ? { status: "failed", message: event.message } : { status: "idle" };
+}
+
 /**
  * Chat input: white card in a gray tray, the tray holds the folder and app shortcuts.
  * Used by the Pages templates and production; hosts can own drafts and model selection.
@@ -363,8 +371,8 @@ export function Composer({
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const files = controlledFiles ?? selectedFiles;
   const setFiles = onFilesChange ?? setSelectedFiles;
-  const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string>();
+  const [submission, send] = useReducer(submissionTransition, { status: "idle" });
+  const submitting = submission.status === "sending", submitError = submission.status === "failed" ? submission.message : undefined;
   const [recording, setRecording] = useState(false);
   const toggleIn = (list: string[], item: string) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 
@@ -381,15 +389,15 @@ export function Composer({
 
   const submit = async () => {
     if ((!text.trim() && !files.length) || submitting || (busy && !queueing)) return;
-    setSubmitting(true);
-    setSubmitError(undefined);
+    send({ type: "send" });
     try {
       await onSend?.(text.trim(), files);
       setText("");
       setFiles([]);
+      send({ type: "sent" });
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "The message could not be sent. Try again.");
-    } finally { setSubmitting(false); }
+      send({ type: "fail", message: error instanceof Error ? error.message : "The message could not be sent. Try again." });
+    }
   };
 
   return <ComposerSurface value={text} onValueChange={setText} onSend={submit} busy={busy}
