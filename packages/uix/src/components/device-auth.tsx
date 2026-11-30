@@ -1,6 +1,6 @@
 'use client'
 import { ArrowLeftRight } from 'lucide-react'
-import { useState } from 'react'
+import { useReducer, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Icon } from './app-shell'
 import { Avatar } from './arc/avatar/avatar'
@@ -46,6 +46,11 @@ const codeLength = 8
 /** Its alphabet leaves out what reads alike (0 and O, 1 and I): a code with one of them was mistyped */
 const notInCodes = /[01IO]/
 
+type Stage = 'enter' | 'confirm' | 'approved' | 'denied'
+const advance = (stage: Stage, event: 'confirm' | 'approve' | 'deny'): Stage =>
+    stage === 'enter' ? (event === 'confirm' ? 'confirm' : stage)
+        : stage === 'confirm' && event !== 'confirm' ? (event === 'approve' ? 'approved' : 'denied') : stage
+
 export default function DeviceAuth({ userCode, status = 'pending', user }: {
     /** From the link the CLI opened (?user_code=) */
     userCode?: string
@@ -54,12 +59,11 @@ export default function DeviceAuth({ userCode, status = 'pending', user }: {
 }) {
     const [code, setCode] = useState((userCode ?? '').replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, codeLength))
     const [error, setError] = useState<string>()
-    const [confirmed, setConfirmed] = useState(Boolean(userCode))
-    const [state, setState] = useState(status)
+    const [stage, send] = useReducer(advance, status !== 'pending' ? status : userCode ? 'confirm' : 'enter')
 
-    if (state !== 'pending') return <DeviceDone approved={state === 'approved'} user={user} />
+    if (stage === 'approved' || stage === 'denied') return <DeviceDone approved={stage === 'approved'} user={user} />
 
-    if (!confirmed) {
+    if (stage === 'enter') {
         return (
             <AuthCard
                 title="Authenticate device"
@@ -69,7 +73,7 @@ export default function DeviceAuth({ userCode, status = 'pending', user }: {
                         event.preventDefault()
                         if (code.length < codeLength) setError(`Enter all ${codeLength} characters shown in your terminal.`)
                         else if (notInCodes.test(code)) setError("That code doesn't exist. Check your terminal and try again.")
-                        else step(() => setConfirmed(true), 'swap')
+                        else step(() => send('confirm'), 'swap')
                     }}
                     className="space-y-5">
                     <div className="ui-auth-email space-y-2">
@@ -112,12 +116,12 @@ export default function DeviceAuth({ userCode, status = 'pending', user }: {
                 <Button
                     variant="secondary"
                     className="w-full"
-                    onClick={() => step(() => setState('denied'), 'done')}>
+                    onClick={() => step(() => send('deny'), 'done')}>
                     Deny
                 </Button>
                 <Button
                     className="w-full"
-                    onClick={() => step(() => setState('approved'), 'done')}>
+                    onClick={() => step(() => send('approve'), 'done')}>
                     Approve
                 </Button>
             </div>
