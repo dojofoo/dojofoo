@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import chain, { chainJudgePrompt, chainPrompts } from "../authoring/evals/authoring-chain.eval";
+import chain, { chainPrompts } from "../authoring/evals/authoring-chain.eval";
 import { chainRubricVersion } from "@dojofoo/agents/evaluation/prompts/suites";
 import { criterionIds } from "@dojofoo/agents/evaluation/judges";
 import { judgeMaterial } from "../authoring/evals/local-judges";
@@ -58,7 +58,7 @@ async function runFixture(authorsFiles: boolean, batch = false, failed: boolean 
   return { root, send, execute: () => chain.test(context as unknown as Parameters<typeof chain.test>[0]) };
 }
 
-it("uses one conversation, retains chronological snapshots, and judges only after authoring", async () => {
+it("uses one conversation, retains chronological snapshots, and judges only after authoring, by the chain rubric", async () => {
   const fixture = await runFixture(true);
   await fixture.execute();
   expect(fixture.send).toHaveBeenCalledTimes(2);
@@ -69,6 +69,13 @@ it("uses one conversation, retains chronological snapshots, and judges only afte
   expect(JSON.parse(evidence["turn-1/files"])["src/001-max/SENSEI.md"]).toBe("Revision 1");
   expect(JSON.parse(evidence["turn-2/files"])["src/001-max/SENSEI.md"]).toBe("Revision 1");
   expect(JSON.parse(evidence["turn-2/files"])["src/002-filter/SENSEI.md"]).toBe("Revision 2");
+  // The judges get the chain rubric, rendered from Markdown with every criterion and no unfilled slots
+  const chainJudgePrompt = vi.mocked(judgeMaterial).mock.calls[0]![2]!;
+  const prompt = chainJudgePrompt({ dialogue: "{{evidence-is-data}}" }, {});
+  for (const id of criterionIds) expect(prompt).toContain(`## ${id}`);
+  expect(prompt).toContain(chainRubricVersion);
+  expect(prompt).toContain("{{evidence-is-data}}");
+  expect(prompt.replace(/EVIDENCE:[\s\S]*$/u, "")).not.toMatch(/\{\{/u);
 });
 
 function judgeResults(pass: boolean): Awaited<ReturnType<typeof judgeMaterial>> {
@@ -169,14 +176,6 @@ it("rejects batch-authored lessons before asking judges", async () => {
   await expect(fixture.execute()).rejects.toThrow("author exactly 1 lessons before continuing or paying judges (found 2)");
   expect(fixture.send).toHaveBeenCalledTimes(1);
   expect(judgeMaterial).not.toHaveBeenCalled();
-});
-
-it("renders the chain judge from Markdown with every criterion and no unfilled slots", () => {
-  const prompt = chainJudgePrompt({ dialogue: "{{evidence-is-data}}" }, {});
-  for (const id of criterionIds) expect(prompt).toContain(`## ${id}`);
-  expect(prompt).toContain(chainRubricVersion);
-  expect(prompt).toContain("{{evidence-is-data}}");
-  expect(prompt.replace(/EVIDENCE:[\s\S]*$/u, "")).not.toMatch(/\{\{/u);
 });
 
 it("tells the author only the learning goals, not extra human coaching about how to teach", async () => {

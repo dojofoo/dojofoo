@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
-import { courseFileFilter } from "./publication";
+import { courseFileFilter } from "./index";
 
 function course() {
   const root = mkdtempSync(resolve(tmpdir(), "dojo-ignore-"));
