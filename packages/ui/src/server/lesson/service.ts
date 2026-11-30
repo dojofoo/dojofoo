@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { courseTitle } from "@dojofoo/config/course-installations";
+import { touchCourseRun } from "@dojofoo/config/local-state";
 import { prepareWorkspace } from "@dojofoo/config/project-preparation";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
@@ -298,7 +299,8 @@ export function markLessonIntroduced(root: string, courseId: string, lessonId: s
   writeDojoRc(root, rc);
 }
 
-/** `progress[courseId].lastActive` always; `currentKata` only for the CLI's current course (D30). */
+/** `progress[courseId].lastActive` always; `currentKata` only for the CLI's current course (D30). A save or a move on is
+ *  progress, so the course moves to the top of the library. */
 function markActive(root: string, courseId: string, lessonId: string): void {
   const rc = readDojoRc(root);
   if (rc.currentDojo === courseId) rc.currentKata = lessonId;
@@ -306,6 +308,7 @@ function markActive(root: string, courseId: string, lessonId: string): void {
   rc.progress[courseId] ??= { completed: [], lastActive: null };
   rc.progress[courseId].lastActive = lessonId;
   writeDojoRc(root, rc);
+  touchCourseRun(root, courseId);
 }
 
 /** A save, a guard restore or a navigation makes the stored check result stale. */

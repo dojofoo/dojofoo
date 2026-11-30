@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { dojoDir, readCourseManifest, readDojoRc, type DojoManifest, readIntroduction, type CourseIntroduction } from "@dojofoo/config";
+import { touchCourseRun } from "@dojofoo/config/local-state";
 
 export type InteractiveStep =
   | { id: string; type: "complete"; title: string }
@@ -122,7 +123,7 @@ export function answerInteractiveQuestion(root: string, answer: string, requeste
       progress.unlockedLessons = Math.max(progress.unlockedLessons ?? 0, (progress.lesson ?? 0) + 1);
     }
   }
-  state.courses[dojo] = progress; writeState(root, state);
+  state.courses[dojo] = progress; writeState(root, state); touchCourseRun(root, dojo);
   return getInteractiveLesson(root, dojo);
 }
 
@@ -151,7 +152,7 @@ export function advanceInteractiveLesson(root: string, requestedDojo?: string): 
       if (lessonIndex === curriculum.lessons.length - 1) progress.completed = true;
     }
   }
-  state.courses[dojo] = progress; writeState(root, state);
+  state.courses[dojo] = progress; writeState(root, state); touchCourseRun(root, dojo);
   return getInteractiveLesson(root, dojo);
 }
 

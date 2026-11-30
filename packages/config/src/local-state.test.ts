@@ -14,6 +14,7 @@ import {
   recordDojoLifecycle,
   sessionFromEnvironment,
   setSessionLifecycle,
+  touchCourseRun,
 } from "./local-state";
 
 describe("local dojo state", () => {
@@ -172,6 +173,19 @@ describe("local dojo state", () => {
     currentDojo: "effect-ts", currentKata: "001-hello-effect", editor: null,
     progress: { "effect-ts": { completed, lastActive: "001-hello-effect" } },
   }));
+
+  it("opening a course leaves its run's last seen time alone; progress moves it", () => {
+    const { root, stateHome } = fixture();
+    mkdirSync(resolve(root, ".dojos", "effect-ts"), { recursive: true });
+    writeFileSync(resolve(root, ".dojos", "effect-ts", "dojo.yaml"), "name: effect-ts\nversion: 1.0.0\ndescription: A course.\ntest: echo ok\nkatas:\n  - name: 001-hello-effect\n    template: 001/kata.ts\n");
+    const { runId } = observeCourseRun(root, "effect-ts", { stateHome, now: 100 });
+
+    observeCourseRun(root, "effect-ts", { stateHome, now: 200 });
+    expect(listDojoRuns({ stateHome })).toEqual([expect.objectContaining({ id: runId, lastSeenAt: 100 })]);
+
+    touchCourseRun(root, "effect-ts", { stateHome, now: 300 });
+    expect(listDojoRuns({ stateHome })).toEqual([expect.objectContaining({ id: runId, lastSeenAt: 300 })]);
+  });
 
   it("finishes a run once: repeated checks and finishes, and looking at the course, leave it as it was", () => {
     const { root, stateHome } = fixture();
