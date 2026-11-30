@@ -42,12 +42,10 @@ brand SVG together with the existing website/local copies during migration.
 Use Tailwind radius tokens for surfaces. Custom CSS radii use `--squircle-factor`;
 `all: unset` must restore `corner-shape: inherit`. Hover/selected edge layers inherit
 their surface's radius. Circles/pills use `rounded-full` or explicit `corner-shape: round`.
-- `archive/`: preserved animated controls, particles and sound. Original AffectUI
-  screen examples remain under **Archive** in Storybook, not the product page list.
 
 `pnpm --filter @dojofoo/uix storybook` serves <https://ui.dojofoo.td> through Portless.
-Storybook contains seven product pages under **Pages**, plus Templates, Components
-and Archive. Materials is deliberately absent. Page data, chat replies and eval
+Storybook contains seven product pages under **Pages**, plus Templates and
+Components. Materials is deliberately absent. Page data, chat replies and eval
 results are previews, not a live server or paid inference.
 
 Components are grouped into Atoms, Molecules and Organisms. The Editor organism's
