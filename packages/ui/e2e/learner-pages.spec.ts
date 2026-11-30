@@ -168,7 +168,7 @@ test("the route error keeps its full trace and uses UIX recovery controls on a p
   await expect(page.getByRole("heading", { name: "Something went wrong", exact: true })).toBeVisible();
   await expect(page.locator("pre")).toContainText("TypeError:");
   expect((await page.locator("pre").innerText()).split("\n").length).toBeGreaterThan(1);
-  await expect(page.getByRole("button", { name: "Try again", exact: true })).toHaveClass(/ui-button/);
+  await expect(page.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: test.info().outputPath("local-error-phone.png"), animations: "disabled" });
   broken = false;

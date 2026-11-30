@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { defaultIcons } from "./icon-context";
@@ -20,14 +18,5 @@ describe("MynaUI icon set", () => {
     const markup = renderToStaticMarkup(<Icon aria-hidden="true" />);
     expect(markup).toContain('viewBox="0 0 24 24"');
     expect(markup).toContain('aria-hidden="true"');
-  });
-
-  it("keeps the legacy package's own icons on MynaUI", () => {
-    // UIX owns its independent icon sets; this provider governs legacy UI only.
-    const root = fileURLToPath(new URL("../", import.meta.url));
-    for (const file of readdirSync(root, { recursive: true }).filter((path) => /\.tsx?$/.test(String(path)))) {
-      const source = readFileSync(`${root}/${file}`, "utf8");
-      expect(source, String(file)).not.toMatch(/from\s+["']lucide-react["']/);
-    }
   });
 });

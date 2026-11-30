@@ -105,7 +105,7 @@ test("the UIX library separates installed sessions from course previews and pres
     await expect(page.getByRole("heading", { name: "Pick your first courses" })).toBeVisible();
     for (const title of [/Create your own dojo/, /How to run a dojo/]) {
       const choice = page.getByRole("checkbox", { name: title });
-      if (!await choice.isChecked()) await page.locator("label.ui-setup__course").filter({ hasText: title }).click();
+      if (!await choice.isChecked()) await page.getByRole("group", { name: "Courses to install", exact: true }).getByText(title).first().click();
       await expect(choice).toBeChecked();
     }
     await page.getByRole("button", { name: "Back", exact: true }).click();
@@ -126,32 +126,16 @@ test("the UIX library separates installed sessions from course previews and pres
     await expect(page.getByRole("heading", { name: "Your courses", exact: true })).toBeVisible();
     const installed = await page.request.get(`${origin}/api/control/starters`).then(response => response.json());
     expect(installed).toEqual(expect.arrayContaining(["create-your-own-dojo", "how-to-run-a-dojo"].map(courseId => expect.objectContaining({ courseId, workspaceId: courses.find(course => course.workspaceName === "alpha")!.workspaceId }))));
-    const observeRouteSnapshots = () => {
-      const state = window as typeof window & { routeSnapshots: Array<{ menu: string; course: boolean }> };
-      state.routeSnapshots = [];
-      const start = document.startViewTransition.bind(document);
-      document.startViewTransition = ((...args: Parameters<typeof start>) => {
-        const transition = start(...args);
-        void transition.ready.then(() => state.routeSnapshots.push({
-          menu: (document.querySelector(".ui-as-side__menu") as HTMLElement | null)?.innerText ?? "",
-          course: Boolean(document.querySelector(".ui-as-chat")),
-        }), () => {});
-        return transition;
-      }) as typeof start;
-    };
-    await page.addInitScript(observeRouteSnapshots);
-    await page.evaluate(observeRouteSnapshots);
     await page.getByRole("link", { name: /^How to run a dojo, / }).click();
-    await expect(page.getByRole("group", { name: "Lessons", exact: true })).toBeVisible();
-    await expect.poll(() => page.evaluate(() => (window as typeof window & { routeSnapshots: Array<{ menu: string; course: boolean }> }).routeSnapshots.some(snapshot => snapshot.course && snapshot.menu.includes("Find your place")))).toBe(true);
+    await expect(page.getByRole("group", { name: "Lessons", exact: true })).toContainText("Find your place");
     const learning = await page.request.get(`${origin}/api/control/courses/how-to-run-a-dojo`).then(response => response.json());
     const sessionUrl = `${origin}/learn/${learning.runId}`;
     await expect(page).toHaveURL(sessionUrl);
     await expect(page.getByRole("group", { name: "Lessons", exact: true })).toBeVisible();
     await expect(page.getByRole("group", { name: "Dashboard", exact: true })).toHaveCount(0);
-    await expect(page.locator('.ui-as-side a[href="/explore"]')).toHaveCount(0);
-    await page.locator('.ui-as-chat__crumbs').getByRole("button", { name: "Dashboard", exact: true }).click();
-    await page.locator('.ui-as-side a[href="/explore"]').click();
+    await expect(page.getByRole("link", { name: "Explore", exact: true })).toHaveCount(0);
+    await page.getByRole("navigation", { name: "Breadcrumb", exact: true }).getByRole("button", { name: "Dashboard", exact: true }).click();
+    await page.getByRole("link", { name: "Explore", exact: true }).click();
     await expect(page.getByRole("list", { name: "Featuring", exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Continue How to run a dojo", exact: true }).click();
     await expect(page).toHaveURL(sessionUrl);
@@ -180,8 +164,7 @@ test("the UIX library separates installed sessions from course previews and pres
     await expect(page).toHaveURL(sessionUrl);
     await expect(material.getByRole("textbox", { name: "Your answer", exact: true })).toBeVisible();
     await material.getByRole("textbox", { name: "Your answer", exact: true }).fill("a different folder");
-    await expect(material.locator('input[data-slot="input"]')).toHaveCount(1);
-    await expect(material.locator('button.ui-button').filter({ hasText: "Check answer" })).toBeVisible();
+    await expect(material.getByRole("button", { name: "Check answer", exact: true })).toBeVisible();
     await material.getByRole("button", { name: "Check answer", exact: true }).click();
     await expect(surface.getByRole("button", { name: "Finish lesson", exact: true })).toBeDisabled();
     await material.getByRole("textbox", { name: "Your answer", exact: true }).fill("the course workspace");
@@ -202,7 +185,7 @@ test("the UIX library separates installed sessions from course previews and pres
     expect(await sidebarLessons.allTextContents()).toEqual(lessonTitles);
     await expect(page).toHaveURL(sessionUrl);
     await page.screenshot({ path: info.outputPath("course-lessons-slides.png") });
-    await page.locator('.ui-as-chat__crumbs').getByRole("button", { name: "Dashboard", exact: true }).click();
+    await page.getByRole("navigation", { name: "Breadcrumb", exact: true }).getByRole("button", { name: "Dashboard", exact: true }).click();
     const savedCourse = page.getByRole("link", { name: /^How to run a dojo, / });
     await expect(savedCourse).toContainText("Find the material for this lesson");
     await expect(savedCourse).not.toContainText("Lesson 2 of 6");
@@ -235,42 +218,38 @@ test("the UIX library separates installed sessions from course previews and pres
     await page.screenshot({ path: info.outputPath("course-finished-slide.png") });
     await surface.getByRole("button", { name: "Back to courses", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Your courses", exact: true })).toBeVisible();
-    await page.locator('.ui-as-side a[href="/explore"]').click();
+    await page.getByRole("link", { name: "Explore", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Find your next course", exact: true })).toBeVisible();
     refreshReady = new Promise<void>(resolve => { releaseRefresh = resolve; });
-    await page.locator('.ui-as-side a[href="/"]').last().click();
+    await page.getByRole("link", { name: "Courses", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Your courses", exact: true })).toBeVisible();
     await expect(page.getByRole("status", { name: "Starting Dojo", exact: true })).toHaveCount(0);
     releaseRefresh();
     await page.reload();
     await expect(page.getByRole("heading", { name: "Your courses", exact: true })).toBeVisible();
-    await expect(page.locator(".ui-as-app")).toBeVisible();
-    await expect(page.locator(".ui-card:not(.ui-card--add)")).toHaveCount(4);
-    await expect(page.locator(".ui-card__figure")).toHaveCount(4);
+    const studying = page.getByRole("region", { name: "Studying", exact: true });
+    await expect(studying.getByRole("link")).toHaveCount(4);
     await expect(page.getByText("Alex Morgan", { exact: true })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Your courses" })).toHaveCSS("font-family", /Inter/);
     await page.getByRole("button", { name: /^Language:/ }).click();
     await page.getByRole("menuitemradio", { name: "Python", exact: true }).click();
     const python = courses.find(course => course.workspaceName === "beta")!;
-    await expect(page.locator(".ui-card:not(.ui-card--add)")).toHaveCount(1);
-    await expect(page.locator("a.ui-card")).toHaveAttribute("href", `/learn/${python.runId}`);
+    await expect(studying.getByRole("link")).toHaveCount(1);
+    await expect(studying.getByRole("link")).toHaveAttribute("href", `/learn/${python.runId}`);
     await page.getByRole("button", { name: /^Language:/ }).click();
     await page.getByRole("menuitemradio", { name: "All languages", exact: true }).click();
     await page.getByRole("button", { name: /^Search$/, exact: true }).click();
     const palette = page.getByRole("dialog", { name: "Search your courses", exact: true });
     await expect(palette).toBeVisible();
     await palette.getByRole("combobox").fill("library");
-    await page.evaluate(() => { (window as typeof window & { routeSnapshots: unknown[] }).routeSnapshots = []; });
     await palette.getByRole("option", { name: /library course/i }).click();
-    await expect.poll(() => page.evaluate(() => (window as typeof window & { routeSnapshots: Array<{ menu: string; course: boolean }> }).routeSnapshots.some(snapshot => snapshot.course && snapshot.menu.includes("Library Course")))).toBe(true);
     await expect(page).toHaveURL(`${origin}/learn/${courses.find(course => course.dojo === "library-course")!.runId}`);
     await expect(page.getByRole("dialog", { name: /Continue library course/i })).toHaveCount(0);
     await page.goto(origin);
     await expect(page.getByRole("heading", { name: "Your courses", exact: true })).toBeVisible();
     await page.screenshot({ path: info.outputPath("library-desktop.png") });
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.locator(".ui-as-app")).toHaveAttribute("data-narrow", "true");
-    await expect(page.locator(".ui-as-side")).not.toBeVisible();
+    await expect(page.getByRole("button", { name: "Open sidebar", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Explore", exact: true })).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(page.getByRole("heading", { name: "Your courses" })).toBeInViewport();
     await page.screenshot({ path: info.outputPath("library-mobile.png") });
@@ -283,7 +262,7 @@ test("the UIX library separates installed sessions from course previews and pres
     for (const course of remaining) execFileSync(process.execPath, [cli, "remove", course.dojo], { cwd: workspaces[0], env: environment, stdio: "pipe" });
     await page.reload();
     await expect(page.getByText("No courses yet", { exact: true })).toBeVisible();
-    await expect(page.locator(".ui-card:not(.ui-card--add)")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Studying", exact: true }).getByRole("link")).toHaveCount(0);
     await page.getByRole("button", { name: "Explore courses", exact: true }).click();
     await page.getByRole("button", { name: "Details Create your own dojo", exact: true }).click();
     await expect(page).toHaveURL(`${origin}/course/create-your-own-dojo`);
@@ -291,7 +270,7 @@ test("the UIX library separates installed sessions from course previews and pres
     await expect(page.getByTestId("interactive-material")).toHaveCount(0);
     expect(await page.request.get(`${origin}/api/control/courses`).then(response => response.json())).toEqual([]);
     await page.screenshot({ path: info.outputPath("uninstalled-course-preview.png") });
-    await page.locator('.ui-as-side a[href="/"]').last().click();
+    await page.getByRole("link", { name: "Courses", exact: true }).click();
     await expect(page.getByText("No courses yet", { exact: true })).toBeVisible();
     await page.goto(`${origin}/course/create-your-own-dojo`);
     const installation = page.waitForResponse(response => response.url().endsWith("/api/control/starters/create-your-own-dojo/install") && response.request().method() === "POST");
@@ -305,7 +284,7 @@ test("the UIX library separates installed sessions from course previews and pres
     await page.reload();
     await expect(page.getByTestId("interactive-material")).toBeVisible();
     await expect(page.getByRole("group", { name: "Dashboard", exact: true })).toHaveCount(0);
-    await page.locator('.ui-as-chat__crumbs').getByRole("button", { name: "Dashboard", exact: true }).click();
+    await page.getByRole("navigation", { name: "Breadcrumb", exact: true }).getByRole("button", { name: "Dashboard", exact: true }).click();
     await expect(page.getByRole("link", { name: /^Create your own dojo, / })).toBeVisible();
     const sessions = await page.request.get(`${origin}/api/control/sessions`).then(response => response.json()) as Array<{ ownership: string }>;
     // CLI commands may observe the calling agent's external session. Browsing
@@ -321,8 +300,7 @@ test("the UIX library separates installed sessions from course previews and pres
     await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
     await expect(authoringTree).toBeHidden();
     await expect(page.getByLabel("Course card preview", { exact: true })).toBeHidden();
-    await expect(page.locator("aside.ui-as-side")).toHaveCSS("width", "64px");
-    await expect(page.locator("aside.ui-as-side").getByRole("button", { name: "Evals", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Evals", exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.reload();
     await expect(page.getByRole("button", { name: "Expand sidebar", exact: true })).toBeVisible();

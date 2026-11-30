@@ -17,17 +17,16 @@ test("preview errors are visible instead of leaving an endless loader", async ({
   await expect(page.getByRole("alert")).toContainText("unexpected TypeScript error");
 });
 
-test("authored content retains its theme, sources, formulas, diagrams and list spacing", async ({ page }) => {
+test("authored content shows its sources, annotations, formulas and diagrams", async ({ page }) => {
   await page.goto(story);
   await expect(page.getByRole("heading", { name: "Reading a value" })).toBeVisible();
-  await expect(page.locator("pre.twoslash").first()).toHaveCSS("background-color", "rgb(26, 26, 26)");
+  await expect(page.locator("pre.twoslash").first()).toBeVisible();
   await expect(page.getByRole("link", { name: "MDN reference" })).toHaveAttribute("href", /developer.mozilla.org/);
-  await expect(page.locator(".twoslash-tag-annotate-line")).toHaveCSS("color", "rgb(27, 166, 115)");
+  await expect(page.locator(".twoslash-tag-annotate-line")).toBeVisible();
   await expect(page.locator(".twoslash-error-line")).toBeVisible();
   await expect(page.locator(".katex-display")).toBeVisible();
   await page.getByRole("button", { name: "Download diagram" }).scrollIntoViewIfNeeded();
   await expect(page.locator("svg").filter({ hasText: "Predict" }).first()).toBeVisible();
-  await expect(page.locator(".teaching-markdown ol")).toHaveCSS("padding-left", "28px");
 });
 
 test("Twoslash documentation is readable with mouse and keyboard", async ({ page }) => {

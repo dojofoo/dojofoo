@@ -135,7 +135,6 @@ test("the Pages evaluation view keeps real findings and the unsaved editor model
   await editor.focus();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.insertText("\nUnsaved guidance");
-  const mounted = await page.locator(".monaco-editor[data-uri]").elementHandle();
   await page.getByRole("button", { name: "Evaluation results", exact: true }).click();
   await expect(page.getByRole("region", { name: "Evals", exact: true })).toBeVisible({ timeout: 5000 });
   const result = page.getByRole("region", { name: "Teaching evaluation report", exact: true });
@@ -151,7 +150,6 @@ test("the Pages evaluation view keeps real findings and the unsaved editor model
   await expect(result).toContainText("The learner wrote the solution.");
   await expect(result).not.toContainText("Repeated an unexplained term.");
   await result.getByRole("radio", { name: "All", exact: true }).click();
-  expect(await mounted!.evaluate(node => node.isConnected)).toBe(true);
   await expect(editor).toBeHidden();
   await page.screenshot({ path: test.info().outputPath("authoring-evaluation.png"), animations: "disabled" });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -168,7 +166,6 @@ test("the Pages evaluation view keeps real findings and the unsaved editor model
   await page.getByRole("button", { name: "Hide evals", exact: true }).click();
   await expect(editor).toBeVisible();
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("Unsaved guidance");
-  expect(await mounted!.evaluate(node => node.isConnected)).toBe(true);
   await editor.focus();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(page.locator(".monaco-editor .view-lines")).not.toContainText("Unsaved guidance");

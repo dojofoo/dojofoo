@@ -206,6 +206,8 @@ test("only the learner's own Check becomes a card, whatever check overlaps it, f
   const running = page.getByText("Running lesson checks…", { exact: true });
   // The Tests tab's state names the lesson's latest result, whoever ran the check
   const latest = (passed: number, total: number) => page.getByRole("img", { name: `${passed} of ${total} tests passed`, exact: true });
+  // The learner's own checks, as cards in the conversation
+  const cards = chat.getByText(/^\d+\/\d+ lesson checks passed$/);
 
   // Sensei's check overlaps the learner's: only the learner's becomes a card, and Check waits for it
   await check.click();
@@ -217,10 +219,11 @@ test("only the learner's own Check becomes a card, whatever check overlaps it, f
   await expect(latest(2, 3)).toBeVisible();
   await expect(running).toBeVisible();
   await expect(check).toBeDisabled();
-  await expect(chat).toHaveAttribute("data-host-event-count", "0");
+  await expect(cards).toHaveCount(0);
   completed("learner-1", 1, 3, checks[0]);
   await expect(latest(1, 3)).toBeVisible();
-  await expect(chat).toHaveAttribute("data-host-event-count", "1");
+  await expect(cards).toHaveText("1/3 lesson checks passed");
+  await expect(cards).toHaveCount(1);
   await expect(running).toHaveCount(0);
   await expect(check).toBeEnabled();
 
@@ -234,7 +237,7 @@ test("only the learner's own Check becomes a card, whatever check overlaps it, f
   started();
   completed("sensei-2", 0, 2);
   await expect(latest(0, 2)).toBeVisible();
-  await expect(chat).toHaveAttribute("data-host-event-count", "1");
+  await expect(cards).toHaveCount(1);
 
   // A Check whose socket drops stops running, says so, and can be pressed again
   await check.click();
@@ -244,7 +247,7 @@ test("only the learner's own Check becomes a card, whatever check overlaps it, f
   await expect(page.getByRole("alert").filter({ hasText: "The lesson connection closed before the check finished." })).toBeVisible();
   await expect(running).toHaveCount(0);
   await expect(check).toBeEnabled();
-  await expect(chat).toHaveAttribute("data-host-event-count", "1");
+  await expect(cards).toHaveCount(1);
 });
 
 test("leaving a lesson with unsaved code asks first, whether the learner or Sensei moves on", async ({ page, mountAgentChat, eve }) => {

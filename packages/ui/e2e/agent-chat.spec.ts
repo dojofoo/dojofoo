@@ -274,6 +274,8 @@ async function keepsDraft(page: import("@playwright/test").Page) {
   await expect(input).toBeEnabled({ timeout: 10_000 });
   await input.fill("A draft I typed");
   await noSessionInUrl(page);
-  await page.waitForTimeout(500);
+  // The render that follows the URL change has committed: loading the conversation again would have replaced the draft
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(input).toBeEnabled();
   await expect(input).toHaveValue("A draft I typed");
 }

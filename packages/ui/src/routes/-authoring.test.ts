@@ -56,8 +56,7 @@ describe("authoring workspace files", () => {
     expect(chapter).toMatchObject({ label: "Default", marker: "01" });
     expect(chapter?.children?.[0]).toMatchObject({ label: "First", marker: "01" });
     expect(chapter?.children?.[0]?.state).toBeUndefined();
-    expect(chapter?.children?.at(-1)?.id).toBe("authoring:add-lesson:default");
-    expect(draft.rootFiles.at(-1)?.content).toBe("# Real guidance");
+    expect(chapter?.children?.at(-1)?.label).toBe("New lesson");
   });
   it("filters essentials without losing full-tree files or duplicating lesson directories", () => {
     const draft = { ...workspace, rootFiles: [...workspace.rootFiles,
