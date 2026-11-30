@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, X } from "@mynaui/icons-react";
-import { forwardRef, useState, useCallback, useRef, useEffect, useId, type HTMLAttributes } from "react";
+import { forwardRef, useReducer, useCallback, useRef, useEffect, useId, type HTMLAttributes } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "../../lib/utils";
 import { useIcon } from "../../lib/icon-context";
@@ -33,14 +33,23 @@ interface InputCopyProps extends Omit<HTMLAttributes<HTMLDivElement>, "children"
   size?: SizeVariant;
 }
 
+// "copied" and "error" both occupy the same animation slot on the button; the tooltip's
+// "idle" = normal tooltip behavior, "copied" = force open, "suppressed" = force closed
+type Copy = { count: number } & ({ status: "idle"; tooltip: "idle" | "suppressed" }
+  | { status: "copied" | "error"; tooltip: "idle" | "copied" | "suppressed" });
+type CopyEvent = { type: "copied"; ok: boolean; tooltipVisible: boolean } | { type: "expired" | "enter" | "leave" };
+
+function copying(state: Copy, event: CopyEvent): Copy {
+  if (event.type === "copied") return { status: event.ok ? "copied" : "error", count: state.count + 1, tooltip: event.tooltipVisible ? "copied" : "suppressed" };
+  if (event.type === "expired") return { status: "idle", count: state.count, tooltip: "suppressed" };
+  if (event.type === "enter") return state.tooltip === "suppressed" ? { ...state, tooltip: "idle" } : state;
+  return state.tooltip === "copied" ? { ...state, tooltip: "suppressed" } : state;
+}
+
 const InputCopy = forwardRef<HTMLDivElement, InputCopyProps>(
   ({ value, label, onCopy, disabled, variant = "icon", align = "right", size, className, ...props }, ref) => {
     const CopyIcon = useIcon("copy");
-    // "copied" and "error" both occupy the same animation slot on the button
-    const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
-    const [copyCount, setCopyCount] = useState(0);
-    // "idle" = normal tooltip behavior, "copied" = force open, "suppressed" = force closed
-    const [tooltipState, setTooltipState] = useState<"idle" | "copied" | "suppressed">("idle");
+    const [{ status, count: copyCount, tooltip: tooltipState }, send] = useReducer(copying, { status: "idle", count: 0, tooltip: "idle" });
     const timeoutRef = useRef<ReturnType<typeof setTimeout>>(null);
     const tooltipVisibleRef = useRef(false);
     const tooltipWasVisibleRef = useRef(false);
@@ -90,15 +99,10 @@ const InputCopy = forwardRef<HTMLDivElement, InputCopyProps>(
       } catch {
         ok = copyViaExecCommand();
       }
-      setStatus(ok ? "copied" : "error");
-      setCopyCount((c) => c + 1);
-      setTooltipState(tooltipWasVisibleRef.current ? "copied" : "suppressed");
+      send({ type: "copied", ok, tooltipVisible: tooltipWasVisibleRef.current });
       if (ok) onCopy?.();
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
-      timeoutRef.current = setTimeout(() => {
-        setStatus("idle");
-        setTooltipState("suppressed");
-      }, 2000);
+      timeoutRef.current = setTimeout(() => send({ type: "expired" }), 2000);
     }, [value, disabled, onCopy, copyViaExecCommand]);
 
     const handleTooltipOpenChange = useCallback((open: boolean) => {
@@ -109,14 +113,6 @@ const InputCopy = forwardRef<HTMLDivElement, InputCopyProps>(
       return () => {
         if (timeoutRef.current) clearTimeout(timeoutRef.current);
       };
-    }, []);
-
-    const handleMouseEnter = useCallback(() => {
-      setTooltipState((prev) => prev === "suppressed" ? "idle" : prev);
-    }, []);
-
-    const handleMouseLeave = useCallback(() => {
-      setTooltipState((prev) => prev === "copied" ? "suppressed" : prev);
     }, []);
 
     const iconSwitch = (
@@ -292,8 +288,8 @@ const InputCopy = forwardRef<HTMLDivElement, InputCopyProps>(
           disabled && "opacity-50 pointer-events-none",
           className
         )}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
+        onMouseEnter={() => send({ type: "enter" })}
+        onMouseLeave={() => send({ type: "leave" })}
         {...props}
       >
         {label && (

@@ -1,27 +1,31 @@
 import { useEffect, useRef } from "react";
 
+/** The refresh loop: a change while a refresh runs queues one more, which runs after it */
+type Watch = "idle" | "refreshing" | "queued" | "disposed";
+
+function watch(state: Watch, event: "changed" | "refreshed" | "failed" | "disposed"): Watch {
+  if (event === "disposed" || state === "disposed") return "disposed";
+  if (event === "changed") return state === "idle" ? "refreshing" : "queued";
+  return event === "refreshed" && state === "queued" ? "refreshing" : "idle";
+}
+
 /** Refresh after the server watcher is ready, including every reconnect. */
 export function useAuthoringWatch(url: string, refresh: () => Promise<void>, onError: (error: string) => void) {
   const callbacks = useRef({ refresh, onError });
   callbacks.current = { refresh, onError };
   useEffect(() => {
-    let disposed = false;
+    let state: Watch = "idle";
+    const send = (event: Parameters<typeof watch>[1]) => (state = watch(state, event));
     let socket: WebSocket;
     let retry: ReturnType<typeof setTimeout>;
-    let refreshing = false;
-    let pending = false;
     async function invalidate() {
-      pending = true;
-      if (refreshing) return;
-      refreshing = true;
+      if (send("changed") !== "refreshing") return;
       try {
-        while (pending && !disposed) {
-          pending = false;
-          await callbacks.current.refresh();
-        }
+        do { await callbacks.current.refresh(); } while (send("refreshed") === "refreshing");
       } catch (cause) {
-        if (!disposed) callbacks.current.onError(cause instanceof Error ? cause.message : String(cause));
-      } finally { refreshing = false; }
+        if (state !== "disposed") callbacks.current.onError(cause instanceof Error ? cause.message : String(cause));
+        send("failed");
+      }
     }
     function connect() {
       const endpoint = new URL(url, window.location.href);
@@ -33,10 +37,10 @@ export function useAuthoringWatch(url: string, refresh: () => Promise<void>, onE
         if (notice.method === "workspace.watch.error") callbacks.current.onError(notice.params.error);
       };
       socket.onclose = () => {
-        if (!disposed) retry = setTimeout(connect, 1000);
+        if (state !== "disposed") retry = setTimeout(connect, 1000);
       };
     }
     connect();
-    return () => { disposed = true; clearTimeout(retry); socket.close(); };
+    return () => { send("disposed"); clearTimeout(retry); socket.close(); };
   }, [url]);
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useReducer, useState, type ReactNode } from "react";
 import type { Persona } from "@dojofoo/harness/api";
 import type { ComposerAgent } from "@dojofoo/uix/containers/assistant-home";
 import { Button as UIXButton } from "@dojofoo/uix/components/button";
@@ -18,6 +18,18 @@ import { launchFetch, LaunchTokenError } from "@/lib/launch-token";
 export type WorkspaceAgent = { id: string; name: string; selected: boolean };
 /** A history pick on another agent: the conversation the page opens once the switch is done (D31) */
 export type AgentPick = { id: string; readOnly: boolean };
+
+/** A switch: none (with why the last one failed), its confirmation open, or under way */
+type Switch = { status: "idle"; failure?: { message: string; stale: boolean } } | { status: "asking" | "switching"; agentId: string; pick?: AgentPick };
+type SwitchEvent = { type: "request"; agentId: string; pick?: AgentPick } | { type: "cancel" | "confirm" | "switched" } | { type: "failed"; message: string; stale: boolean };
+
+function switching(state: Switch, event: SwitchEvent): Switch {
+  if (event.type === "failed") return { status: "idle", failure: { message: event.message, stale: event.stale } };
+  if (state.status === "switching") return event.type === "switched" ? { status: "idle" } : state;
+  if (event.type === "request") return { status: "asking", agentId: event.agentId, ...(event.pick ? { pick: event.pick } : {}) };
+  if (state.status === "idle") return state;
+  return event.type === "cancel" ? { status: "idle" } : event.type === "confirm" ? { ...state, status: "switching" } : state;
+}
 
 /** Selects the coding agent, then hands the switch, with the pick it was for, to the page */
 export async function switchWorkspaceAgent(workspaceId: string, agentId: string, pick: AgentPick | undefined,
@@ -51,9 +63,8 @@ export function useWorkspaceAgent({ workspaceId, persona, onSwitched }: {
 } {
   const [list, setList] = useState<WorkspaceAgent[]>([]);
   const [reload, setReload] = useState(0);
-  const [pending, setPending] = useState<{ agentId: string; pick?: AgentPick }>();
-  const [switching, setSwitching] = useState(false);
-  const [failure, setFailure] = useState<{ message: string; stale: boolean }>();
+  const [change, send] = useReducer(switching, { status: "idle" });
+  const pending = change.status === "idle" ? undefined : change;
   useEffect(() => { setList([]); }, [workspaceId]);
   useEffect(() => {
     if (!workspaceId) return;
@@ -69,33 +80,29 @@ export function useWorkspaceAgent({ workspaceId, persona, onSwitched }: {
   const name = (agentId?: string) => list.find(agent => agent.id === agentId)?.name ?? agentId ?? "";
 
   async function confirm() {
-    if (!workspaceId || !pending || switching) return;
-    const { agentId, pick } = pending;
-    setSwitching(true);
-    setFailure(undefined);
+    if (!workspaceId || change.status !== "asking") return;
+    const { agentId, pick } = change;
+    send({ type: "confirm" });
     try {
       await switchWorkspaceAgent(workspaceId, agentId, pick, (switched, picked) => {
-        setPending(undefined);
+        send({ type: "switched" });
         setReload(attempt => attempt + 1);
         onSwitched(switched, picked);
       });
     } catch (cause) {
-      setPending(undefined);
-      setFailure({ message: cause instanceof Error ? cause.message : String(cause), stale: cause instanceof LaunchTokenError });
-    } finally { setSwitching(false); }
+      send({ type: "failed", message: cause instanceof Error ? cause.message : String(cause), stale: cause instanceof LaunchTokenError });
+    }
   }
 
   return {
     agents: list.map(agent => ({ value: agent.id, name: agent.name, icon: codingAgents.find(item => item.value === agent.id)?.icon ?? AiMagicIcon })),
     list,
     selected,
-    switching,
+    switching: change.status === "switching",
     request(agentId, pick) {
-      if (agentId === selected) return;
-      setFailure(undefined);
-      setPending({ agentId, ...(pick ? { pick } : {}) });
+      if (agentId !== selected) send({ type: "request", agentId, pick });
     },
-    dialog: <Dialog open={Boolean(pending)} onOpenChange={open => { if (!open && !switching) setPending(undefined); }}>
+    dialog: <Dialog open={Boolean(pending)} onOpenChange={open => { if (!open) send({ type: "cancel" }); }}>
       <DialogContent className="ui-as" style={{ borderRadius: "var(--box-radius)", background: "var(--surface-5)", boxShadow: "var(--shadow-5)" }}>
         <DialogHeader>
           <DialogTitle>Switch this workspace to {name(pending?.agentId)}?</DialogTitle>
@@ -107,14 +114,14 @@ export function useWorkspaceAgent({ workspaceId, persona, onSwitched }: {
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <DialogClose render={<UIXButton variant="ghost" disabled={switching}>Cancel</UIXButton>} />
-          <UIXButton disabled={switching} onClick={() => void confirm()}>Switch</UIXButton>
+          <DialogClose render={<UIXButton variant="ghost" disabled={change.status === "switching"}>Cancel</UIXButton>} />
+          <UIXButton disabled={change.status === "switching"} onClick={() => void confirm()}>Switch</UIXButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>,
-    notice: failure ? <div role="alert" className="flex items-center gap-2 px-2 pt-1 text-xs text-destructive">
-      <span>{failure.message}</span>
-      {failure.stale ? <UIXButton size="sm" variant="secondary" onClick={() => window.location.reload()}>Reload the page</UIXButton> : null}
+    notice: change.status === "idle" && change.failure ? <div role="alert" className="flex items-center gap-2 px-2 pt-1 text-xs text-destructive">
+      <span>{change.failure.message}</span>
+      {change.failure.stale ? <UIXButton size="sm" variant="secondary" onClick={() => window.location.reload()}>Reload the page</UIXButton> : null}
     </div> : null,
   };
 }

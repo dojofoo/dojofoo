@@ -7,7 +7,7 @@ import type { SendTurnOptions } from "@dojofoo/harness/client";
 import type { Persona } from "@dojofoo/harness/api";
 import { agentRow, isAgentId } from "@dojofoo/protocol";
 import type { AskUserAnswer } from "@dojofoo/ui/ask-user-questions";
-import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { projectChatTimeline, type AnchoredChatEvent } from "@/lib/chat-timeline";
 import type { CodeHighlight } from "@/lib/code-highlight";
 import { AuthoringChat, type ChatFailureView } from "./authoring-chat";
@@ -63,6 +63,17 @@ function failureView(failure: ChatFailure | undefined, agent?: string): ChatFail
 /** The status line when a requested conversation can't continue (no alert: the default conversation is open) */
 const cantContinue = (agent: string) => `That conversation can't be continued, so the newest one on ${isAgentId(agent) ? agentRow(agent).name : agent} opened instead.`;
 
+/** The chat's conversation: loading, failed to load, or open. Each open mounts the conversation afresh (`opening`), even when the default
+ *  is the conversation that just failed; `picked` is a requested conversation the server honoured, while the page still asks for it */
+type Load = { status: "loading" } | { status: "failed"; error: unknown } | { status: "open"; session: Opened; opening: number; picked: boolean };
+type LoadEvent = { type: "load" } | { type: "failed"; error: unknown } | { type: "opened"; session: Opened; picked: boolean };
+
+function load(state: Load, event: LoadEvent): Load {
+  if (event.type === "load") return { status: "loading" };
+  if (event.type === "failed") return { status: "failed", error: event.error };
+  return { status: "open", session: event.session, picked: event.picked, opening: state.status === "open" ? state.opening + 1 : 0 };
+}
+
 /** Every persona uses the same conversation, uploads and session lifecycle, and gets its conversation from POST /sessions/default:
  *  a Sensei page passes `page`, a draft's page (Kyoshi) none. */
 export function AgentChat({ workspaceId, persona, sessionId, readOnly = false, onSessionDropped, onOpened, onContinued, onSwitchRequest, embedded, clientContext, agents, onAgentChange, agentChanging, page, controls, hostEvents, fragments, onHighlight }: {
@@ -97,10 +108,9 @@ export function AgentChat({ workspaceId, persona, sessionId, readOnly = false, o
   onHighlight?(highlight: CodeHighlight): void;
 }) {
   const current = useRef(sessionId);
-  const [session, setSession] = useState<Opened | null>(null);
-  /** Each open mounts the conversation afresh, even when the default is the conversation that just failed */
-  const [opening, setOpening] = useState(0);
-  const [error, setError] = useState<unknown>();
+  const [loaded, send] = useReducer(load, { status: "loading" });
+  const session = loaded.status === "open" ? loaded.session : null;
+  const error = loaded.status === "failed" ? loaded.error : undefined;
   const [selectedAgent, setSelectedAgent] = useState<string>();
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [value, setValue] = useState("");
@@ -117,15 +127,12 @@ export function AgentChat({ workspaceId, persona, sessionId, readOnly = false, o
   const preloaded = useQuery({ ...conversationQuery(workspaceId, page ?? { course: "" }), enabled: persona === "sensei" && page !== undefined && !readOnly }).data ?? undefined;
   const recalled = preloaded && (sessionId === undefined || sessionId === preloaded.session.id) ? preloaded : undefined;
   const recalledMessages = useMemo(() => recalled ? eveChatMessages(conversationOf(recalled.events).messages) : [], [recalled]);
-  /** The requested conversation the server honoured, while the page still asks for it */
-  const picked = useRef<string | undefined>(undefined);
   /** The conversation that opened when the page's requested one was dropped */
   const dropped = useRef<string | undefined>(undefined);
-  const open = (selected: Opened) => {
+  const open = (selected: Opened, picked = false) => {
     // Bookmark acceptance before reading history so retries reuse this session.
     current.current = selected.id;
-    setSession(selected);
-    setOpening(count => count + 1);
+    send({ type: "opened", session: selected, picked });
     onOpened?.({ id: selected.id, agent: selected.agent, readOnly: Boolean(selected.readOnly) });
   };
   /** The requested conversation was not honoured or can't continue: `selected` is open instead, and the page drops `?session=` */
@@ -142,8 +149,7 @@ export function AgentChat({ workspaceId, persona, sessionId, readOnly = false, o
     if (session && current.current === sessionId && Boolean(session.readOnly) === readOnly) return;
     if (previous.key !== loadKey) { setValue(""); setFiles([]); setNotice(undefined); }
     current.current = sessionId;
-    setSession(null);
-    setError(undefined);
+    send({ type: "load" });
     const controller = new AbortController();
     // React's mount replay must settle before creating a durable conversation.
     queueMicrotask(() => {
@@ -157,16 +163,14 @@ export function AgentChat({ workspaceId, persona, sessionId, readOnly = false, o
           await agents;
           const saved = await json<Session>(agentApi(workspaceId, `/sessions/${encodeURIComponent(sessionId)}`), { signal: controller.signal });
           if (controller.signal.aborted) return;
-          picked.current = undefined;
           open({ ...saved, readOnly: true });
           return;
         }
         const opened = await openDefault(workspaceId, page, { session: sessionId, signal: controller.signal });
         if (controller.signal.aborted) return;
-        picked.current = sessionId !== undefined && !opened.rewrite ? opened.session.id : undefined;
-        open(opened.session);
+        open(opened.session, sessionId !== undefined && !opened.rewrite);
         if (sessionId !== undefined && opened.rewrite) drop(opened.session, opened.notice === "picked-unavailable");
-      })().catch(cause => { if (!controller.signal.aborted) setError(cause); });
+      })().catch(cause => { if (!controller.signal.aborted) send({ type: "failed", error: cause }); });
     });
     return () => controller.abort();
   }, [sessionId, readOnly, workspaceId, persona, pageKey, loadAttempt]);
@@ -186,7 +190,7 @@ export function AgentChat({ workspaceId, persona, sessionId, readOnly = false, o
   const recalledAgent = recalled && codingAgents.find(choice => choice.value === recalled.session.agent);
   // Eve's replay renders the whole conversation again; it starts once the page's view transition has finished
   const settled = useViewTransitionSettled();
-  if (!session || !settled) return <AuthoringChat embedded={embedded} placeholder={placeholder} messages={recalledMessages} status="ready" busy={error === undefined} inputDisabled
+  if (loaded.status !== "open" || !settled) return <AuthoringChat embedded={embedded} placeholder={placeholder} messages={recalledMessages} status="ready" busy={error === undefined} inputDisabled
     agent={recalledAgent}
     value={value} onValueChange={setValue} files={files} onFilesChange={setFiles} onSend={() => {}} onAnswer={() => {}}
     // A load that can only start over shows "Try again"
@@ -194,30 +198,29 @@ export function AgentChat({ workspaceId, persona, sessionId, readOnly = false, o
       ?? { message: error instanceof Error ? error.message : String(error), actions: ["try-again"] })}
     agents={agents} onAgentChange={onAgentChange} agentChanging={agentChanging} notice={status}
     onRetryLoad={error !== undefined ? () => setLoadAttempt(attempt => attempt + 1) : undefined} />;
-  return <AgentConversation key={`${session.id}:${opening}`} embedded={embedded} workspaceId={workspaceId} session={session} placeholder={placeholder}
+  return <AgentConversation key={`${loaded.session.id}:${loaded.opening}`} embedded={embedded} workspaceId={workspaceId} session={loaded.session} placeholder={placeholder}
     hostEvents={hostEvents} fragments={fragments} onHighlight={onHighlight} notice={status}
-    preloaded={recalled?.session.id === session.id ? recalled : undefined}
+    preloaded={recalled?.session.id === loaded.session.id ? recalled : undefined}
     clientContext={context} agents={agents} onAgentChange={onAgentChange} agentChanging={agentChanging} sensei={persona === "sensei"} controls={controls}
     value={value} onValueChange={setValue} files={files} onFilesChange={setFiles}
-    picked={picked.current === session.id} onSwitchRequest={onSwitchRequest}
+    picked={loaded.picked} onSwitchRequest={onSwitchRequest}
     onContinue={() => {
       void openDefault(workspaceId, page, { fresh: true }).then(opened => {
         // The page leaves read-only for the conversation open now: nothing loads again
         dropped.current = opened.session.id;
         open(opened.session);
         onContinued?.(opened.session.id);
-      }).catch(cause => { setSession(null); setError(cause); });
+      }).catch(cause => send({ type: "failed", error: cause }));
     }}
     onLeaveReadOnly={() => onSessionDropped?.()}
-    onReload={() => { setSession(null); setLoadAttempt(attempt => attempt + 1); }}
+    onReload={() => { send({ type: "load" }); setLoadAttempt(attempt => attempt + 1); }}
     onEnded={() => {
       // A requested conversation that can't continue: the page's newest usable one opens, not a replacement of it (decision 18)
-      const requestedOne = picked.current === session.id;
-      picked.current = undefined;
-      void openDefault(workspaceId, page, requestedOne ? {} : { from: session.id }).then(opened => {
+      const requestedOne = loaded.picked;
+      void openDefault(workspaceId, page, requestedOne ? {} : { from: loaded.session.id }).then(opened => {
         open(opened.session);
         if (requestedOne) drop(opened.session, true);
-      }).catch(cause => { setSession(null); setError(cause); });
+      }).catch(cause => send({ type: "failed", error: cause }));
     }} />;
 }
 

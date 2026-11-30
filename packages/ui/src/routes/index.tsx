@@ -21,7 +21,7 @@ import { LocalDashboard, type LocalSetup } from "@/components/local-onboarding";
 import { ClientOnly, createFileRoute, useBlocker, useNavigate, type ShouldBlockFn } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import type { UIMessage } from "@tanstack/ai-react";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   RefreshAlt as RotateCcw,
   Save as SaveIcon,
@@ -90,6 +90,34 @@ type LessonCheckEvent = {
   lesson: LessonSnapshot;
   observation: import("@/server/lesson/service").CheckObservation;
 };
+
+type CheckCard = { observationId: string; report: TestReport; state?: CheckReportState };
+/** The check the tests panel follows: none, one Sensei or another tab started, or the page's own Check, named by its request id, which
+ *  that check's notifications carry. Sensei's checks and other tabs' carry none or another, so they never become this page's card.
+ *  The cards are the conversation's: one per Check this page ran, labelled with what Sensei saw (D16) */
+type Checks = { tests: TestReport["tests"]; cards: CheckCard[] } & ({ status: "idle" | "running" } | { status: "own"; id: string });
+type CheckEvent = { type: "check"; id: string } | { type: "ended"; id?: string | number } | { type: "cleared" }
+  | { type: "started" | "failed"; checkId?: string | number } | { type: "test"; checkId?: string | number; test: TestReport["tests"][number] }
+  | { type: "completed"; checkId?: string | number; observation: LessonCheckEvent["observation"] }
+  | { type: "report"; observationId: string; state: CheckReportState };
+
+function checks(state: Checks, event: CheckEvent): Checks {
+  const { tests, cards } = state;
+  if (event.type === "cleared") return { ...state, cards: [] };
+  if (event.type === "report") return { ...state, cards: cards.map(card => card.observationId === event.observationId
+    // A seen report stays seen; a later "sent" for it changes nothing
+    ? { ...card, state: card.state === "seen" ? "seen" : event.state } : card) };
+  if (event.type === "check") return state.status === "own" ? state : { status: "own", id: event.id, tests, cards };
+  // The own check's answer, a failed request or a closed socket: its completed notification ended it first, unless that never came
+  if (event.type === "ended") return state.status === "own" && event.id === state.id ? { status: "idle", tests, cards } : state;
+  // While the page's own Check runs, the tests panel follows it, not a check Sensei or another tab started meanwhile
+  if (state.status === "own" && event.checkId !== state.id) return state;
+  if (event.type === "started") return state.status === "own" ? { ...state, tests: [] } : { status: "running", tests: [], cards };
+  if (event.type === "test") return { ...state, tests: [...tests, event.test] };
+  if (event.type !== "completed" || state.status !== "own") return { status: "idle", tests, cards };
+  const { observation } = event;
+  return { status: "idle", tests, cards: [...cards.filter(card => card.observationId !== observation.id), { observationId: observation.id, report: observation.report }] };
+}
 
 function lessonApi(workspaceId: string, courseId: string, lessonId: string): string {
   return `/api/workspaces/${encodeURIComponent(workspaceId)}/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(lessonId)}`;
@@ -236,17 +264,10 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
   const [writing, setWriting] = useState<string | null>(null);
   const [editorHighlight, setEditorHighlight] = useState<(CodeHighlight & { nonce: number }) | undefined>();
   const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<"code" | "tests">("code");
-  const [checking, setChecking] = useState(false);
-  const [liveTests, setLiveTests] = useState<TestReport["tests"]>([]);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [busy, setBusy] = useState("Loading your dojo…");
   const [error, setError] = useState<string | null>(null);
-  // Check cards in the conversation: one per Check this page ran, labelled with what Sensei saw (D16)
-  const [checkCards, setCheckCards] = useState<Array<{ observationId: string; report: TestReport; state?: CheckReportState }>>([]);
-  // The page's own Check while it runs: its request id, which that check's notifications carry. Sensei's checks and other tabs'
-  // carry none or another, so they never become this page's card
-  const ownCheck = useRef<string | null>(null);
-  const [ownCheckRunning, setOwnCheckRunning] = useState(false);
+  const [check, send] = useReducer(checks, { status: "idle", tests: [], cards: [] });
   const [guardNotice, setGuardNotice] = useState<GuardViolation | null>(null);
   // The conversation the page asks AgentChat for: the URL's, or a replacement the server made
   const [session, setSession] = useState(requestedSessionId);
@@ -261,7 +282,7 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
     void navigate({ to: "/learn/$runId/{-$lessonId}", params: { runId, lessonId: selectedLessonId || undefined }, search: { session: id } });
   };
   const workspaceAgent = useWorkspaceAgent({ workspaceId, persona: "sensei", onSwitched: (agentId, pick) => {
-    setCheckCards([]);
+    send({ type: "cleared" });
     setAgentEpoch(epoch => epoch + 1);
     if (pick) openPick(pick.id);
     // The lesson's agent is read again; its files and unsaved edits stay as they are
@@ -308,7 +329,7 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
     setCode(read.code);
     // A refetch keeps the page's check cards and notices too
     if (read.refetch) return;
-    setCheckCards([]);
+    send({ type: "cleared" });
     setGuardNotice(null);
     setBusy("");
     setError(null);
@@ -380,26 +401,14 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
     setCode(file.attributes.content);
   }, [apiBase]);
 
-  /** The page's own Check is over: its card came, it failed, or the socket closed under it */
-  const endOwnCheck = () => {
-    ownCheck.current = null;
-    setOwnCheckRunning(false);
-    setChecking(false);
-  };
-
   // The lesson page's socket (D19): its presence, the Check, the check cards, guard notices, replacements and navigation
   const socket = usePageSocket({ workspace: workspaceId, course: dojoId, lesson: selectedLessonId }, message => {
     const params = (message.params ?? {}) as Partial<LessonCheckEvent> & { test?: TestReport["tests"][number]; observationId?: string; state?: CheckReportState;
       to?: string; lessonId?: string; courseId?: string; checkId?: string | number };
-    // While the page's own Check runs, the tests panel follows it, not a check Sensei or another tab started meanwhile
-    const own = ownCheck.current !== null && params.checkId === ownCheck.current;
-    const another = ownCheck.current !== null && !own;
     if (message.method === "lesson.check.started") {
-      if (another) return;
-      setLiveTests([]);
-      setChecking(true);
+      send({ type: "started", checkId: params.checkId });
     } else if (message.method === "lesson.check.test" && params.test) {
-      if (!another) setLiveTests((current) => [...current, params.test!]);
+      send({ type: "test", checkId: params.checkId, test: params.test });
     } else if (message.method === "lesson.check.completed" && params.observation) {
       const observation = params.observation;
       const before = lessonRef.current;
@@ -408,18 +417,12 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
         if (before.lessons.every(item => item.name === before.kata || item.state === "completed")) emitLessonEvent({ type: "course.completed", workspace: workspaceId, course: before.dojo, lesson: before.kata, mode: "kata" });
       }
       setLesson((current) => current ? { ...current, result: observation.report } : current);
-      if (own) {
-        setCheckCards(current => [...current.filter(card => card.observationId !== observation.id), { observationId: observation.id, report: observation.report }]);
-        endOwnCheck();
-      } else if (!another) setChecking(false);
+      send({ type: "completed", checkId: params.checkId, observation });
     } else if (message.method === "lesson.check.failed") {
       // The own check's error answer follows and says why
-      if (own) endOwnCheck();
-      else if (!another) setChecking(false);
+      send({ type: "failed", checkId: params.checkId });
     } else if (message.method === "lesson.check.report" && params.observationId && params.state) {
-      setCheckCards(current => current.map(card => card.observationId === params.observationId
-        // A seen report stays seen; a later "sent" for it changes nothing
-        ? { ...card, state: card.state === "seen" ? "seen" : params.state } : card));
+      send({ type: "report", observationId: params.observationId, state: params.state });
     } else if (message.method === "guard.violation") {
       setGuardNotice(params as unknown as GuardViolation);
       if (codeRef.current === lessonRef.current?.code) void restoredFile().catch(cause => setError(cause instanceof Error ? cause.message : String(cause)));
@@ -428,27 +431,22 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
       setSession(params.to);
     } else if (message.method === "lesson.navigated" && params.lessonId) {
       void viewLesson(params.lessonId, params.courseId);
-    } else if (ownCheck.current !== null && message.id === ownCheck.current) {
-      // The own check's answer: its completed notification ended it first, unless that notification never came
-      endOwnCheck();
+    } else {
+      send({ type: "ended", id: message.id });
       if (message.error?.message) setError(message.error.message);
-    } else if (message.error?.message) {
-      setError(message.error.message);
     }
   }, () => {
     // A check the socket closed under can't answer; the learner can press Check again
-    if (ownCheck.current === null) return;
-    endOwnCheck();
+    if (check.status !== "own") return;
+    send({ type: "ended", id: check.id });
     setError("The lesson connection closed before the check finished. Press Check again.");
   });
 
-  async function check() {
-    if (ownCheck.current !== null) return;
+  async function runCheck() {
+    if (check.status === "own") return;
     const id = crypto.randomUUID();
-    ownCheck.current = id;
-    setOwnCheckRunning(true);
+    send({ type: "check", id });
     setActiveWorkspaceTab("tests");
-    setChecking(true);
     try {
       if (!apiBase || !lesson) throw new Error("No lesson is available");
       setWriting(code);
@@ -467,7 +465,7 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
         params: { courseId: dojoId, lessonId: selectedLessonId },
       } satisfies JsonRpcRequest));
     } catch (cause) {
-      if (ownCheck.current === id) endOwnCheck();
+      send({ type: "ended", id });
       setError(cause instanceof Error ? cause.message : String(cause));
       setBusy("");
     } finally {
@@ -564,7 +562,7 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
     return () => window.removeEventListener("keydown", onSave);
   }, [lesson?.isCurrent, save]);
 
-  const hostEvents = useMemo<AnchoredChatEvent[]>(() => checkCards.map(card => ({
+  const hostEvents = useMemo<AnchoredChatEvent[]>(() => check.cards.map(card => ({
     afterMessageId: null,
     message: {
       id: `host-check:${card.observationId}`,
@@ -574,7 +572,7 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
         ...(card.state && card.state !== "seen" ? [{ type: "text" as const, content: checkCardLabel(card.state) }] : []),
       ],
     } as UIMessage,
-  })), [checkCards]);
+  })), [check.cards]);
 
   if (!lesson) return <LessonLoading account={account} toast={toast} error={error} />;
 
@@ -651,8 +649,8 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
                       Save
                     </UIXButton>
                     <UIXButton size="sm"
-                      disabled={Boolean(busy) || ownCheckRunning}
-                      onClick={() => void check()}
+                      disabled={Boolean(busy) || check.status === "own"}
+                      onClick={() => void runCheck()}
                       type="button"
                     >
                       Check
@@ -723,7 +721,7 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
                   </ClientOnly>
                 </div>
                 <div className="h-full overflow-auto" hidden={activeWorkspaceTab !== "tests"} id="tests-panel" role="tabpanel">
-                  <LessonTestResults report={lesson.result} running={checking} tests={liveTests}
+                  <LessonTestResults report={lesson.result} running={check.status !== "idle"} tests={check.tests}
                     filePath={lesson.filePath} onReveal={({ line }) => highlightCode({ from: line, to: line })} />
                 </div>
               </div>
