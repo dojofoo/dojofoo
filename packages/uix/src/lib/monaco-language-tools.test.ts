@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type * as Monaco from "modern-monaco/editor-core";
-import { attachLanguageTools, diagnosticMarkers } from "./monaco-language-tools";
+import { attachLanguageTools } from "./monaco-language-tools";
+
+// The language-tools adapter's narrow integration test: a stand-in Monaco and lesson language API (fetch).
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
@@ -29,11 +31,18 @@ function fixture() {
     edit: (next: string) => { code = next; version++; change(); } };
 }
 
-it("maps diagnostic offsets, severity and TypeScript codes to native Monaco markers", () => {
-  const { model, monaco } = fixture();
-  expect(diagnosticMarkers(monaco, model, [{ from: 0, to: 3, code: 2304, severity: "error", message: "Unknown" }]))
-    .toEqual([{ startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 4,
-      severity: 8, source: "TypeScript", code: "2304", message: "Unknown" }]);
+it("asks the lesson API about the file and shows its diagnostics as native Monaco markers", async () => {
+  vi.useFakeTimers();
+  const fetch = vi.fn(async (_url: string, _options: RequestInit) => ({ ok: true, json: async () => [{ from: 0, to: 3, code: 2304, severity: "error", message: "Unknown" }] }));
+  vi.stubGlobal("fetch", fetch);
+  const f = fixture();
+  const detach = attachLanguageTools(f.monaco, f.model, "solution.ts", "/lesson/a");
+  await vi.advanceTimersByTimeAsync(500);
+  expect(fetch.mock.calls[0][0]).toBe("/lesson/a/files/solution/diagnostics");
+  expect(JSON.parse(String(fetch.mock.calls[0][1].body))).toEqual({ code: "old", filePath: "solution.ts" });
+  expect(f.markers).toHaveBeenLastCalledWith(f.model, "dojo-typescript", [{ startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 4,
+    severity: 8, source: "TypeScript", code: "2304", message: "Unknown" }]);
+  detach();
 });
 
 it("aborts old diagnostics, rejects late results, and disposes providers on file changes", async () => {

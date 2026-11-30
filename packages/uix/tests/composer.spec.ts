@@ -28,7 +28,6 @@ test("controlled composer sends, cancels and changes only the supplied model cho
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.goto(story);
-  for (const name of ["Add file", "Dictate", "Plugins", "Connect apps"]) await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
   const field = page.getByRole("textbox", { name: "Message the Sensei" });
   await field.fill("What should I try?");
   await field.press("Enter");

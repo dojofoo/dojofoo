@@ -1,48 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { certificateWatermarkPaths } from "./certificate-seal";
 
+// The seal at rest is pinned through the component (components/certificate-seal.test.tsx). The moving seal is drawn
+// only in a browser, frame by frame from requestAnimationFrame with fewer points per ring, so its geometry over time is
+// pinned here, at the function the component calls for each frame.
+
 function points(path: string) {
   return Array.from(path.matchAll(/[ML]([\d.]+),([\d.]+)/g), ([, x, y]) => [Number(x), Number(y)]);
 }
 
-describe("certificate seal", () => {
-  it("recreates the same paths from the same digest, including case variations", () => {
-    const digest = "abcdef01".repeat(8);
-    expect(certificateWatermarkPaths(digest)).toEqual(certificateWatermarkPaths(digest.toUpperCase()));
-    expect(certificateWatermarkPaths(digest)).toHaveLength(4);
-    expect(certificateWatermarkPaths(digest).every(path => path.startsWith("M") && !path.includes("NaN"))).toBe(true);
-  });
-
-  it("uses bytes at the end as well as the start of the digest", () => {
-    const digest = "0".repeat(64);
-    expect(certificateWatermarkPaths(digest)).not.toEqual(certificateWatermarkPaths(`${"0".repeat(63)}1`));
-  });
-
-  it("changes geometry, not just rotation, when the hash changes", () => {
-    const signature = (digest: string) => points(certificateWatermarkPaths(digest)[1])
-      .map(([x, y]) => Math.hypot(x - 100, y - 100).toFixed(1)).sort();
-    expect(signature("0".repeat(64))).not.toEqual(signature(`${"0".repeat(63)}1`));
-  });
-
-  it("projects distinct relief families while keeping the flat baseline identical", () => {
-    const digest = "ab".repeat(32);
-    expect(certificateWatermarkPaths(digest, { deformation: "pleated", relief: 0 }))
-      .toEqual(certificateWatermarkPaths(digest, { deformation: "twisted", relief: 0 }));
-    expect(certificateWatermarkPaths(digest, { deformation: "pleated" }))
-      .not.toEqual(certificateWatermarkPaths(digest, { deformation: "twisted" }));
-  });
-
-  it("combines the exact flat inner contours with the twisted outer pair", () => {
-    const digest = "ab".repeat(32);
-    const flat = certificateWatermarkPaths(digest, { relief: 0 });
-    const twisted = certificateWatermarkPaths(digest, { deformation: "twisted" });
-    const hybrid = certificateWatermarkPaths(digest, { deformation: "hybrid" });
-    expect(hybrid).toHaveLength(4);
-    expect(hybrid.slice(0, 2)).toEqual(twisted.slice(0, 2));
-    expect(hybrid.slice(2)).toEqual(flat.slice(2));
-  });
-
-  it.each([0, 0.13, 0.5, 0.87])("keeps the rings closed, bounded and clear of the logo at time %s, at any relief", time => {
+describe("the moving certificate seal", () => {
+  it.each([0.13, 0.5, 0.87])("keeps the rings closed, bounded and clear of the logo at time %s, at any relief", time => {
     for (const deformation of ["pleated", "twisted", "hybrid"] as const) {
       for (const relief of [0, 0.35, 1]) {
         for (const digest of ["00", "ff", "ab", "35"].map(byte => byte.repeat(32))) {
@@ -89,17 +57,5 @@ describe("certificate seal", () => {
 
   it.each([Number.NaN, Number.POSITIVE_INFINITY])("rejects an invalid time: %s", time => {
     expect(() => certificateWatermarkPaths("0".repeat(64), { time })).toThrow("time");
-  });
-
-  it.each([-1, 2, Number.NaN])("rejects invalid relief: %s", relief => {
-    expect(() => certificateWatermarkPaths("0".repeat(64), { relief })).toThrow("relief");
-  });
-
-  it("closes each engraved line", () => {
-    for (const path of certificateWatermarkPaths("f".repeat(64))) expect(path.endsWith(" Z")).toBe(true);
-  });
-
-  it.each(["", "not a hash", "g".repeat(64), "a".repeat(63)])("rejects malformed digests: %s", digest => {
-    expect(() => certificateWatermarkPaths(digest)).toThrow("SHA-256");
   });
 });

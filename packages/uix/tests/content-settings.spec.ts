@@ -44,6 +44,36 @@ test("content settings replace the brief and apply code preferences without losi
   await expect.poll(() => lineWidth(line)).toBeCloseTo(defaultWidth, 0);
 });
 
+// What a person sees in the settings for saved preferences, tab by tab: menus by their value, switches on or off
+const defaults = {
+  Material: { "Text size": "Default", "Reading width": "Comfortable", Resources: "Inline", "Resource previews": true },
+  Code: { "Line wrapping": false, "Line numbers": true },
+};
+for (const [damage, saved, shown] of [
+  ["invalid fields", JSON.stringify({
+    material: { textSize: -100, width: "wide", resources: "overlay", previews: false },
+    code: { wrap: true, lineNumbers: "no" },
+    unknown: { surprise: true },
+  }), {
+    Material: { ...defaults.Material, "Reading width": "Wide", "Resource previews": false },
+    Code: { ...defaults.Code, "Line wrapping": true },
+  }],
+  ["malformed sections", JSON.stringify({ material: null, code: [] }), defaults],
+  ["unreadable data", "broken", defaults],
+] as const) test(`saved settings with ${damage} fall back field by field, keeping the valid ones`, async ({ page }) => {
+  await page.addInitScript(value => localStorage.setItem("uix:content-preferences", value), saved);
+  await page.goto("/iframe.html?id=components-organisms-content-settings--playground&viewMode=story");
+  const settings = page.getByRole("complementary", { name: "Settings", exact: true });
+  for (const [tab, fields] of Object.entries(shown)) {
+    await settings.getByRole("tab", { name: tab, exact: true }).click();
+    for (const [label, value] of Object.entries(fields)) {
+      if (typeof value === "string") await expect(settings.getByRole("button", { name: `${label}: ${value}`, exact: true })).toBeVisible();
+      else if (value) await expect(settings.getByRole("switch", { name: label, exact: true })).toBeChecked();
+      else await expect(settings.getByRole("switch", { name: label, exact: true })).not.toBeChecked();
+    }
+  }
+});
+
 test("material settings change reading and resource presentation", async ({ page }) => {
   await page.goto("/iframe.html?id=components-organisms-content-settings--material&viewMode=story");
   const settings = page.getByRole("complementary", { name: "Settings", exact: true });
