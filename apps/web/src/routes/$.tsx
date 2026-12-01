@@ -34,12 +34,14 @@ export const Route = createFileRoute('/$')({
   },
   head: ({ loaderData }) => {
     if (!loaderData) return {}
-    const { title, ogUrl } = loaderData
-    const description = loaderData.description ?? DEFAULT_SOCIAL_DESCRIPTION
+    const { title, ogUrl, pageUrl } = loaderData
+    // The snippet a search shows: the page's description in whole sentences, up to about what Google shows of one (an
+    // API page's is its operation's whole description); the page itself and its JSON-LD keep all of it
+    const description = snippet(loaderData.description ?? DEFAULT_SOCIAL_DESCRIPTION)
     return {
       meta: [
-        // A command's page is named by the command, as it's typed: "dojofoo install"
-        { title: loaderData.pageUrl.startsWith('/docs/commands/') ? `dojofoo ${title}` : title },
+        // A command's page is named by the command, as it's typed: "dojofoo install"; an API page by what it's of
+        { title: pageUrl.startsWith('/docs/commands/') ? `dojofoo ${title}` : pageUrl === '/docs/api' ? 'Course API reference' : pageUrl.startsWith('/docs/api/') ? `${title} – Course API` : pageUrl === '/authoring' ? 'Authoring courses' : title },
         ...socialMetadata({ title, description, url: ogUrl, type: 'article', image: pageImage(loaderData.pageUrl) }),
       ],
       // Its Markdown and the llms.txt that covers it (llmstxt.org), for agents that read the HTML
@@ -51,6 +53,17 @@ export const Route = createFileRoute('/$')({
     }
   },
 })
+
+/** The first sentences that fit in 160 characters (the first one alone when it doesn't) */
+function snippet(text: string) {
+  const sentences = text.replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+/)
+  let kept = sentences[0]
+  for (const sentence of sentences.slice(1)) {
+    if (`${kept} ${sentence}`.length > 160) break
+    kept = `${kept} ${sentence}`
+  }
+  return kept
+}
 
 const loader = createServerFn({ method: 'GET' })
   .middleware([staticFunctionMiddleware])
