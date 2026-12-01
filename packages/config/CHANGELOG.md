@@ -1,5 +1,11 @@
 # @dojofoo/config
 
+## 0.3.6
+
+### Patch Changes
+
+- f3f29b7: Opening a course no longer moves it to the top of the library on the home page. A course moves up when its progress changes: saving lesson code, moving on to the next lesson, answering a question, advancing a slide, or a check the CLI records.
+
 ## 0.3.5
 
 ### Patch Changes

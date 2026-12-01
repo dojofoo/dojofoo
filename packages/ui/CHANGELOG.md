@@ -1,5 +1,22 @@
 # @dojofoo/ui
 
+## 0.2.4
+
+### Patch Changes
+
+- f3f29b7: Opening a course no longer moves it to the top of the library on the home page. A course moves up when its progress changes: saving lesson code, moving on to the next lesson, answering a question, advancing a slide, or a check the CLI records.
+- Updated dependencies [4c3c616]
+- Updated dependencies [f3f29b7]
+- Updated dependencies [3960f2e]
+- Updated dependencies [523272c]
+- Updated dependencies [2821986]
+- Updated dependencies [b2b922a]
+- Updated dependencies [9afc1e7]
+  - @dojofoo/agents@0.2.5
+  - @dojofoo/config@0.3.6
+  - @dojofoo/uix@0.2.4
+  - @dojofoo/harness@0.2.5
+
 ## 0.2.3
 
 ### Patch Changes

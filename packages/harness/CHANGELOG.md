@@ -1,5 +1,12 @@
 # @dojofoo/harness
 
+## 0.2.5
+
+### Patch Changes
+
+- Updated dependencies [f3f29b7]
+  - @dojofoo/config@0.3.6
+
 ## 0.2.4
 
 ### Patch Changes

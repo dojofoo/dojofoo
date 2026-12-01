@@ -1,5 +1,29 @@
 # @dojofoo/web
 
+## 0.0.9
+
+### Patch Changes
+
+- 3960f2e: Draw a course's lesson-by-lesson numbers as one chart of stepped areas instead of a bar per lesson, so any number of lessons reads cleanly with no overlapping or misshapen bars. Reached and finished show together under an always-visible legend. Every second lesson is a shade off.
+  
+  A course's chapters are dotted lines between their lessons, numbered along a top axis, with the lessons numbered along the bottom. Pointing at a lesson, or moving with the arrow keys, reads the lesson out. Pointing at a chapter's number reads out how many reached the chapter and how many finished it. Only the plot scrolls, and only when lessons would be narrower than 3px.
+- 523272c: Serve each docs page's Markdown at its address + .md, link it and the llms.txt from the page, and answer agents that ask for Markdown
+- 22caaeb: Docs pages keep their search snippet to whole sentences within 160 characters, so an API page no longer sends
+  its whole operation description. The API pages are titled by the Course API ("Check health – Course API", the
+  index "Course API reference") and the authoring index "Authoring courses".
+- 2821986: The docs page's Open menu uses the shared dropdown, so it has its card, shadow and keyboard focus instead of floating unstyled over the page's contents. The search palette picks between Courses and Docs with the editor's tabs: the open tab is joined to its results under the brand line, so it is clear where the search looks.
+- b2b922a: The home page's line under the quote says a dojo you build can include an AI sensei of your own, and drops
+  "Any dojo you can install, you can master."
+- 9afc1e7: Draw the topography shader (the landing page footer and topography course cards) without broken lines on phones with Mali GPUs. Its noise hash now uses only whole numbers float32 holds exactly, so every GPU gives a grid corner the same value from both sides. The map keeps its look but its shapes change.
+- Updated dependencies [f3f29b7]
+- Updated dependencies [3960f2e]
+- Updated dependencies [523272c]
+- Updated dependencies [2821986]
+- Updated dependencies [b2b922a]
+- Updated dependencies [9afc1e7]
+  - @dojofoo/ui@0.2.4
+  - @dojofoo/uix@0.2.4
+
 ## 0.0.8
 
 ### Patch Changes
