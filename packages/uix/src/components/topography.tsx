@@ -1,6 +1,7 @@
 "use client";
 
-// Topography from Planes (@useplanes/topography), as pulled into packages/ui – copied unchanged but for the import and a seed.
+// Topography from Planes (@useplanes/topography), as pulled into packages/ui – copied unchanged but for the import, a seed
+// and the noise hash.
 
 import { useEffect, useRef } from "react";
 import { cn } from "../lib/utils";
@@ -23,10 +24,15 @@ const FRAG = /* glsl */ `
   uniform vec3  u_color;
   uniform vec2  u_seed;
 
+  // A grid corner's value from whole numbers below 2^24 only (Gustavson's permutation), which float32 holds exactly, so
+  // two cells sharing a corner agree however the GPU's compiler orders or fuses the arithmetic. The original
+  // fract(p * vec2(127.1, 311.7)) ran into the hundred thousands, where that order changed the result: on a Mali-G715
+  // a corner came out differently from either side and the contours broke into shards along the grid lines.
+  vec2 mod289(vec2 v) { return v - floor(v * (1.0 / 289.0)) * 289.0; }
+  float permute(float v) { return mod((v * 34.0 + 1.0) * v, 289.0); }
   float hash(vec2 p) {
-    p = fract(p * vec2(127.1, 311.7));
-    p += dot(p, p + 17.23);
-    return fract(p.x * p.y);
+    p = mod289(p);
+    return permute(permute(p.x) + p.y) * (1.0 / 289.0);
   }
   float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
