@@ -59,8 +59,7 @@ export function LandingPage({ learning, courses, preview, backdrop, artwork = fa
         </figure>
         {/* One sentence per line, breaking between phrases, never inside one */}
         <p className="mt-[18px] max-w-[34rem] text-base leading-[1.6] text-pretty text-(--muted) [&>span]:block [&>span]:text-balance [&>span+span]:mt-2 [&>span>span]:inline-block">
-          <span><span>Take any course,</span> <span>rehearse for your next interview,</span> <span>or build a dojo of your own.</span></span>{" "}
-          <span>Any dojo you can install, you can master.</span>
+          <span><span>Take any course,</span> <span>rehearse for your next interview,</span> <span>or build a dojo</span> <span>including an AI sensei of your own.</span></span>
         </p>
         <div className="mt-7 flex flex-wrap justify-center gap-2.5">
           {/* Getting started is the one command: down to it */}
