@@ -43,7 +43,7 @@ it("the onboarding default is the first offered agent in settings.json", () => {
   const { workspace, state, home, options } = fixture();
   install(home, "grok");
   writeFileSync(join(state, "settings.json"), JSON.stringify({ agents: ["agy", "cursor", "pi", "claude"] }));
-  expect(resolveAgent(workspace, options)).toBe("pi");
+  expect(resolveAgent(workspace, options)).toBe("agy");
   writeFileSync(join(state, "settings.json"), JSON.stringify({ agent: "fx" }));
   expect(resolveAgent(workspace, options)).toBe("fx");
 });

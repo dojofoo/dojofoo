@@ -15,7 +15,7 @@ import type {
   SharedV4Warning,
 } from "@ai-sdk/provider";
 import { convertDataContentToBase64String, jsonSchema, Output, tool, type ModelMessage, type OutputInterface, type LanguageModelUsage, type ToolSet } from "ai";
-import type { AgentId, ResumeFailure } from "@dojofoo/protocol";
+import { agentRow, type AgentId, type ResumeFailure } from "@dojofoo/protocol";
 import { forgetHarnessSession, trackHarnessSession } from "./harness-sessions.js";
 import { approvesHostTool, PreventionError, readOnlyHarnessSettings, readOnlyToolNames, type HarnessMode, type PreventionRecord } from "./read-only.js";
 
@@ -166,9 +166,11 @@ export function experimental_createHarnessModel<Adapter extends HarnessAgentAdap
               ? Output.object({ schema: jsonSchema(format.schema), name: format.name, description: format.description })
               : Output.json({ name: format.name, description: format.description })
             : undefined,
-          instructions: options.prompt
-            .filter(message => message.role === "system")
-            .map(message => message.content).join("\n"),
+          instructions: [
+            ...options.prompt.filter(message => message.role === "system").map(message => message.content),
+            ...(mode === "read-only" && codingAgent && agentRow(codingAgent).readOnly?.instructions
+              ? [agentRow(codingAgent).readOnly!.instructions!] : []),
+          ].join("\n"),
           tools: Object.fromEntries((options.tools ?? []).map(definition => {
             if (definition.type !== "function") {
               throw new Error("Experimental harness provider accepts function tools only.");

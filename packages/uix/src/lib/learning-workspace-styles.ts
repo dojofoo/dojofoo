@@ -111,6 +111,15 @@ export const learningWorkspaceCss = /* css */ `
 .ui-as-chat__code > * { flex: 1; min-height: 0; }
 .ui-as-chat__code:has(> .ui-slide-deck) { aspect-ratio: auto; max-height: none; }
 .ui-as-chat__details { flex: 1; min-height: 0; overflow-y: auto; padding: 24px 24px 20px; color: var(--muted); font-size: var(--fs-body); line-height: var(--lh-body); }
+.ui-as-chat__description-toggle { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 0 24px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: var(--fs-body); text-align: left; }
+.ui-as-chat__description-toggle:hover { color: var(--ink); background: var(--hover); }
+.ui-as-chat__description-toggle[data-state="open"] svg { transform: rotate(180deg); }
+.ui-as-chat__editor[data-slide-description] > .ui-as-chat__details[data-state="closed"] { display: none; }
+.ui-as-chat__editor[data-description-bounded]:not([hidden]) { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.ui-as-chat__editor[data-description-bounded][data-state="open"] { grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); }
+.ui-as-chat__editor[data-description-bounded] > .ui-as-chat__code { height: 100%; overflow: hidden; }
+.ui-as-chat__editor[data-description-bounded] > .ui-as-chat__code > .ui-slide-deck { height: 100%; }
+.ui-as-chat__editor[data-description-bounded] .ui-slide-deck__viewport { flex: 1; aspect-ratio: auto; }
 
 
 /* Conversation on the page surface: no frame or rule; the thread fades where there is more to scroll */

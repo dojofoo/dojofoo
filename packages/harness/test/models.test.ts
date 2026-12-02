@@ -43,6 +43,23 @@ async function onPath(directory: string, command: string, source: string) {
  *  import of Pi alone can outlast a short timeout. Each discovery bounds its own CLI; the test timeout bounds the rest. */
 const signal = () => new AbortController().signal;
 
+it("lists Antigravity's ACP models, preserving the selected model and closing the probe", async () => {
+  const directory = await home();
+  const log = join(directory, "acp.log");
+  await onPath(directory, "agy", acpAgent(log, JSON.stringify({
+    sessionId: "probe",
+    models: { currentModelId: "hydrogen-low", availableModels: [
+      { modelId: "hydrogen-high", name: "Hydrogen (High)" },
+      { modelId: "hydrogen-low", name: "Hydrogen (Low)" },
+    ] },
+  }), true));
+  expect(await harnessModels("agy", signal())).toEqual([
+    { id: "hydrogen-high", name: "Hydrogen (High)", efforts: [] },
+    { id: "hydrogen-low", name: "Hydrogen (Low)", efforts: [], default: true },
+  ]);
+  expect(await readFile(log, "utf8")).toContain("session/close");
+});
+
 /** A Codex app-server answering model/list with `response` (an expression over `request`) */
 const codexServer = (response: string) => `
 const { createInterface } = require("node:readline");

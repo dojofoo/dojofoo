@@ -40,7 +40,7 @@ test("the agent menu lists the offered agents, the selected one first, and not C
   await expect(menu).toBeEnabled({ timeout: 10_000 });
   await menu.click();
   const items = page.getByRole("menuitemradio");
-  const offered = ["Codex", "Claude Code", "Grok Build", "OpenCode", "FX", "Pi"];
+  const offered = ["Codex", "Claude Code", "Antigravity", "Grok Build", "OpenCode", "FX", "Pi"];
   await expect(items).toHaveCount(offered.length);
   for (const [index, name] of offered.entries()) await expect(items.nth(index)).toHaveAccessibleName(name);
 });

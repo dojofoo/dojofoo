@@ -52,7 +52,7 @@ describe("choosing the agents", () => {
 
   it("names the --agent flag and configures no agent when none is chosen", async () => {
     await install([], async () => []);
-    expect(output.text()).toBe("No coding agents selected. Run npx dojofoo install --agent opencode,codex,pi when you're ready.");
+    expect(output.text()).toBe("No coding agents selected. Run npx dojofoo install --agent opencode,codex,pi,agy when you're ready.");
     expect(existsSync(resolve(root, ".dojo/config.yaml"))).toBe(true);
     expect(existsSync(resolve(root, ".agents"))).toBe(false);
   });
@@ -62,6 +62,8 @@ describe("choosing the agents", () => {
     ["1, 3", ["opencode", "pi"]],
     ["codex opencode", ["codex", "opencode"]],
     ["2,2", ["codex"]],
+    ["antigravity", ["agy"]],
+    ["4", ["agy"]],
     ["grok", null],
   ] as const)("reads the typed answer %j as %j", (answer, agents) => {
     expect(parseAgentSelection(answer)).toEqual(agents);

@@ -1,37 +1,42 @@
 # Antigravity as a coding agent for Sensei and Kyoshi
 
-*   **Author:** tomsiwik
-*   **Status:** Brief
-*   **Date:** 2026-11-03
+Status: implemented through native ACP; verified on macOS with agy 1.5.22.
 
-Follows from `docs/designs/agent-runtime.md`, decision D23: Antigravity is designed here, and the registry offers it only once it passes conformance (D1, D24).
+Antigravity exposes `agy acp`, an ACP v1 server over stdio. Dojofoo binds the
+installed executable to the existing AI SDK ACP harness bridge. Both personas
+use the same harness/model/session path as the other coding agents.
 
-## Problem
+`@dojofoo/agents/acp` exports `createLocalACP`, implemented in
+`packages/harness/src/local-acp.ts`. Additional local ACP agents can reuse this
+transport with their own model, instruction, permission and tool-name mappings.
+ACP compatibility alone does not establish those mappings or pass conformance.
+The registry's `acp.args` records a known agent's launch command and supplies the
+onboarding “via ACP” label. Cursor and Grok retain their existing adapters.
 
-Every coding agent must run both Sensei and Kyoshi. Antigravity (`agy`) runs neither. There is no AI SDK harness adapter for it, so Eve can't start it the way it starts Codex, OpenCode or Pi.
+## Antigravity profile
 
-`agy` 1.3.4 is not a one-shot CLI. These options were checked with `agy --help`, `agy mcp --help` and `agy models` on 2026-11-01:
+- Uses the installed `agy` and its native sign-in; installs no second copy.
+- Discovers account models and the current default from ACP `session/new`.
+  The model IDs already include thinking levels, so they are shown as separate
+  choices. Selection uses `session/set_model`.
+- Supplies system instructions through `_meta.antigravity.systemPrompt.append`.
+- Resolves host tools named `mcp_ai-sdk-harness-tools_<name>` against the current
+  host-tool catalog, removing Antigravity's injected `toolSummary` input field.
+- Kyoshi uses full permissions. Sensei uses `allow-reads`, refuses write/shell
+  approvals, and runs in a private home without the user's rules or settings.
+  On macOS that home links `Library/Keychains`, allowing native sign-in without
+  copying credentials. Other operating systems have not been verified.
 
-*   `agy mcp add|list|enable` configures MCP servers.
-*   `--conversation <id>` continues an earlier conversation.
-*   `--input-format stream-json` keeps one process open and reads one turn per line.
-*   `--mode plan|accept-edits` chooses how edits are handled. Without `--dangerously-skip-permissions`, it asks for permission.
-*   `agy models` lists the models.
+## Verification
 
-## Goals
+Run `pnpm --filter @dojofoo/harness test:agy` with an installed, signed-in CLI.
+This explicitly opts into real inference. The live suite checks model discovery,
+host-tool input/output and resume in both modes, Kyoshi file creation, Sensei
+file/shell refusal, and cancellation in both modes. The registry records these
+native tier-B results separately from loopback tier-A conformance; Antigravity
+has no loopback configuration in this repository.
 
-*   Write one `HarnessV1` adapter for `agy`, shaped like the local Cursor wrapper (`packages/authoring/src/eve/local-cursor.ts`). It covers starting a turn, streaming its output, cancelling, resuming a conversation by id, and choosing a model.
-*   Prevent Sensei from writing (D18). Sensei's turns run without write or shell tools, or with every write denied automatically. The learner never sees a permission prompt.
-*   Give Kyoshi the full tool set, with no permission prompts either.
-*   Pass the conformance cases in `agent-runtime.md` for both personas, then add the `agy` row to the registry.
+Model discovery and host-tool name validation also have deterministic tests in
+`packages/harness/test/models.test.ts` and `local-acp.test.ts`.
 
-## Open questions
-
-*   Does print mode load the MCP servers that `agy mcp` configured, or does each run need its own MCP configuration? Sensei's and Kyoshi's tools reach the agent over MCP. Unverified.
-*   How does `agy` ask for permission when it has no terminal? Does `--mode plan` deny writes without asking, and can a single tool be turned off? Unverified.
-*   Can `--conversation <id>` resume a conversation after `agy` restarts, the way Eve's re-drive on resume expects? Unverified.
-*   Can conformance run without a login (tier A, against a loopback model), or only with one (tier B)? Unverified.
-
-## Next step
-
-A spike against the installed `agy` that answers the four questions with commands and their output. The adapter design is written after the spike.
+Official reference: https://antigravity.google/docs/ide/extensions/acp

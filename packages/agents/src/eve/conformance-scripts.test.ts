@@ -7,12 +7,14 @@ import { dueFor, outcomesOf, personaResults } from "../../scripts/conformance-re
 // The parts of the tier-B runner and record that need no model (step-8 plan, commit 11)
 describe("tierBAgents", () => {
   it("lists every registry row with an adapter, Cursor included, in registry order", () => {
-    expect(tierBAgents({})).toEqual(["claude", "codex", "cursor", "grok", "opencode", "fx", "pi"]);
+    expect(tierBAgents({})).toEqual(["claude", "codex", "cursor", "agy", "grok", "opencode", "fx", "pi"]);
   });
 
   it("narrows to DOJO_CONFORMANCE_AGENTS in registry order, and refuses a row without an adapter", () => {
     expect(tierBAgents({ DOJO_CONFORMANCE_AGENTS: " opencode, cursor ,," })).toEqual(["cursor", "opencode"]);
-    expect(() => tierBAgents({ DOJO_CONFORMANCE_AGENTS: "cursor,agy,nope" })).toThrow("Not a tier-B agent: agy, nope");
+    expect(tierBAgents({ DOJO_CONFORMANCE_AGENTS: "agy" })).toEqual(["agy"]);
+    expect(() => tierBAgents({ DOJO_CONFORMANCE_AGENTS: "cursor,nope" })).toThrow("Not a tier-B agent: nope");
+    expect(() => tierAAgents({ DOJO_CONFORMANCE_AGENTS: "agy" })).toThrow("Not a tier-A agent: agy");
     // Tier A keeps refusing Cursor
     expect(() => tierAAgents({ DOJO_CONFORMANCE_AGENTS: "cursor" })).toThrow("Not a tier-A agent: cursor");
   });

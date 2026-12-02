@@ -150,7 +150,7 @@ export function SettingsContent({ defaultTab = "Theme", workspace = "Dojo", user
   return <SettingsLayout tab={tab} onTabChange={setTab} onClose={onClose} footer={toast}>
     {tab === "Profile" && <GeneralTab profile={profile} onSave={setProfile} toast={showToast} />}
     {tab === "Members" && <MembersTab toast={showToast} />}
-    {tab === "Theme" && <div className="ui-account-appearance"><AppearanceSettings /></div>}
+    {tab === "Theme" && <div className="ui-ob-card ui-account-appearance"><div className="ui-ob-step"><AppearanceSettings /></div></div>}
     {tab === "API keys" && <KeysTab toast={showToast} />}
   </SettingsLayout>;
 }
@@ -890,7 +890,8 @@ const css = /* css */ `
 .ui-sb-tray__end { padding-right: 44px; }
 .ui-sb-tray__end--key { padding-right: 258px; }
 
-.ui-sb-form { display: grid; padding: 4px; }
+.ui-sb-form { display: grid; padding: 4px; border-radius: calc(var(--radius-2xl) + var(--spacing)); }
+.ui-sb-card.ui-sb-profile__fields { border-radius: var(--radius-2xl); box-shadow: var(--shadow-3); }
 .ui-sb-form__fields { padding: 4px 22px; }
 .ui-sb-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: center; padding: 20px 0; }
 .ui-sb-field + .ui-sb-field { border-top: 1px solid var(--line-soft); }

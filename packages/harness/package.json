@@ -598,12 +598,14 @@
   },
   "scripts": {
     "build": "tsc && node scripts/build-runtime.mjs",
+    "test:agy": "DOJO_AGY_LIVE=1 vitest run test/antigravity.live.test.ts",
     "test:packaging": "pnpm build && node experiments/model-provider/packaging.mjs",
     "types:check": "tsc --noEmit && tsc -p tsconfig.api.json",
     "test": "pnpm build && vitest run && node --test --test-timeout=10000 experiments/model-provider/local-sandbox.test.mjs experiments/model-provider/loopback-openai.test.mjs experiments/model-provider/pi-local-continuation.test.mjs experiments/model-provider/runtime-toolchain.test.mjs && node experiments/model-provider/run.mjs"
   },
   "dependencies": {
     "@ai-sdk/harness": "1.0.170",
+    "@ai-sdk/harness-acp": "1.0.110",
     "@ai-sdk/harness-claude-code": "1.0.174",
     "@ai-sdk/harness-codex": "1.0.172",
     "@ai-sdk/harness-cursor": "1.0.85",

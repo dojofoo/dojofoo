@@ -64,10 +64,11 @@ const css = /* css */ `
 .ui-setup__mode [data-on] { color: var(--ink); }
 .ui-setup__looks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 36px; }
 .ui-setup__looks .ui-as-brief__section { padding: 0; border-top: 0; }
+.ui-setup__looks .ui-as-brief__section { row-gap: 4px; }
 .ui-setup__looks .ui-as-brief__label { padding-bottom: 6px; }
 .ui-setup__code { height: 220px; margin: 20px -28px -4px; overflow: hidden; border-top: 1px solid var(--fluid-hairline); }
 .ui-setup__code .ui-ed { height: 100%; }
-.ui-account-appearance .ui-setup__code { height: 280px; margin: 28px 0 0; }
+.ui-account-appearance .ui-setup__code { height: 280px; margin: 28px 0 0; border: 1px solid var(--line); border-radius: var(--box-radius); }
 .ui-account-appearance .ui-as-brief__option { margin-inline: 0; }
 @container ui-as-main (max-width: 620px) {
   .ui-setup__looks { grid-template-columns: minmax(0, 1fr); }

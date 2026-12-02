@@ -3,7 +3,7 @@ import { offeredFrom, shippedConformance, type ConformanceRecord } from "./confo
 export const agentIds = ["claude", "codex", "cursor", "agy", "grok", "opencode", "fx", "pi"] as const;
 export type AgentId = (typeof agentIds)[number];
 /** Adapter ids stay inside the harness (D12). */
-export type AdapterId = "claude-code" | "codex" | "cursor" | "fx" | "grok-build" | "opencode" | "pi";
+export type AdapterId = "claude-code" | "codex" | "cursor" | "fx" | "grok-build" | "opencode" | "pi" | "acp";
 export type PreventionMechanism = "filter" | "deny";
 export type ReadOnlyPermissionMode = "allow-all" | "allow-reads";
 /** The placeholders an isolation value may name; the harness resolves each from the user's own environment before isolation. */
@@ -27,6 +27,8 @@ export interface UserConfigIsolation {
 export interface ReadOnlyProfile {
   prevention: PreventionMechanism;
   permissionMode: ReadOnlyPermissionMode;
+  /** Agent-specific explanation of the enforced native-tool boundary. */
+  instructions?: string;
   /** HarnessV1 built-in tool keys allowed for read-only personas (step 4 builds the allow-list from them). */
   builtinTools: readonly string[];
   /** Applied when the CLI starts (step 4). */
@@ -43,12 +45,14 @@ export interface AgentRow {
   name: string;
   short: string;
   command: string;
+  /** Native ACP launch, also used to label transport and discover session models. */
+  acp?: { args: readonly string[] };
   install: string;
   docs: string;
   /** The command the "Log in" action shows (D33); empty when the agent has none. */
   login: string;
   executableEnvironment?: string;
-  /** Undefined when no AI SDK adapter exists (agy). */
+  /** Undefined when no harness adapter exists. */
   adapterId?: AdapterId;
   readOnly?: ReadOnlyProfile;
   modelDiscovery?: ModelDiscovery;
@@ -115,7 +119,7 @@ export const agentRows: readonly AgentRow[] = [
     modelDiscovery: { method: "native" },
   },
   {
-    id: "cursor", name: "Cursor", short: "Cursor", command: "cursor-agent", install: "curl https://cursor.com/install -fsS | bash", docs: "cursor.com/cli",
+    id: "cursor", name: "Cursor", short: "Cursor", command: "cursor-agent", install: "curl https://cursor.com/install -fsS | bash", docs: "cursor.com/cli", acp: { args: ["--disable-auto-update", "acp"] },
     login: "cursor-agent login",
     adapterId: "cursor",
     readOnly: {
@@ -127,9 +131,22 @@ export const agentRows: readonly AgentRow[] = [
     },
     modelDiscovery: { method: "acp-probe" },
   },
-  { id: "agy", name: "Antigravity", short: "Antigravity", command: "agy", install: "", docs: "antigravity.google/docs/cli", login: "" },
   {
-    id: "grok", name: "Grok Build", short: "Grok", command: "grok", install: "npm install -g @xai-official/grok", docs: "x.ai/cli",
+    id: "agy", name: "Antigravity", short: "Antigravity", command: "agy", install: "", docs: "antigravity.google/docs/cli",
+    login: "agy acp --login", adapterId: "acp", acp: { args: ["acp"] }, modelDiscovery: { method: "acp-probe" },
+    readOnly: {
+      prevention: "deny", permissionMode: "allow-reads", builtinTools: [],
+      instructions: "Antigravity's native tools are disabled for this Dojofoo session. Do not call native file, shell, browser or subagent tools, including read-only commands. Use only the host tools supplied in this turn. Read course files and tests through dojo_context when it is supplied; if context is missing, ask the learner instead of inspecting the filesystem.",
+      userConfig: {
+        environment: { DOJO_AGY_HOME: "{home}" },
+        home: { links: { "Library/Keychains": "{userHome}/Library/Keychains" } },
+        tierA: false,
+        note: "ACP launches in a private home; macOS keeps access to its existing keychain. Write and shell requests require approval and are refused by Sensei.",
+      },
+    },
+  },
+  {
+    id: "grok", name: "Grok Build", short: "Grok", command: "grok", install: "npm install -g @xai-official/grok", docs: "x.ai/cli", acp: { args: ["agent", "stdio"] },
     login: "grok login",
     adapterId: "grok-build",
     readOnly: {
