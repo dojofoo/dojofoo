@@ -80,7 +80,7 @@ async function listedModels(agent: AgentId, signal: AbortSignal): Promise<Harnes
   const discovery = agentRow(agent).modelDiscovery;
   if (discovery?.method === "cli-aliases") return discovery.aliases.map(id => ({ id, name: id, efforts: [] }));
   if (discovery?.method === "claude-sdk") return claudeModels(signal);
-  if (discovery?.method === "acp-probe") return agent === "cursor" || agent === "grok" ? acpModels(agent, signal) : [];
+  if (discovery?.method === "acp-probe") return agent === "cursor" || agent === "grok" || agent === "agy" ? acpModels(agent, signal) : [];
   if (discovery?.method !== "native") return [];
   if (agent === "codex") return codexModels(signal);
   if (agent === "fx") return fxModels(signal);
@@ -128,12 +128,10 @@ export async function claudeModels(signal: AbortSignal, executable = resolveAgen
   }
 }
 
-const acpLaunch = { cursor: ["--disable-auto-update", "acp"], grok: ["agent", "stdio"] } as const;
-
 /** Cursor and Grok list their models only in an ACP session: start one in an empty folder, read its model list, close it and stop
  *  the CLI. No prompt is sent. A missing CLI lists none. Grok keeps a closed or deleted session in its history (open risk 3), so its
  *  probe runs in a throwaway copy of Sensei's private home, which lists the models Sensei can use and is removed afterwards. */
-export async function acpModels(agent: "cursor" | "grok", signal: AbortSignal,
+export async function acpModels(agent: "cursor" | "grok" | "agy", signal: AbortSignal,
   options: { executable?: string; args?: readonly string[]; environment?: NodeJS.ProcessEnv } = {}): Promise<HarnessModelChoice[]> {
   const executable = options.executable ?? resolveAgentExecutable(agent);
   if (!executable) return [];
@@ -142,7 +140,7 @@ export async function acpModels(agent: "cursor" | "grok", signal: AbortSignal,
   const environment = state
     ? await readOnlyEnvironment("grok", options.environment ?? process.env, { stateDirectory: state, eveSessionId: "model-probe" })
     : options.environment ?? process.env;
-  const child = spawn(executable, [...(options.args ?? acpLaunch[agent])], { cwd, env: environment, stdio: ["pipe", "pipe", "ignore"] });
+  const child = spawn(executable, [...(options.args ?? agentRow(agent).acp!.args)], { cwd, env: environment, stdio: ["pipe", "pipe", "ignore"] });
   const rpc = new JSONRPCClient(request => new Promise<void>((resolve, reject) => {
     child.stdin.write(`${JSON.stringify(request)}\n`, error => error ? reject(error) : resolve());
   }));
@@ -170,7 +168,8 @@ export async function acpModels(agent: "cursor" | "grok", signal: AbortSignal,
   try {
     const initialized = await request("initialize", { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } });
     const session = await request("session/new", { cwd, mcpServers: [] });
-    const choices = agent === "cursor" ? cursorModels(session?.configOptions) : grokModels(session?.models?.availableModels);
+    const choices = agent === "cursor" ? cursorModels(session?.configOptions) : grokModels(session?.models?.availableModels)
+      .map(choice => agent === "agy" && choice.id === session?.models?.currentModelId ? { ...choice, default: true } : choice);
     const capabilities = initialized?.agentCapabilities?.sessionCapabilities;
     if (capabilities?.close && typeof session?.sessionId === "string") {
       await request("session/close", { sessionId: session.sessionId }).catch(() => {});

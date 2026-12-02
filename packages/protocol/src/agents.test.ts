@@ -9,7 +9,7 @@ describe("coding-agent registry", () => {
 
   // offeredAgents() reads the shipped conformance.json, so this also fails when the committed record stops parsing
   it("offers the rows whose latest record passes both personas: every tier-A agent, and Cursor not until tier B", () => {
-    expect(offeredAgents().map(row => row.id)).toEqual(["claude", "codex", "grok", "opencode", "fx", "pi"]);
+    expect(offeredAgents().map(row => row.id)).toEqual(["claude", "codex", "agy", "grok", "opencode", "fx", "pi"]);
     expect(offeredAgents({ schema: 1, entries: [] })).toEqual([]);
   });
 

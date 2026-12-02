@@ -52,9 +52,9 @@ describe("agents", () => {
     expect(await response.json()).toEqual({
       data: [
         { id: "codex", name: "Codex", selected: true, status: "stopped" },
-        ...["claude", "grok", "opencode", "fx", "pi"].map(id => ({ id, name: expect.any(String), selected: false, status: "stopped" })),
+        ...["claude", "agy", "grok", "opencode", "fx", "pi"].map(id => ({ id, name: expect.any(String), selected: false, status: "stopped" })),
       ],
-      pagination: { page: 0, perPage: 100, total: 6, hasMore: false },
+      pagination: { page: 0, perPage: 100, total: 7, hasMore: false },
     });
   });
 

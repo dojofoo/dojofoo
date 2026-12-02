@@ -23,6 +23,12 @@
   },
   "exports": {
     "./package.json": "./package.json",
+    "./acp": {
+      "types": "./src/acp.ts",
+      "development": "./src/acp.ts",
+      "import": "./dist/acp.js",
+      "default": "./dist/acp.js"
+    },
     "./evaluation/material": {
       "types": "./src/evaluation/material.ts",
       "development": "./src/evaluation/material.ts",

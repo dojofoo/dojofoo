@@ -57,7 +57,7 @@ describe("local agent runtime", () => {
     const { local, workspaceId } = runtime();
     const agents = await local.agents(workspaceId);
     expect(agents[0]).toEqual({ id: "codex", name: "Codex", selected: true, status: "stopped" });
-    expect(agents.map(agent => agent.id)).toEqual(["codex", "claude", "grok", "opencode", "fx", "pi"]);
+    expect(agents.map(agent => agent.id)).toEqual(["codex", "claude", "agy", "grok", "opencode", "fx", "pi"]);
   });
 
   it("accepts registered standalone authoring courses without learner workspace configuration", async () => {
@@ -143,7 +143,7 @@ describe("local agent runtime", () => {
 
   it("refuses a saved selection that is no longer offered with 409 agent_not_offered", async () => {
     const { local, workspaceId, root, owned } = runtime();
-    writeFileSync(resolve(root, ".dojo", "runtimes.json"), JSON.stringify({ agent: "agy" }));
+    writeFileSync(resolve(root, ".dojo", "runtimes.json"), JSON.stringify({ agent: "cursor" }));
     const agent = (await local.agents(workspaceId))[0]!.id;
     await expect(local.connect(workspaceId, { agent, persona: "sensei" })).rejects.toMatchObject({ status: 409, code: "agent_not_offered" });
     await expect(local.start(workspaceId, agent)).rejects.toMatchObject({ status: 409, code: "agent_not_offered" });
@@ -440,11 +440,18 @@ describe("select", () => {
     expect(readFileSync(resolve(root, ".dojo", "runtimes.json"), "utf8")).toBe(before);
   });
 
+  it("selects Antigravity for a workspace", async () => {
+    const { local, workspaceId, root } = runtime();
+    await local.select(workspaceId, "agy");
+    expect(savedAgent(root)).toBe("agy");
+    expect((await local.agents(workspaceId)).find(agent => agent.id === "agy")).toMatchObject({ selected: true });
+  });
+
   it("select refuses unknown and not-offered agents", async () => {
     const { local, workspaceId, root } = runtime();
     await expect(local.select(workspaceId, "nope")).rejects.toMatchObject({ status: 404, code: "agent_not_found" });
     await expect(local.select(workspaceId, "constructor")).rejects.toMatchObject({ status: 404, code: "agent_not_found" });
-    await expect(local.select(workspaceId, "agy")).rejects.toMatchObject({ status: 409, code: "agent_not_offered", message: "Antigravity isn't available yet. Choose another coding agent." });
+    await expect(local.select(workspaceId, "cursor")).rejects.toMatchObject({ status: 409, code: "agent_not_offered", message: "Cursor isn't available yet. Choose another coding agent." });
     await expect(local.select("missing", "opencode")).rejects.toMatchObject({ status: 404, code: "workspace_not_found" });
     expect(savedAgent(root)).toBe("codex");
   });

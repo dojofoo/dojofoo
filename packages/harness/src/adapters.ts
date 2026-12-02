@@ -8,10 +8,11 @@ import { agentRow, isAgentId, type AdapterId, type AgentId } from "@dojofoo/prot
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { createLocalCursor } from "./local-cursor.js";
+import { createAntigravity } from "./local-acp.js";
 import { readOnlyAdapterSettings, withoutBuiltinFiltering, type HarnessMode } from "./read-only.js";
 
 type CachedAdapter = ReturnType<typeof createClaudeCode> | ReturnType<typeof createCodex> | ReturnType<typeof createLocalCursor>
-  | ReturnType<typeof createFx> | ReturnType<typeof createGrokBuild> | ReturnType<typeof createOpenCode>;
+  | ReturnType<typeof createFx> | ReturnType<typeof createGrokBuild> | ReturnType<typeof createOpenCode> | ReturnType<typeof createAntigravity>;
 export type AgentAdapter = CachedAdapter | ReturnType<typeof createPi>;
 
 type Settings = Record<string, unknown>;
@@ -19,6 +20,7 @@ const factories: Record<Exclude<AdapterId, "pi">, (settings: Settings) => Cached
   "claude-code": settings => createClaudeCode({ port: 0, ...settings }),
   codex: settings => createCodex({ port: 0, ...settings }),
   cursor: () => createLocalCursor(),
+  acp: () => createAntigravity(),
   fx: settings => createFx({ ...settings }),
   "grok-build": settings => createGrokBuild({ port: 0, ...settings }),
   opencode: settings => createOpenCode({ port: 0, ...settings }),
@@ -66,3 +68,4 @@ export * from "./local-runtime.js";
 export * from "./one-shot.js";
 export * from "./models.js";
 export * from "./access.js";
+export { createLocalACP } from "./local-acp.js";

@@ -412,7 +412,7 @@ export async function openTierBCase(agent: AgentId, id: string): Promise<TierBCo
   const dojofooHome = join(root, "dojofoo-home");
   await mkdir(dojofooHome);
   const home = process.env.HOME ?? homedir();
-  const bootstrap = join(home, ".ai-sdk-harness");
+  const bootstrap = join(home, ".ai-sdk-harness", ...(agent === "agy" ? [".harness-bootstrap", "agy"] : []));
   const markers = [...new Set([root, bootstrap, ...(existsSync(bootstrap) ? [await realpath(bootstrap)] : [])])];
   const cleanups: Array<() => Promise<unknown> | unknown> = [];
   return {

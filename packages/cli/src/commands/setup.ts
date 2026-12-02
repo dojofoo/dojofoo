@@ -18,7 +18,7 @@ const AGENTS_SKILLS_DIR = ".agents/skills";
 
 export type AgentName = keyof typeof AGENTS;
 
-const INTERACTIVE_AGENTS = (["opencode", "codex", "pi"] as const satisfies readonly AgentName[])
+const INTERACTIVE_AGENTS = (["opencode", "codex", "pi", "agy"] as const satisfies readonly AgentName[])
   .map(value => ({ name: agentRow(value).name, value }));
 
 export function detectAgentsFromEnv(): AgentName[] {
@@ -103,7 +103,7 @@ export async function setup(
   if (detected.length === 0) {
     detected = await selectAgents();
     if (detected.length === 0) {
-      console.log(`No coding agents selected. Run ${CLI} install --agent opencode,codex,pi when you're ready.`);
+      console.log(`No coding agents selected. Run ${CLI} install --agent opencode,codex,pi,agy when you're ready.`);
       return;
     }
   }
@@ -144,7 +144,7 @@ export async function selectAgentsInteractively(): Promise<AgentName[]> {
   const readline = createInterface({ input: process.stdin, output: process.stdout });
   try {
     process.stdout.write(`Which coding agents do you use?\n${INTERACTIVE_AGENTS
-      .map(({ name }, index) => `  ${index + 1}. ${name}`)
+      .map(({ name, value }, index) => `  ${index + 1}. ${name}${agentRow(value).acp ? " (via ACP)" : ""}`)
       .join("\n")}\n`);
     while (true) {
       const answer = await readline.question("Select one or more (comma-separated): ");

@@ -25,6 +25,14 @@ type Model = ReturnType<typeof experimental_createHarnessModel>["model"];
 const textOf = (result: Awaited<ReturnType<Model["doGenerate"]>>) => result.content.flatMap(part => part.type === "text" ? [part.text] : []).join("");
 
 describe("read-only harness model", () => {
+  it("tells Antigravity that native shell reads are unavailable too", async () => {
+    let instructions = "";
+    const native = fakeHarness({ script: turn => { instructions = turn.instructions ?? ""; reply(turn.emit, "Ready."); } });
+    const { model } = experimental_createHarnessModel({ harness: native.harness, sandbox: fakeSandbox() }, { mode: "read-only", agent: "agy" });
+    await model.doGenerate({ prompt: userPrompt("Begin."), tools: [eveTool("dojo_context")] });
+    expect(instructions).toContain("including read-only commands");
+    expect(instructions).toContain("dojo_context");
+  });
   it("a read-only call allows only the row's built-ins plus that call's Eve tools", async () => {
     const native = fakeHarness({ builtins: claudeBuiltins });
     const { model } = experimental_createHarnessModel({ harness: native.harness, sandbox: fakeSandbox() }, { mode: "read-only", agent: "claude" });
@@ -255,5 +263,19 @@ describe("read-only isolation", () => {
     expect(openCode.XDG_DATA_HOME).toBe(join(user, ".local/share"));
     const custom = await readOnlyEnvironment("opencode", { HOME: user, XDG_DATA_HOME: join(root, "data") }, { stateDirectory: state });
     expect(custom.XDG_DATA_HOME).toBe(join(root, "data"));
+  });
+
+  it("Antigravity keeps its keychain but excludes the user's rules, skills and settings", async () => {
+    const root = await temporary();
+    const user = join(root, "user");
+    await mkdir(join(user, "Library/Keychains"), { recursive: true });
+    await mkdir(join(user, ".gemini"), { recursive: true });
+    await writeFile(join(user, ".gemini/GEMINI.md"), "USER_RULES");
+    const environment = await readOnlyEnvironment("agy", { HOME: user }, { stateDirectory: join(root, "state") });
+    const isolated = environment.DOJO_AGY_HOME!;
+    expect(isolated).not.toBe(user);
+    expect(readlinkSync(join(isolated, "Library/Keychains"))).toBe(join(user, "Library/Keychains"));
+    expect(existsSync(join(isolated, ".gemini/GEMINI.md"))).toBe(false);
+    expect(existsSync(join(isolated, ".agents"))).toBe(false);
   });
 });

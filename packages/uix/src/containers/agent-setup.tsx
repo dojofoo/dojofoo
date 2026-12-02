@@ -172,7 +172,7 @@ export function AgentSetup({ step, done, courses, onNext, onBack, onSkip, onFini
                     {installed.map((item, index) => (
                       <button key={item.id} type="button" role="checkbox" aria-checked={selectedAgents.includes(item.id)} className="ui-ob-template" style={{ "--i": index } as CSSProperties} onClick={() => toggleAgent(item.id)}>
                         <span className="ui-setup__agent-icon"><Icon icon={item.icon} size={20} /></span>
-                        <b className="ui-ob-template__name">{item.name}</b>
+                        <b className="ui-ob-template__name">{item.name}{item.acp ? " (via ACP)" : ""}</b>
                         <span className="ui-ob-template__check rounded-sm" aria-hidden="true"><Icon icon={Tick02Icon} size={12} stroke={2.4} /></span>
                       </button>
                     ))}
@@ -181,7 +181,7 @@ export function AgentSetup({ step, done, courses, onNext, onBack, onSkip, onFini
                         style={{ "--i": installed.length + index } as CSSProperties}>
                         <span className="ui-setup__agent-icon"><Icon icon={item.icon} size={20} /></span>
                         <span className="ui-setup__agent-text">
-                          <b className="ui-ob-template__name">{item.name}</b>
+                          <b className="ui-ob-template__name">{item.name}{item.acp ? " (via ACP)" : ""}</b>
                           <small id={`setup-unsupported-${item.id}`}>Not supported yet</small>
                         </span>
                       </div>

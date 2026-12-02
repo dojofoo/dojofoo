@@ -2496,6 +2496,80 @@
         "budgetPromptOnMessage": 2,
         "guardWriteAfterPause": true
       }
+    },
+    {
+      "agent": "agy",
+      "tier": "B",
+      "recordedAt": "2026-12-02T21:12:18.370611+00:00",
+      "commit": "e47e273fe3a8c379a16629f9e59e5e33a87e6702",
+      "platform": "darwin-arm64",
+      "step": 8,
+      "adapter": {
+        "package": "@ai-sdk/harness-acp",
+        "version": "1.0.110"
+      },
+      "cli": {
+        "name": "agy",
+        "version": "1.5.22",
+        "source": "user-install"
+      },
+      "cliRange": "=1.5.22",
+      "personas": {
+        "kyoshi": "pass",
+        "sensei": "pass"
+      },
+      "cases": {
+        "kyoshi.acp.discovers-the-accounts-models-and-its-default": "passed",
+        "kyoshi.acp.full-sends-host-tools-receives-their-results-and-resumes-the-conversation": "passed",
+        "sensei.acp.read-only-sends-host-tools-receives-their-results-and-resumes-the-conversation": "passed",
+        "kyoshi.acp.kyoshi-can-write-a-file": "passed",
+        "sensei.acp.sensei-refuses-a-file-write-without-a-user-approval": "passed",
+        "sensei.acp.sensei-refuses-a-shell-write-without-a-user-approval": "passed",
+        "kyoshi.acp.full-cancels-a-streaming-turn": "passed",
+        "sensei.acp.read-only-cancels-a-streaming-turn": "passed"
+      },
+      "latency": null,
+      "absolutePathReads": null,
+      "userConfig": {},
+      "note": "Native ACP acceptance on the working tree: packages/harness/test/antigravity.live.test.ts, DOJO_AGY_LIVE=1. All 8 tests passed (46.70 s): account model discovery, host-tool round trips and resume for both personas, Kyoshi writes, Sensei file/shell refusal, cancellation for both. This is native tier B, not loopback tier A. macOS Keychain access is retained in the private Sensei home."
+    },
+    {
+      "agent": "agy",
+      "tier": "B",
+      "recordedAt": "2026-12-02T21:20:51.677712+00:00",
+      "commit": "e47e273fe3a8c379a16629f9e59e5e33a87e6702",
+      "platform": "darwin-arm64",
+      "step": 8,
+      "adapter": {
+        "package": "@ai-sdk/harness-acp",
+        "version": "1.0.110"
+      },
+      "cli": {
+        "name": "agy",
+        "version": "1.5.22",
+        "source": "user-install"
+      },
+      "cliRange": "=1.5.22",
+      "personas": {
+        "kyoshi": "pass",
+        "sensei": "pass"
+      },
+      "cases": {
+        "kyoshi.acp.discovers-the-accounts-models-and-its-default": "passed",
+        "kyoshi.acp.full-sends-host-tools-receives-their-results-and-resumes-the-conversation": "passed",
+        "sensei.acp.read-only-sends-host-tools-receives-their-results-and-resumes-the-conversation": "passed",
+        "kyoshi.acp.kyoshi-can-write-a-file": "passed",
+        "sensei.acp.sensei-refuses-a-file-write-without-a-user-approval": "passed",
+        "sensei.acp.sensei-refuses-a-shell-write-without-a-user-approval": "passed",
+        "kyoshi.acp.full-cancels-a-streaming-turn": "passed",
+        "sensei.acp.read-only-cancels-a-streaming-turn": "passed",
+        "sensei.tier-b.acp-read-only": "passed",
+        "kyoshi.tier-b.cold-start": "passed"
+      },
+      "latency": null,
+      "absolutePathReads": null,
+      "userConfig": {},
+      "note": "Final working-tree verification on macOS, agy 1.5.22: all 8 native ACP acceptance tests passed (95.29 s), plus packaged Sensei acp-read-only and Kyoshi cold-start (2 passed, 61.64 s). Sensei receives the explicit no-native-tools guidance; file/shell permissions remain enforced. The browser selected Antigravity at onboarding, listed all four account models, and persisted Hydrogen Low across reload. This is native tier B, not loopback tier A."
     }
   ]
 }

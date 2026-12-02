@@ -36,9 +36,9 @@ export function caseBaseEnvironment(home = join(conformancePaths().home, "runner
   return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined));
 }
 
-/** Every registry row with an adapter except Cursor, or the DOJO_CONFORMANCE_AGENTS subset, in registry order. */
+/** Registry rows that support isolated loopback inference, or the requested subset. Native-only ACP agents run in tier B. */
 export function tierAAgents(environment = process.env) {
-  const agents = agentRows.filter(row => row.adapterId && row.id !== "cursor").map(row => row.id);
+  const agents = agentRows.filter(row => row.adapterId && row.readOnly?.userConfig.tierA !== false).map(row => row.id);
   const subset = environment.DOJO_CONFORMANCE_AGENTS?.split(",").map(agent => agent.trim()).filter(Boolean);
   if (!subset?.length) return agents;
   const unknown = subset.filter(agent => !agents.includes(agent));

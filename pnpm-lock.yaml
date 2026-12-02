@@ -485,6 +485,9 @@ importers:
       '@ai-sdk/harness':
         specifier: 1.0.170
         version: 1.0.170(ws@8.23.0)(zod@4.6.7)
+      '@ai-sdk/harness-acp':
+        specifier: 1.0.110
+        version: 1.0.110(patch_hash=ea89c7d5b73ab0cc93e51f5fe9debc67079811d4d6ec1c1d979e5e6c4c57bd5e)(zod@4.6.7)
       '@ai-sdk/harness-claude-code':
         specifier: 1.0.174
         version: 1.0.174(zod@4.6.7)

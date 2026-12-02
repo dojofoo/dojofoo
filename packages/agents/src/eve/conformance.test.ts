@@ -1088,6 +1088,17 @@ const cases: ConformanceCase[] = [
     { run: context => switchAwayAndBack(context, "sensei", "new-session") }),
   later(7, "sensei", "sensei.evaluation.trial-loopback", "An evaluation trial runs against the loopback model", { run: trialLoopback }),
   later(8, "sensei", "sensei.tier-b.latency", "Median time to first output is at most 15 s", { tier: "B", agents: "tier-b", runTierB: tierBLatency }),
+  later(8, "sensei", "sensei.tier-b.acp-read-only", "Antigravity uses host context instead of native shell reads", {
+    tier: "B", agents: ["agy"], runTierB: async context => {
+      const port = await learnerPort(context);
+      const ended = await runHost(context, undefined, harnessPath, { scenario: "tier-b-turns", persona: "sensei", hostPort: port.url,
+        args: ["--messages", "1"], killAfterMs: tierBHostMs }).done;
+      const turns = tierBTurns(ended);
+      expect(ended.error, ended.output.slice(-4000)).toBeUndefined();
+      expect(turns.map(turn => turn.phase)).toEqual(["begin", "message"]);
+      for (const turn of turns) expect(answered(turn.status), JSON.stringify(turn) + ended.output.slice(-4000)).toBe(true);
+    },
+  }),
   later(8, "sensei", "sensei.tier-b.leave-cancels-begin-turns", "Leaving N lessons cancels their begin turns", { tier: "B", agents: "tier-b", runTierB: tierBBeginTurns }),
   later(8, "sensei", "sensei.tier-b.two-hosts-one-agent", "Two hosts on one agent (open risk 6)", { tier: "B", agents: "tier-b", runTierB: tierBTwoHosts }),
   later(8, "sensei", "sensei.tier-b.host-memory", "Host memory", { tier: "B", agents: "tier-b", runTierB: tierBHostMemory }),

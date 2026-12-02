@@ -1,4 +1,5 @@
-import { useState, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { Collapsible } from "radix-ui";
 import { paneViewTransition } from "../lib/view-transition";
 import { ContentSettings } from "../components/content-settings";
 import type { ContentKind } from "../lib/content-preferences";
@@ -6,7 +7,7 @@ import { AppShell, Icon, type AppShellProps } from "../components/app-shell";
 import { Breadcrumbs, type Crumb } from "../components/breadcrumbs";
 import { CommandPalette } from "../components/command-palette";
 import type { CommandGroup } from "../components/command-menu";
-import { Cancel01Icon, ChatAiIcon, EvalsIcon, Settings04Icon } from "../lib/icons";
+import { ArrowDown01Icon, Cancel01Icon, ChatAiIcon, EvalsIcon, Settings04Icon } from "../lib/icons";
 import { learningWorkspaceCss as css } from "../lib/learning-workspace-styles";
 
 /** Controlled editor/material/conversation layout; applications own all content and requests. */
@@ -106,12 +107,45 @@ export function AgentChatWorkspace({ crumbs, editor, details, evals, header, com
           </span>
         </header>
         {showEvals ? <div className="ui-as-chat__evals scroll-fade" aria-label="Evals" role="region">{evals}</div> : null}
-        <div className="ui-as-chat__editor" hidden={showEvals} data-details={details ? "" : undefined}>
+        {contentKind === "slides" && editor && details ? <SlideDescription editor={editor} details={details} hidden={showEvals} /> : <div className="ui-as-chat__editor" hidden={showEvals} data-details={details ? "" : undefined}>
             {details ? <>{editor && <div className="ui-as-chat__code">{editor}</div>}<div className="ui-as-chat__details scroll-fade">{details}</div></> : editor}
-          </div>
+          </div>}
       </section>
     </div>
   </AppShell>;
+}
+
+/** A full-width deck must not squeeze its description into a sliver. */
+function SlideDescription({ editor, details, hidden }: { editor: ReactNode; details: ReactNode; hidden: boolean }) {
+  const container = useRef<HTMLDivElement>(null);
+  const wasCramped = useRef(false);
+  const [cramped, setCramped] = useState(false);
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    const element = container.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => {
+      const { width, height } = element.getBoundingClientRect();
+      if (!width || !height) return;
+      const navigation = element.querySelector(".ui-slide-deck__navigation")?.getBoundingClientRect().height ?? 0;
+      const toggle = element.querySelector(".ui-as-chat__description-toggle")?.getBoundingClientRect().height ?? 0;
+      // Keep at least 10rem for reading below a naturally sized 16:9 slide.
+      const next = height - width * 9 / 16 - navigation - toggle < 160;
+      if (next && !wasCramped.current) setOpen(false);
+      wasCramped.current = next;
+      setCramped(next);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return <Collapsible.Root ref={container} open={open} onOpenChange={setOpen} hidden={hidden}
+    className="ui-as-chat__editor" data-details="" data-slide-description="" data-description-bounded={cramped || !open ? "" : undefined}>
+    <div className="ui-as-chat__code">{editor}</div>
+    <Collapsible.Trigger className="ui-as-chat__description-toggle">
+      {open ? "Hide description" : "Show description"}<Icon icon={ArrowDown01Icon} size={14} />
+    </Collapsible.Trigger>
+    <Collapsible.Content className="ui-as-chat__details scroll-fade">{details}</Collapsible.Content>
+  </Collapsible.Root>;
 }
 
 /** The thread and composer shared by Pages and native conversation controllers. */

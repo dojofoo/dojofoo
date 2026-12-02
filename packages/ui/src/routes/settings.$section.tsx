@@ -39,7 +39,7 @@ function SettingsPage() {
     onNavigate={id => { void navigate({ to: id === "explore" ? "/explore" : "/" }); }} onSearch={() => setPaletteOpen(true)}>
     <AccountSettingsContent tab={sections[section as Section]} name={account.user.name}
       // Each section is its own history entry, one deeper into settings
-      onTabChange={next => { void navigate({ params: { section: next === "Profile" ? "profile" : "theme" }, state: { settingsDepth: (depth ?? 0) + 1 } }); }}
+      onTabChange={next => { void navigate({ params: { section: next === "Profile" ? "profile" : "theme" }, state: { settingsDepth: (depth ?? 0) + 1 }, viewTransition: false }); }}
       // Back past every settings page to the one that opened settings, a lesson or a draft included; the dashboard when none did
       onClose={() => { if (depth) router.history.go(-depth); else void navigate({ to: "/" }); }} />
     <DashboardPalette open={paletteOpen} onOpenChange={setPaletteOpen} />

@@ -17,6 +17,21 @@ import { startLoopbackModel } from "../experiments/model-provider/loopback-opena
 import { agentAdapter, createLocalSandbox, experimental_createHarnessModel } from "../src/adapters.ts";
 
 describe("coding-agent adapters", () => {
+  it("uses ACP for the installed Antigravity CLI", async () => {
+    const root = await mkdtemp(join(tmpdir(), "dojo-agy-launch-"));
+    try {
+      await writeFile(join(root, "agy"), "#!/bin/sh\nexit 0\n", { mode: 0o700 });
+      vi.stubEnv("PATH", `${root}${delimiter}${process.env.PATH}`);
+      const harness = await agentAdapter("agy");
+      expect(harness.harnessId).toBe("agy");
+      expect(harness.supportsBuiltinToolApprovals).toBe(true);
+      expect(harness.supportsBuiltinToolFiltering).toBe(false);
+      const bootstrap = await harness.getBootstrap!({});
+      expect(bootstrap.files?.find(file => file.path.endsWith("install.sh"))?.content).not.toContain("curl");
+      expect(bootstrap.files?.find(file => file.path.endsWith("install.sh"))?.content).toContain(join(root, "agy"));
+    } finally { vi.unstubAllEnvs(); await rm(root, { recursive: true, force: true }); }
+  });
+
   it("runs Pi on the providers and models of the agent folder PI_CODING_AGENT_DIR names", async () => {
     const root = await realpath(await mkdtemp(join(tmpdir(), "dojo-adapters-pi-")));
     const endpoint = await startLoopbackModel({ responses: false });
@@ -97,7 +112,7 @@ describe("coding-agent adapters", () => {
     }
   });
 
-  it.each(["unknown", "constructor", "__proto__", "toString", "agy"])(
+  it.each(["unknown", "constructor", "__proto__", "toString"])(
     "rejects %s rather than silently switching agents",
     async (name) => {
       await expect(agentAdapter(name as AgentId)).rejects.toThrow(`Unsupported coding agent: ${name}`);

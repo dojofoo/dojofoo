@@ -3,7 +3,7 @@ import { jsonSchema, tool } from "ai";
 
 /** A minimal HarnessV1 adapter: it records every doStart and replays the parts a test scripts for each prompt. */
 export type Emit = (event: Record<string, unknown>) => void;
-export type Script = (turn: { prompt: string; emit: Emit }) => void | {
+export type Script = (turn: { prompt: string; instructions?: string; emit: Emit }) => void | {
   approve?(answer: { approvalId: string; approved: boolean }, emit: Emit): void;
   result?(result: { toolCallId: string; output: unknown }, emit: Emit): void;
 };
@@ -62,12 +62,12 @@ export function fakeHarness(options: { harnessId?: string; builtins?: Record<str
       return {
         sessionId: start.sessionId, isResume: Boolean(start.continueFrom || start.resumeFrom),
         async doCompact() { compactions.push(start.sessionId); },
-        async doPromptTurn(turn: { prompt: string; emit: Emit }) {
+        async doPromptTurn(turn: { prompt: string; instructions?: string; emit: Emit }) {
           history.push(turn.prompt);
           const done = Promise.withResolvers<void>();
           let settled = true;
           let lastCall: { toolCallId: string; toolName: string } | undefined;
-          pending = script({ prompt: turn.prompt, emit: event => {
+          pending = script({ prompt: turn.prompt, instructions: turn.instructions, emit: event => {
             // A pending approval or host tool keeps the native turn open
             if (event.type === "tool-approval-request" || (event.type === "tool-call" && !event.providerExecuted)) settled = false;
             if (event.type === "tool-call") lastCall = { toolCallId: String(event.toolCallId), toolName: String(event.toolName) };
