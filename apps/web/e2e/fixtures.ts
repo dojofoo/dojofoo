@@ -5,12 +5,16 @@ export { expect } from "@playwright/test";
 // The test API the website forwards /api/v1 to (playwright.config.ts)
 export const apiOrigin = process.env.DOJO_API_TEST_ORIGIN ?? `http://127.0.0.1:${process.env.DOJO_API_TEST_PORT ?? "4311"}`;
 
-// Third-party embeds are live network: the home page's VibeKing badge can hold the page's load event for as long
+// Third-party embeds are live network: the home page's badges can hold the page's load event for as long
 // as that site takes to answer. Serve a blank badge of the same size instead.
 export async function fakeThirdParties(context: BrowserContext) {
   await context.route("https://vibeking.fun/**", route => route.fulfill({
     contentType: "image/svg+xml",
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="250" height="60"/>',
+  }));
+  await context.route("https://www.scrolllaunch.com/api/badge/dojo-foo", route => route.fulfill({
+    contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="220" height="48"/>',
   }));
 }
 

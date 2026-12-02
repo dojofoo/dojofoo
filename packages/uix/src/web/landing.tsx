@@ -126,9 +126,16 @@ export function LandingPage({ learning, courses, preview, backdrop, artwork = fa
               pushes its near-black box to black and blends it into the page (lighten keeps whichever is lighter). Its square icon is
               clipped off too, with its "Featured on" line, and VibeKing's bare logo laid beside the wordmark, centred on it –
               clicks pass through to the link – flush with the heading */}
-          <div className="relative mt-6 dark:mt-3">
-            <div className="dark:-ml-[25.5px] [&_a]:inline-block [&_img]:block [&_img]:[clip-path:inset(6%_1%_round_12px)] dark:[&_img]:[clip-path:inset(45%_1%_6%_21%_round_12px)] dark:[&_img]:mix-blend-lighten dark:[&_img]:contrast-125" dangerouslySetInnerHTML={{ __html: VIBEKING_BADGE }} />
-            <div className="pointer-events-none absolute top-[18px] -left-[5px] hidden dark:block [&_svg]:size-[34px]" dangerouslySetInnerHTML={{ __html: VIBEKING_LOGO }} />
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 dark:mt-3">
+            <div className="relative">
+              <div className="dark:-ml-[25.5px] [&_a]:inline-block [&_img]:block [&_img]:[clip-path:inset(6%_1%_round_12px)] dark:[&_img]:[clip-path:inset(45%_1%_6%_21%_round_12px)] dark:[&_img]:mix-blend-lighten dark:[&_img]:contrast-125" dangerouslySetInnerHTML={{ __html: VIBEKING_BADGE }} />
+              <div className="pointer-events-none absolute top-[18px] -left-[5px] hidden dark:block [&_svg]:size-[34px]" dangerouslySetInnerHTML={{ __html: VIBEKING_LOGO }} />
+            </div>
+            {/* Keep the supplied badge, cropping its icon and name separately to remove the panel and center the name. */}
+            <a href="https://www.scrolllaunch.com/products/dojo-foo?ref=badge" target="_blank" rel="noopener" aria-label="ScrollLaunch" className="relative block h-[34px] w-[164px] mix-blend-multiply dark:translate-y-[5px] dark:mix-blend-lighten [&_img]:absolute [&_img]:max-w-none [&_img]:contrast-200 dark:[&_img]:invert">
+              <img src="https://www.scrolllaunch.com/api/badge/dojo-foo" alt="" width="220" height="48" loading="lazy" className="-top-[7px] -left-[14px] [clip-path:inset(10px_177px_10px_14px)]" />
+              <img src="https://www.scrolllaunch.com/api/badge/dojo-foo" alt="" width="220" height="48" loading="lazy" className="-top-[12px] -left-[20px] [clip-path:inset(22px_42px_10px_62px)]" />
+            </a>
           </div>
         </section>
 
