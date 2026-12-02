@@ -1,5 +1,12 @@
 # @dojofoo/config
 
+## 0.3.7
+
+### Patch Changes
+
+- Updated dependencies [9413de1]
+  - @dojofoo/protocol@0.1.5
+
 ## 0.3.6
 
 ### Patch Changes

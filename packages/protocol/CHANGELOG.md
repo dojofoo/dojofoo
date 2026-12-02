@@ -1,5 +1,11 @@
 # @dojofoo/protocol
 
+## 0.1.5
+
+### Patch Changes
+
+- 9413de1: Support Antigravity through native ACP, discover its available models, and label ACP agents during setup. Restore settings frames and stable section navigation, and let cramped slide descriptions collapse or share the available height.
+
 ## 0.1.4
 
 ### Patch Changes
