@@ -66,7 +66,7 @@ export default defineConfig({
       preset: 'vercel',
       vercel: {
         functions: {
-          runtime: 'nodejs22.x',
+          runtime: 'nodejs24.x',
           architecture: 'arm64',
           supportsResponseStreaming: true,
         },

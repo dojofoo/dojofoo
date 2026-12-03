@@ -76,5 +76,8 @@
     "typescript": "6.0.3",
     "vite": "^8.4.0",
     "youch": "^4.1.1"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }
