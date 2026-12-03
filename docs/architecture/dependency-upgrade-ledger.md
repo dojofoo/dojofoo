@@ -507,6 +507,10 @@ Additional runtime constraints remain pinned:
   CLI gate with `Conflicting runtime dependency: ws`. The retained OpenCode
   adapter pins exactly 8.21.0, and the ACP bridge declares `^8.21.0`.
   Revisit WS with the matched adapter migration and runtime packaging validation.
+  PR #323 also retains this pin: a workspace-only WS override leaves the public
+  CLI's dependency declarations unchanged. Aligning the bundled declarations
+  with WS 8.23.1 passed build and resolution probes but failed the normal npm
+  packed-install gate. The first-pass security update does not bypass that gate.
 - `markdown-exit@1.3.0` remains paired with `@shikijs/markdown-exit@4.6.0`.
   The proposed parser 2.1.3 fails the UI type check in `teaching-markdown.ts`:
   Shiki's plugin accepts the 1.x type, while 2.x removes `utils.assign`, `has`
@@ -516,3 +520,8 @@ Additional runtime constraints remain pinned:
 Pi 1.7 compiles with the retained SDK cohort. Its provider catalog renames
 `OpenAI Codex (legacy)` to `OpenAI Codex`; the existing model-availability test
 now expects that name while retaining its credential non-mutation checks.
+
+PR #323 updates the web function to Node 24 and the workspace security overrides
+for Cross-spawn, Minimatch and Terser. These overrides cover workspace builds;
+they do not imply that external Pi packages installed by npm inherit the same
+constraints. Keep the remaining consumer dependency migration separate.
