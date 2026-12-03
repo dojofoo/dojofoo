@@ -486,3 +486,33 @@ Development PR #314 retains these deliberate pins:
 
 The remaining proposed development updates are validated through the clean
 build, repository checks, slide build, website build and hosted PR checks.
+
+Production PR #320 retains the existing AI SDK cohort: `ai@7.0.159`,
+`@ai-sdk/harness@1.0.170`, `@ai-sdk/provider@4.0.35`,
+`@ai-sdk/provider-utils@5.0.72`, and their current harness adapters and sandbox
+package. The proposed partial upgrade mixes branded `FlexibleSchema` types
+from provider-utils 5.0.72 and 5.0.86 and fails compilation with a missing
+`[schemaSymbol]`. ACP, FX and OpenCode remain on the older cohort; migrate and
+verify all adapters together rather than casting away the schema mismatch.
+Dependabot exclusions keep that migration out of the first-pass group.
+
+Additional runtime constraints remain pinned:
+
+- `undici@8.12.3` is an exact dependency of the audited Eve artifact, checked by
+  the runtime assembly script. Changing it belongs with the Eve re-audit.
+- `exact-mirror@0.2.9` satisfies Elysia 1.4.32's `>=0.2.9 <1` peer range;
+  proposed version 1.2.8 does not.
+- `ws@8.21.0` keeps the CLI assembly declarations aligned with bundled adapters.
+  The proposed agents-only 8.23.1 update passes compilation but fails the packed
+  CLI gate with `Conflicting runtime dependency: ws`. The retained OpenCode
+  adapter pins exactly 8.21.0, and the ACP bridge declares `^8.21.0`.
+  Revisit WS with the matched adapter migration and runtime packaging validation.
+- `markdown-exit@1.3.0` remains paired with `@shikijs/markdown-exit@4.6.0`.
+  The proposed parser 2.1.3 fails the UI type check in `teaching-markdown.ts`:
+  Shiki's plugin accepts the 1.x type, while 2.x removes `utils.assign`, `has`
+  and `isString`. Migrate the parser and highlighting integration together;
+  do not cast away that mismatch.
+
+Pi 1.7 compiles with the retained SDK cohort. Its provider catalog renames
+`OpenAI Codex (legacy)` to `OpenAI Codex`; the existing model-availability test
+now expects that name while retaining its credential non-mutation checks.
