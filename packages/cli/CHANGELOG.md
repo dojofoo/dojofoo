@@ -1,5 +1,14 @@
 # dojofoo
 
+## 0.6.6
+
+### Patch Changes
+
+- cf289aa: Update compatible build, test, documentation and slide tooling. Retain the audited Eve runtime and pnpm 10 toolchain for a separate coordinated migration.
+- 4d4015b: Update compatible production libraries while retaining the matched AI SDK adapter set and audited runtime dependencies for a coordinated migration.
+- Updated dependencies [4d4015b]
+  - @dojofoo/agents@0.2.7
+
 ## 0.6.5
 
 ### Patch Changes

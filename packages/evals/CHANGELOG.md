@@ -1,5 +1,13 @@
 # @dojofoo/evals
 
+## 0.0.12
+
+### Patch Changes
+
+- Updated dependencies [4d4015b]
+  - @dojofoo/agents@0.2.7
+  - @dojofoo/harness@0.2.7
+
 ## 0.0.11
 
 ### Patch Changes
