@@ -1,5 +1,11 @@
 # @dojofoo/uix
 
+## 0.2.7
+
+### Patch Changes
+
+- 45c3c62: Hide the VibeKing badge's hype metric and add a theme-aware Smol Launch badge with its name centered and its Featured on line removed.
+
 ## 0.2.6
 
 ### Patch Changes
