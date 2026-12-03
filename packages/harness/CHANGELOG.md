@@ -1,5 +1,11 @@
 # @dojofoo/harness
 
+## 0.2.7
+
+### Patch Changes
+
+- 4d4015b: Update compatible production libraries while retaining the matched AI SDK adapter set and audited runtime dependencies for a coordinated migration.
+
 ## 0.2.6
 
 ### Patch Changes

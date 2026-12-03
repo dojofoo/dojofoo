@@ -50,6 +50,13 @@ and blocking behavior. Vercel's own integration handles promotion. Do not add a
 
 ## Verification, retry, and rollback
 
+After npm accepts publication, its publish-time scan can delay installation by
+five to fifteen minutes or more. The CLI verification step waits up to twenty
+minutes for the exact published version, then runs its installed `--help`.
+An unavailable version still fails the release check after that bounded wait.
+Do not republish or recreate tags to work around a pending registry scan.
+See [npm's scan availability notice](https://blog.github.com/changelog/2026-07-28-npm-publish-time-malware-scanning-and-dual-use-metadata/).
+
 Gate workflow changes with `actionlint`, `node --test
 scripts/vercel/web-release.test.mjs`, and the repository checks. Hosted proof must
 include an untagged build remaining blocked, the tag authorizing only its exact
