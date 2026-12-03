@@ -1,5 +1,14 @@
 # @dojofoo/web
 
+## 0.1.2
+
+### Patch Changes
+
+- 318f0cc: Show the VibeKing rank badge with matching light and dark variants, keeping its background and outline hidden in dark mode.
+- Updated dependencies [318f0cc]
+  - @dojofoo/uix@0.2.8
+  - @dojofoo/ui@0.2.9
+
 ## 0.1.1
 
 ### Patch Changes
