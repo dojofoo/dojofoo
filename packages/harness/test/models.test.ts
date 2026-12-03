@@ -227,7 +227,7 @@ describe("an agent's models", { timeout: 30_000 }, () => {
     expect(byProvider("zai").length).toBeGreaterThan(0);
     for (const choice of byProvider("zai")) expect(choice).not.toHaveProperty("unavailable");
     expect(byProvider("openai-codex").length).toBeGreaterThan(0);
-    for (const choice of byProvider("openai-codex")) expect(choice).toMatchObject({ unavailable: "Sign in to OpenAI Codex (legacy) again", signIn: "openai-codex" });
+    for (const choice of byProvider("openai-codex")) expect(choice).toMatchObject({ unavailable: "Sign in to OpenAI Codex again", signIn: "openai-codex" });
     expect(byProvider("github-copilot").length).toBeGreaterThan(0);
     for (const choice of byProvider("github-copilot")) expect(choice).toMatchObject({ unavailable: "Sign in to GitHub Copilot again", signIn: "github-copilot" });
     // The user's default can't run, so the first model that can is the default
