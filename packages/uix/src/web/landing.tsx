@@ -21,12 +21,6 @@ import { SiteQuestions } from "./questions";
 /** The command that starts dojo: the lesson workspace in the browser – agents and courses are installed from there */
 const START = "npx dojofoo";
 
-/** VibeKing's badge snippet, verbatim */
-const VIBEKING_BADGE = `<a href="https://vibeking.fun/product/dojo-foo" target="_blank" rel="noopener"><img src="https://vibeking.fun/badge/5443.svg" alt="Featured on VibeKing" width="250" height="60"></a>`;
-
-/** VibeKing's logo without its text, verbatim from their site */
-const VIBEKING_LOGO = `<svg viewBox="0 0 100 100" width="24" height="24" fill="none" aria-hidden="true"><path d="M20 25 L50 55 L80 25" stroke="url(#vkcGa)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"></path><path d="M20 50 L50 80 L80 50" stroke="url(#vkcGb)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"></path><defs><linearGradient id="vkcGa" x1="20" y1="25" x2="80" y2="55" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#10B981"></stop><stop offset="100%" stop-color="#059669"></stop></linearGradient><linearGradient id="vkcGb" x1="20" y1="50" x2="80" y2="80" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#34D399"></stop><stop offset="100%" stop-color="#6EE7B7"></stop></linearGradient></defs></svg>`;
-
 const CourseTile = lazy(() => import("./course-tile").then(module => ({ default: module.CourseTile })));
 
 /** The three ways to use a dojo – interview first. */
@@ -122,15 +116,12 @@ export function LandingPage({ learning, courses, preview, backdrop, artwork = fa
         <section className="py-16 max-[721px]:py-11 [&+section]:[background:var(--ui-web-rule)_left_top/var(--ui-web-rule-size)_repeat-x]" aria-labelledby="ui-land-featuring">
           <p className="m-0 text-[length:var(--fs-caption)] font-semibold tracking-[0.05em] text-(--muted) uppercase">Praised and</p>
           <h2 id="ui-land-featuring" className="mt-2 text-[26px] leading-[1.2] font-semibold tracking-[-0.02em]">Featured on</h2>
-          {/* The badge snippet as provided, untouched: the wrapper clips the SVG's outline stroke, top highlight and right-hand hype metric and, in dark mode,
-              pushes its near-black box to black and blends it into the page (lighten keeps whichever is lighter). Its square icon is
-              clipped off too, with its "Featured on" line, and VibeKing's bare logo laid beside the wordmark, centred on it –
-              clicks pass through to the link – flush with the heading */}
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 dark:mt-3">
-            <div className="relative w-[175px]">
-              <div className="dark:-ml-[25.5px] [&_a]:inline-block [&_img]:block [&_img]:max-w-none [&_img]:[clip-path:inset(6%_30%_6%_1%_round_12px)] dark:[&_img]:[clip-path:inset(45%_30%_6%_21%_round_12px)] dark:[&_img]:mix-blend-lighten dark:[&_img]:contrast-125" dangerouslySetInnerHTML={{ __html: VIBEKING_BADGE }} />
-              <div className="pointer-events-none absolute top-[18px] -left-[5px] hidden dark:block [&_svg]:size-[34px]" dangerouslySetInnerHTML={{ __html: VIBEKING_LOGO }} />
-            </div>
+            {/* In dark mode, blend away the panel and clip only its border, keeping the full rank visible. */}
+            <a href="https://vibeking.fun/product/dojo-foo" target="_blank" rel="noopener" className="block">
+              <img src="https://vibeking.fun/badge/5443.svg?style=rank" alt="Featured on VibeKing" width="250" height="60" loading="lazy" className="hidden dark:block dark:[clip-path:inset(6%_1%_round_12px)] dark:mix-blend-lighten dark:contrast-125" />
+              <img src="https://vibeking.fun/badge/5443.svg?theme=light&style=rank" alt="Featured on VibeKing" width="250" height="60" loading="lazy" className="block dark:hidden" />
+            </a>
             {/* Keep the supplied badge, cropping its icon and name separately to remove the panel and center the name. */}
             <a href="https://www.scrolllaunch.com/products/dojo-foo?ref=badge" target="_blank" rel="noopener" aria-label="ScrollLaunch" className="relative block h-[34px] w-[164px] mix-blend-multiply dark:translate-y-[5px] dark:mix-blend-lighten [&_img]:absolute [&_img]:max-w-none [&_img]:contrast-200 dark:[&_img]:invert">
               <img src="https://www.scrolllaunch.com/api/badge/dojo-foo" alt="" width="220" height="48" loading="lazy" className="-top-[7px] -left-[14px] [clip-path:inset(10px_177px_10px_14px)]" />
