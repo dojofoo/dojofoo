@@ -136,6 +136,10 @@ export function LandingPage({ learning, courses, preview, backdrop, artwork = fa
               <img src="https://www.scrolllaunch.com/api/badge/dojo-foo" alt="" width="220" height="48" loading="lazy" className="-top-[7px] -left-[14px] [clip-path:inset(10px_177px_10px_14px)]" />
               <img src="https://www.scrolllaunch.com/api/badge/dojo-foo" alt="" width="220" height="48" loading="lazy" className="-top-[12px] -left-[20px] [clip-path:inset(22px_42px_10px_62px)]" />
             </a>
+            <a href="https://smollaunch.com" target="_blank" rel="noopener" aria-label="Smol Launch" className="relative block h-[36px] w-[156px] mix-blend-multiply dark:translate-y-[3px] dark:mix-blend-lighten [&_img]:absolute [&_img]:max-w-none [&_img]:contrast-200 [&_img]:invert dark:[&_img]:invert-0">
+              <img src="https://smollaunch.com/badges/featured-dark.svg" alt="" width="250" height="60" loading="lazy" className="-top-[13px] -left-[48px] [clip-path:inset(12px_162px_10px_48px)]" />
+              <img src="https://smollaunch.com/badges/featured-dark.svg" alt="" width="250" height="60" loading="lazy" className="-top-[21px] -left-[49px] [clip-path:inset(30px_48px_14px_91px)]" />
+            </a>
           </div>
         </section>
 
