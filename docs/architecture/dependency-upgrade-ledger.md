@@ -466,3 +466,23 @@ parallel legacy Eve runtime. Course files remain unchanged by this transition.
 Live sign-in and teaching quality are outside these offline gates. The retained
 FX adapter and unchanged native HOME preserve the sign-in route; they do not
 prove that a current subscription or installed CLI will authenticate successfully.
+
+## December 2026: first pass of grouped dependency updates
+
+Development PR #314 retains these deliberate pins:
+
+- `eve@1.0.0-rc.1`: the proposed `1.6.0` fails the integrity assertion in
+  `packages/harness/scripts/build-runtime.mjs`. Updating it requires auditing
+  the new tarball, exported API, and five local runtime patches together.
+  Changing the checksum alone would bypass the gate. Dependabot excludes newer
+  Eve versions until that migration is prepared.
+- `pnpm@10.34.9`: the proposal updates only the nested agents executable to
+  pnpm 12 while the repository's package manager remains pnpm 10. Keep the
+  toolchain consistent in this first pass; a major pnpm migration is separate.
+- `markdown-it@14.3.3`: the upgraded Slidev `53.2.1` uses
+  `@comark/markdown-it@0.4.0`, whose peer requires `markdown-it@^14.0.0`.
+  The proposed major 15 violates that range, so keep 14 until the slide
+  integration supports it.
+
+The remaining proposed development updates are validated through the clean
+build, repository checks, slide build, website build and hosted PR checks.
