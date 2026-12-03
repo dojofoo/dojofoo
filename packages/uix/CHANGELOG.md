@@ -1,5 +1,14 @@
 # @dojofoo/uix
 
+## 0.2.5
+
+### Patch Changes
+
+- 9413de1: Support Antigravity through native ACP, discover its available models, and label ACP agents during setup. Restore settings frames and stable section navigation, and let cramped slide descriptions collapse or share the available height.
+- f561d73: Show ScrollLaunch beside VibeKing with a borderless badge that centers the name and adapts to light and dark themes.
+- Updated dependencies [9413de1]
+  - @dojofoo/protocol@0.1.5
+
 ## 0.2.4
 
 ### Patch Changes

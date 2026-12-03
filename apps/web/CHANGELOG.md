@@ -1,5 +1,15 @@
 # @dojofoo/web
 
+## 0.0.10
+
+### Patch Changes
+
+- f561d73: Show ScrollLaunch beside VibeKing with a borderless badge that centers the name and adapts to light and dark themes.
+- Updated dependencies [9413de1]
+- Updated dependencies [f561d73]
+  - @dojofoo/ui@0.2.5
+  - @dojofoo/uix@0.2.5
+
 ## 0.0.9
 
 ### Patch Changes

@@ -1,5 +1,18 @@
 # @dojofoo/ui
 
+## 0.2.5
+
+### Patch Changes
+
+- 9413de1: Support Antigravity through native ACP, discover its available models, and label ACP agents during setup. Restore settings frames and stable section navigation, and let cramped slide descriptions collapse or share the available height.
+- Updated dependencies [9413de1]
+- Updated dependencies [f561d73]
+  - @dojofoo/agents@0.2.6
+  - @dojofoo/harness@0.2.6
+  - @dojofoo/protocol@0.1.5
+  - @dojofoo/uix@0.2.5
+  - @dojofoo/config@0.3.7
+
 ## 0.2.4
 
 ### Patch Changes
