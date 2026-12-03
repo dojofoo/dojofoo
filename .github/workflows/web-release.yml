@@ -1,0 +1,62 @@
+name: Web release
+
+on:
+  push:
+    tags: ['@dojofoo/web@*']
+  # GITHUB_TOKEN-created tags do not trigger push workflows. Check the release
+  # run's exact SHA after Changesets finishes, requiring the tag to exist there.
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing @dojofoo/web@<version> tag to authorize
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  statuses: write
+
+concurrency:
+  group: web-release-${{ github.event.workflow_run.head_sha || inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  authorize:
+    name: Authorize web release tag
+    runs-on: ubuntu-latest
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Validate tag and authorize its staged deployment
+        env:
+          RELEASE_REF: ${{ inputs.tag || github.event.workflow_run.head_sha || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          release=$(node scripts/vercel/web-release.mjs "$RELEASE_REF")
+          if [ "$release" = null ]; then
+            echo 'No web release tag on this commit; production remains unchanged.'
+            exit 0
+          fi
+          sha=$(jq -r .sha <<< "$release")
+          tag=$(jq -r .tag <<< "$release")
+          context=$(jq -r .source.externalCheckName scripts/vercel/release-check.json)
+          # An already authorized tag is not a request to undo a rollback.
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/status" | jq -r --arg context "$context" '.statuses[] | select(.context == $context and .state == "success") | .id')
+          if [ -n "$existing" ]; then
+            echo "$tag was already authorized."
+            exit 0
+          fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$sha" \
+            -f state=success -f context="$context" \
+            -f description="Release tag $tag verified" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

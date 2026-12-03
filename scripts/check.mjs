@@ -21,6 +21,7 @@ const tasks = [
   "pnpm --filter @dojofoo/config test",
   "pnpm --filter @dojofoo/protocol test",
   "pnpm lint:names",
+  "node --test scripts/vercel/web-release.test.mjs",
 ];
 const slots = Number(process.env.CHECK_CONCURRENCY) || Math.min(4, Math.max(2, Math.floor(availableParallelism() / 4)));
 
