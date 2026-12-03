@@ -1,5 +1,17 @@
 # @dojofoo/web
 
+## 0.1.0
+
+### Minor Changes
+
+- b074155: Run the web function on Node.js 24, whose bundled OpenSSL supports hybrid post-quantum TLS. Align the web package runtime requirement with the deployed function.
+  
+  Update workspace security overrides for process-spawning, glob-matching and minification dependencies. Retain the audited WebSocket adapter constraints until a coordinated runtime packaging migration passes the packed-install gate.
+
+### Patch Changes
+
+- @dojofoo/ui@0.2.7
+
 ## 0.0.11
 
 ### Patch Changes
