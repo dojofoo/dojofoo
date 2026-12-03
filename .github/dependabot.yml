@@ -10,6 +10,10 @@ updates:
       development:
         dependency-type: development
     ignore:
+      # Shiki's MarkdownExit integration still targets the 1.x parser API.
+      - dependency-name: markdown-exit
+        update-types:
+          - version-update:semver-major
       # CLI runtime assembly shares WS with the bundled OpenCode and ACP adapters.
       - dependency-name: ws
         versions: [">8.21.0"]

@@ -507,6 +507,11 @@ Additional runtime constraints remain pinned:
   CLI gate with `Conflicting runtime dependency: ws`. The retained OpenCode
   adapter pins exactly 8.21.0, and the ACP bridge declares `^8.21.0`.
   Revisit WS with the matched adapter migration and runtime packaging validation.
+- `markdown-exit@1.3.0` remains paired with `@shikijs/markdown-exit@4.6.0`.
+  The proposed parser 2.1.3 fails the UI type check in `teaching-markdown.ts`:
+  Shiki's plugin accepts the 1.x type, while 2.x removes `utils.assign`, `has`
+  and `isString`. Migrate the parser and highlighting integration together;
+  do not cast away that mismatch.
 
 Pi 1.7 compiles with the retained SDK cohort. Its provider catalog renames
 `OpenAI Codex (legacy)` to `OpenAI Codex`; the existing model-availability test
