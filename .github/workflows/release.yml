@@ -50,7 +50,20 @@ jobs:
 
       - name: Verify published CLI
         if: contains(fromJSON(steps.changesets.outputs.published-packages).*.name, 'dojofoo')
+        timeout-minutes: 25
         run: |
           release_version=$(node -p 'require("./packages/cli/package.json").version')
+          # npm scans new packages before making them installable. Wait for the
+          # published version; do not retry publication or change its tag.
+          for attempt in $(seq 1 60); do
+            if npm view "dojofoo@$release_version" version; then
+              break
+            fi
+            if [ "$attempt" -eq 60 ]; then
+              echo 'Published CLI did not become available within 20 minutes.' >&2
+              exit 1
+            fi
+            sleep 20
+          done
           npm exec --yes --package="dojofoo@$release_version" -- dojofoo --help
 
