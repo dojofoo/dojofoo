@@ -1,0 +1,12 @@
+{
+  "name": "Web release tag",
+  "requires": "build-ready",
+  "targets": ["production"],
+  "blocks": "deployment-alias",
+  "source": {
+    "kind": "git-provider",
+    "provider": "github",
+    "externalCheckName": "dojofoo/web-release-tag"
+  },
+  "timeout": 2592000
+}
