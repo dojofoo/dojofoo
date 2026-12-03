@@ -496,12 +496,17 @@ from provider-utils 5.0.72 and 5.0.86 and fails compilation with a missing
 verify all adapters together rather than casting away the schema mismatch.
 Dependabot exclusions keep that migration out of the first-pass group.
 
-Two additional runtime constraints remain pinned:
+Additional runtime constraints remain pinned:
 
 - `undici@8.12.3` is an exact dependency of the audited Eve artifact, checked by
   the runtime assembly script. Changing it belongs with the Eve re-audit.
 - `exact-mirror@0.2.9` satisfies Elysia 1.4.32's `>=0.2.9 <1` peer range;
   proposed version 1.2.8 does not.
+- `ws@8.21.0` keeps the CLI assembly declarations aligned with bundled adapters.
+  The proposed agents-only 8.23.1 update passes compilation but fails the packed
+  CLI gate with `Conflicting runtime dependency: ws`. The retained OpenCode
+  adapter pins exactly 8.21.0, and the ACP bridge declares `^8.21.0`.
+  Revisit WS with the matched adapter migration and runtime packaging validation.
 
 Pi 1.7 compiles with the retained SDK cohort. Its provider catalog renames
 `OpenAI Codex (legacy)` to `OpenAI Codex`; the existing model-availability test

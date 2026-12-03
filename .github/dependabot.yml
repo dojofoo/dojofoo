@@ -10,6 +10,9 @@ updates:
       development:
         dependency-type: development
     ignore:
+      # CLI runtime assembly shares WS with the bundled OpenCode and ACP adapters.
+      - dependency-name: ws
+        versions: [">8.21.0"]
       # Elysia 1.4.32 requires exact-mirror >=0.2.9 <1.
       - dependency-name: exact-mirror
         versions: [">=1"]
