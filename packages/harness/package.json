@@ -629,11 +629,11 @@
   "devDependencies": {
     "@ai-sdk/sandbox-just-bash": "1.0.170",
     "@tanstack/ai": "1.8.0",
-    "@types/node": "^26.6.7",
+    "@types/node": "^26.6.11",
     "elysia": "^1.4.32",
     "eve": "1.0.0-rc.1",
     "exact-mirror": "0.2.9",
     "typescript": "6.0.3",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   }
 }

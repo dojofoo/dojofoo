@@ -8,6 +8,9 @@ explicit: Changesets 3 skips private packages by default and otherwise rejects
 the CLI's dependency on `@dojofoo/agents`. Do not ignore the public CLI to
 work around that validation error.
 
+Include an explicit `dojofoo` patch changeset when changing its bundled runtime
+or frontend. Private workspace version bumps alone do not release the public CLI.
+
 Keep `privatePackages.tag: true`: `@dojofoo/web@<version>` authorizes Vercel's
 production promotion. Tags must precede promotion. See the release contract in
 [docs/architecture/releases.md](../docs/architecture/releases.md).

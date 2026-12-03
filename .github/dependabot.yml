@@ -27,6 +27,17 @@ updates:
       # This exact version is part of the audited Eve runtime's dependency contract.
       - dependency-name: undici
         versions: [">8.12.3"]
+      # The runtime tarball, exports and local patches must be audited together.
+      - dependency-name: eve
+        versions: [">1.0.0-rc.1"]
+      # Keep the nested executable aligned with the repository's pnpm 10 toolchain.
+      - dependency-name: pnpm
+        update-types:
+          - version-update:semver-major
+      # Slidev's @comark/markdown-it integration requires markdown-it ^14.
+      - dependency-name: markdown-it
+        update-types:
+          - version-update:semver-major
       - dependency-name: "@a2a-js/sdk"
         update-types:
           - version-update:semver-major

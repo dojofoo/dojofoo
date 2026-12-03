@@ -466,3 +466,43 @@ parallel legacy Eve runtime. Course files remain unchanged by this transition.
 Live sign-in and teaching quality are outside these offline gates. The retained
 FX adapter and unchanged native HOME preserve the sign-in route; they do not
 prove that a current subscription or installed CLI will authenticate successfully.
+
+## December 2026: first pass of grouped dependency updates
+
+Development PR #314 retains these deliberate pins:
+
+- `eve@1.0.0-rc.1`: the proposed `1.6.0` fails the integrity assertion in
+  `packages/harness/scripts/build-runtime.mjs`. Updating it requires auditing
+  the new tarball, exported API, and five local runtime patches together.
+  Changing the checksum alone would bypass the gate. Dependabot excludes newer
+  Eve versions until that migration is prepared.
+- `pnpm@10.34.9`: the proposal updates only the nested agents executable to
+  pnpm 12 while the repository's package manager remains pnpm 10. Keep the
+  toolchain consistent in this first pass; a major pnpm migration is separate.
+- `markdown-it@14.3.3`: the upgraded Slidev `53.2.1` uses
+  `@comark/markdown-it@0.4.0`, whose peer requires `markdown-it@^14.0.0`.
+  The proposed major 15 violates that range, so keep 14 until the slide
+  integration supports it.
+
+The remaining proposed development updates are validated through the clean
+build, repository checks, slide build, website build and hosted PR checks.
+
+Production PR #320 retains the existing AI SDK cohort: `ai@7.0.159`,
+`@ai-sdk/harness@1.0.170`, `@ai-sdk/provider@4.0.35`,
+`@ai-sdk/provider-utils@5.0.72`, and their current harness adapters and sandbox
+package. The proposed partial upgrade mixes branded `FlexibleSchema` types
+from provider-utils 5.0.72 and 5.0.86 and fails compilation with a missing
+`[schemaSymbol]`. ACP, FX and OpenCode remain on the older cohort; migrate and
+verify all adapters together rather than casting away the schema mismatch.
+Dependabot exclusions keep that migration out of the first-pass group.
+
+Two additional runtime constraints remain pinned:
+
+- `undici@8.12.3` is an exact dependency of the audited Eve artifact, checked by
+  the runtime assembly script. Changing it belongs with the Eve re-audit.
+- `exact-mirror@0.2.9` satisfies Elysia 1.4.32's `>=0.2.9 <1` peer range;
+  proposed version 1.2.8 does not.
+
+Pi 1.7 compiles with the retained SDK cohort. Its provider catalog renames
+`OpenAI Codex (legacy)` to `OpenAI Codex`; the existing model-availability test
+now expects that name while retaining its credential non-mutation checks.
