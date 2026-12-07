@@ -43,11 +43,12 @@ export const Route = createFileRoute('/$')({
         // A command's page is named by the command, as it's typed: "dojofoo install"; an API page by what it's of
         { title: pageUrl.startsWith('/docs/commands/') ? `dojofoo ${title}` : pageUrl === '/docs/api' ? 'Course API reference' : pageUrl.startsWith('/docs/api/') ? `${title} – Course API` : pageUrl === '/authoring' ? 'Authoring courses' : title },
         ...socialMetadata({ title, description, url: ogUrl, type: 'article', image: pageImage(loaderData.pageUrl) }),
+        ...(loaderData.dateModified ? [{ property: 'article:modified_time', content: loaderData.dateModified }] : []),
       ],
       // Its Markdown and the llms.txt that covers it (llmstxt.org), for agents that read the HTML
       links: [canonicalLink(loaderData.pageUrl), { rel: 'alternate', type: 'text/markdown', href: `${loaderData.pageUrl}.md` }, { rel: 'describedby', href: '/llms.txt' }, { rel: 'stylesheet', href: docsFont }, { rel: 'preconnect', href: 'https://cdnjs.cloudflare.com', crossOrigin: 'anonymous' }, ...(loaderData.apiPreloaded ? [{ rel: 'stylesheet', href: apiCss }] : [])],
       scripts: [jsonLd(
-        techArticle({ headline: title, description: loaderData.description, path: loaderData.pageUrl }),
+        techArticle({ headline: title, description: loaderData.description, path: loaderData.pageUrl, dateModified: loaderData.dateModified }),
         breadcrumbs(loaderData.trail),
       )],
     }
@@ -83,6 +84,7 @@ const loader = createServerFn({ method: 'GET' })
       pageUrl: page.url,
       headings: page.data.toc.map(heading => ({ id: heading.url.slice(1), depth: heading.depth, html: renderToStaticMarkup(heading.title) })),
       title: page.data.title,
+      dateModified: page.data.lastModified?.toISOString(),
       // The docs above it that have a page of their own, then it: its breadcrumbs
       trail: [...page.slugs.map((_, index) => source.getPage(page.slugs.slice(0, index))).filter(parent => parent !== undefined).map(parent => [parent.data.title, parent.url] as const), [page.data.title, page.url] as const],
       description: page.data.description,
@@ -93,13 +95,13 @@ const loader = createServerFn({ method: 'GET' })
   })
 
 function Page() {
-  const { path, pageUrl, sections, headings, apiPreloaded } = Route.useLoaderData()
+  const { path, pageUrl, sections, headings, apiPreloaded, dateModified } = Route.useLoaderData()
   const location = useLocation()
   const docPath = pageUrl + (location.pathname.replace(/\/$/, '') === pageUrl && location.hash ? `#${location.hash}` : '')
   const content = useMemo(() => createDocsContent(sections), [sections])
   const toc = useMemo(() => headings.map(heading => ({ id: heading.id, depth: heading.depth, text: <span dangerouslySetInnerHTML={{ __html: heading.html }} /> })), [headings])
   return <>
-    <DocsSite path={docPath} content={content} toc={toc}
+    <DocsSite path={docPath} content={content} toc={toc} lastUpdated={dateModified}
       renderPage={() => <Suspense><DocsPageContent path={path} apiPreloaded={apiPreloaded} /></Suspense>} />
   </>
 }

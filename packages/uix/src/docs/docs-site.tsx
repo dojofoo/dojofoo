@@ -20,10 +20,12 @@ import { headingsOf, slug, type DocPage, type DocsContent } from "./content";
 const SITE = "https://dojo.foo";
 const REPO = "https://github.com/dojofoo/dojofoo";
 
-export function DocsSite({ path = "/docs", content, renderApiPage, renderPage, toc: suppliedToc }: {
+export function DocsSite({ path = "/docs", content, renderApiPage, renderPage, toc: suppliedToc, lastUpdated }: {
   /** The page open at first, by its site path, e.g. "/docs/quickstart" or "/docs/quickstart#usage" */
   path?: string;
   content: DocsContent;
+  /** ISO update date supplied by the content host, shared with the page metadata. */
+  lastUpdated?: string;
   renderApiPage?: (page: string) => ReactNode;
   /** Compiled heading IDs/titles, supplied by the host MDX pipeline. */
   toc?: Array<{ depth: number; text: ReactNode; id: string }>;
@@ -121,6 +123,7 @@ export function DocsSite({ path = "/docs", content, renderApiPage, renderPage, t
         <article className="ui-docs">
           <h1 ref={title} tabIndex={-1} className="ui-docs__title">{page.title}</h1>
           {page.description && <p className="ui-docs__lead">{page.description}</p>}
+          {lastUpdated && <p className="mt-3 mb-6 text-sm text-(--muted)">Last updated <time dateTime={lastUpdated}>{new Date(lastUpdated).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}</time></p>}
           {renderPage ? <Fragment key={page.path}>{renderPage(page)}</Fragment>
             : page.apiPage ? <Fragment key={page.path}>{renderApiPage?.(page.apiPage)}</Fragment> : <Prose body={page.body} boxed={boxed} onLink={open} />}
           <nav className="ui-docs__pager" aria-label="More pages">
