@@ -43,7 +43,7 @@ test("names each page without repeating the site's name and gives a docs page it
   expect(docs.meta("twitter:title")).toBe("Usage");
   expect(docs.title).toBe("Usage");
   expect(docs.links({ rel: "canonical" }).map(link => link.href)).toEqual(["https://dojo.foo/docs"]);
-  expect(docs.graph[0]).toMatchObject({ "@type": "TechArticle", headline: "Usage", url: "https://dojo.foo/docs" });
+  expect(docs.graph[0]).toMatchObject({ "@type": ["Article", "TechArticle"], headline: "Usage", url: "https://dojo.foo/docs" });
   expect((await head(request, "/dojos")).title).toBe("Find your dojo – Free coding courses with an AI sensei");
   const quickstart = await head(request, "/docs/quickstart");
   expect(quickstart.title).toBe("Quickstart");
@@ -97,3 +97,22 @@ test("server-renders the catalog and course pages, cached at the edge", async ({
   expect(legacy.status()).toBe(200);
   expect(await legacy.text()).toMatch(/<h1[^>]*>Effect TS<\/h1>/);
 });
+
+for (const path of ["/docs", "/docs/quickstart", "/docs/installation", "/authoring", "/authoring/authoring-ui", "/authoring/manual", "/authoring/publish"]) {
+  test(`publishes article metadata and matching update dates on ${path}`, async ({ request }) => {
+    const response = await request.get(path);
+    expect(response.status()).toBe(200);
+    const html = await response.text();
+    const metadata = await head(request, path);
+    const article = metadata.graph.find(node => [node["@type"]].flat().includes("Article"));
+    expect(article).toBeDefined();
+    expect(article!["@type"]).toContain("TechArticle");
+    expect(article!.dateModified).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(Number.isNaN(Date.parse(article!.dateModified))).toBe(false);
+    expect(article!.author).toMatchObject({ "@type": "Organization", name: "Dojo.foo", url: "https://dojo.foo/" });
+    expect(article!.mainEntityOfPage).toBe(`https://dojo.foo${path}`);
+    expect(metadata.meta("article:modified_time")).toBe(article!.dateModified);
+    expect(html).toContain(`dateTime="${article!.dateModified}"`);
+    expect(html).toContain("Last updated");
+  });
+}

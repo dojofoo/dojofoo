@@ -14,6 +14,16 @@ for (const path of paths) {
   assert.equal([...html.matchAll(/<link\b[^>]*rel="canonical"/g)].length, 1, `${path}: one canonical URL`);
   assert.match(html, /<meta\b[^>]*name="description"[^>]*content="[^"]+"/, `${path}: server-rendered description`);
   assert.doesNotMatch(html, /<meta\b[^>]*name="robots"[^>]*content="[^"]*noindex/, `${path}: indexable`);
+  if (path !== '/' && path !== '/dojos') {
+    const graph = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+      .flatMap(([, json]) => JSON.parse(json)['@graph'] ?? []);
+    const article = graph.find(node => [node['@type']].flat().includes('Article'));
+    assert(article, `${path}: explicit Article schema`);
+    assert([article['@type']].flat().includes('TechArticle'), `${path}: technical article subtype`);
+    assert(!Number.isNaN(Date.parse(article.dateModified)), `${path}: valid update date`);
+    assert(html.includes(`dateTime="${article.dateModified}"`), `${path}: visible date matches structured data`);
+    assert(html.includes(`content="${article.dateModified}"`), `${path}: machine-readable update metadata`);
+  }
   for (const [, src] of html.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g)) {
     if (src.startsWith('/assets/')) {
       assert(existsSync(resolve(output, `.${new URL(src, 'https://dojo.foo').pathname}`)), `${path}: missing image ${src}`);

@@ -160,9 +160,13 @@ export function structuredData(siteUrl: string = SITE.url) {
   });
 
   /** A docs page */
-  const techArticle = ({ headline, description, path }: { headline: string; description?: string; path: string }): Node => ({
-    "@type": "TechArticle",
+  const techArticle = ({ headline, description, path, dateModified }: { headline: string; description?: string; path: string; dateModified?: string }): Node => ({
+    "@type": ["Article", "TechArticle"],
     headline,
+    mainEntityOfPage: siteUrl + path,
+    author: { "@type": "Organization", "@id": organizationId, name: SITE.name, url: `${siteUrl}/` },
+    image: siteUrl + path.replace(/\/$/, "") + "/og.webp",
+    ...(dateModified ? { dateModified } : {}),
     ...(description ? { description } : {}),
     url: siteUrl + path,
     inLanguage: "en",

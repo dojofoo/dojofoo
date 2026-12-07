@@ -5,6 +5,8 @@ import { editorSchemes } from '@dojofoo/uix/lib/code-editor-theme';
 export const docs = defineDocs({
   dir: 'content',
   docs: {
+    // Build-time Git dates; Vercel must use VERCEL_DEEP_CLONE=true.
+    lastModified: true,
     postprocess: {
       includeProcessedMarkdown: true,
     },
