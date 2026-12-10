@@ -240,9 +240,9 @@
     "@dojofoo/config": "workspace:*",
     "@dojofoo/harness": "workspace:*",
     "@dojofoo/protocol": "workspace:*",
-    "@earendil-works/pi-coding-agent": "1.7.0",
+    "@earendil-works/pi-coding-agent": "1.8.0",
     "globby": "16.2.4",
-    "just-bash": "3.6.1",
+    "just-bash": "3.6.2",
     "ws": "8.21.0",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
