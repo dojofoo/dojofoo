@@ -57,7 +57,7 @@
     "@xmldom/xmldom": "^0.9.12",
     "dependency-cruiser": "18.9.0",
     "husky": "^9.1.7",
-    "turbo": "^2.11.13",
+    "turbo": "^2.11.14",
     "typescript": "6.0.3",
     "vitest": "^5.1.2",
     "youch": "^4.1.1"
