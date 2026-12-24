@@ -1,5 +1,22 @@
 # dojofoo
 
+## 0.7.0
+
+### Minor Changes
+
+- abf0742: Open course-local activities alongside the native lesson description and Sensei. Activities can use shared controls and remember optional preferences for the lesson or the course run.
+  
+  Course authors can add challenge checklists and opt into Sensei coaching. Learners can see results, follow review suggestions and repeat challenges without losing lesson credit.
+  
+  Courses can also keep local skill observations and ask Sensei to respond only when repeated practice shows a change.
+- abf0742: Keep the experimental evaluation dashboard hidden. Chapter-based lessons now
+  use the same preflight as flat lessons, and editing evaluated material marks
+  previous results out of date.
+- abf0742: Add the How to use dojofoo course with topic chapters, focused lessons and
+  filesystem-discovered MDX entrypoints. Render native slide/editor windows with
+  navigation outlets, persistent hooks and agent-authorized actions. Include
+  recorded run inspection and optional Langfuse export that respects DO_NOT_TRACK.
+
 ## 0.6.9
 
 ### Patch Changes
