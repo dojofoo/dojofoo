@@ -14,8 +14,8 @@
   "dependencies": {
     "@elysiajs/openapi": "1.4.17",
     "@libsql/client": "0.18.0",
-    "drizzle-orm": "0.45.4",
-    "elysia": "^1.4.32",
+    "drizzle-orm": "1.0.0-rc.6",
+    "elysia": "^1.4.34",
     "exact-mirror": "0.2.9",
     "yaml": "^2.9.1"
   },
