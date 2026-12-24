@@ -1,12 +1,16 @@
+import { courseEvalsEnabled } from "../lib/course-evals";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { Client } from "@dojofoo/harness/client";
 import { createHostPortServer, hostPortAnswer, HostPortFailure, type HostPortHandlers, type HostPortMethod } from "@dojofoo/harness/host-port";
 import type { AgentEndpoint, DefaultSessionRequest, DefaultSessionResponse, SessionRecord } from "@dojofoo/harness/api";
-import { readCourseManifest, readDojoMd } from "@dojofoo/config";
-import type { AgentId, EvaluationTrialStatus, InteractiveContext, KataContext, LessonCheck, LessonNavigation, Persona, SenseiContext, SenseiSessionInfo, SessionModelInfo } from "@dojofoo/protocol";
+import { dojoDir, readCourseManifest, readDojoMd } from "@dojofoo/config";
+import { dojoTags, tagged, type AgentId, type EvaluationTrialStatus, type InteractiveContext, type KataContext, type LessonCheck, type LessonNavigation, type Persona, type SenseiContext, type SenseiSessionInfo, type SessionModelInfo } from "@dojofoo/protocol";
 import { applyLifecycle, type TurnOutcome } from "./agent-session/lifecycle";
 import { captureLearnerEvidence } from "./agent-session/evidence";
-import { dropHeld, markSeen, runLessonCheck, sendHeld } from "./agent-session/check-reports";
+import { dropHeld, markSeen, runLessonCheck, sendHeld, sendServerTurn } from "./agent-session/check-reports";
+import { senseiTurn } from "./lesson/instructions";
 import { courseEvidence } from "./agent-session/evidence";
 import { guardedLesson, verifyWindow } from "./agent-session/guard";
 import { notifyPage, pageKeyOf } from "./agent-session/notify";
@@ -14,6 +18,9 @@ import { readRecords } from "./agent-session/records";
 import { advanceLesson, dojoLessonContext, dojoLessonFragment, latestObservationId, lessonSource, markLessonIntroduced, readLesson, saveObservation } from "./lesson/service";
 import { resolveWorkspaceId } from "./control/workspace";
 import { getInteractiveLesson } from "./interactive/service";
+import { sectionRun } from "./interactive/section-service";
+import { practiceToken } from "./interactive/course-run";
+import { introductionMaterial } from "../lib/teaching-document";
 import { loopbackOrigin } from "./loopback";
 import { evaluations } from "./evaluation/evaluations";
 
@@ -59,11 +66,98 @@ const courseOf = (record: SessionRecord) => {
   return record.courseId;
 };
 
+// Keep reports until Eve accepts them, including those saved while disconnected.
+const sendingPractice = new Set<string>();
+export async function deliverPractice(path: string, workspaceId: string, courseId: string) {
+  const host = runningHost(workspaceId, "sensei");
+  const key = workspaceId + "/" + courseId;
+  if (!host || sendingPractice.has(key)) return;
+  sendingPractice.add(key);
+  try {
+    const record = (await readRecords(path)).filter(item => item.persona === "sensei" && item.courseId === courseId &&
+      !item.lessonId && !item.endedAt && !item.replacedBy && (!host.agent || item.agent === host.agent))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    if (!record || record.lifecycle?.beginPending || (record.lifecycle?.status ?? "idle") !== "idle") return;
+    const run = sectionRun(path, courseId);
+    if (!run?.course.practice) return;
+    const coaching = run.course.practice.coaching;
+    if (coaching && run.course.practice.notify === "review") await run.resolveReview();
+    const alert = coaching && run.read().coachingAlert;
+    const pending = coaching ? (alert && Date.now() - Date.parse(alert.at) < 300_000 ? [alert] : [])
+      : run.history?.signals(true) ?? run.read().pendingPractice?.slice(0, 12);
+    if (!pending?.length) return;
+    const turn = alert?.reason === "map" ? "practice-map" : alert?.reason === "review" ? "practice-review"
+      : coaching ? "practice-exception" : run.history ? "practice-changes" : "practice";
+    await sendServerTurn(path, workspaceId, host.endpoint, record, {
+      text: tagged(dojoTags.practice, senseiTurn(turn)) + "\n\n" + JSON.stringify(pending),
+      idempotencyKey: `practice:${record.id}:${pending[0]!.id}`, turnPolicy: "queue",
+    });
+    await run.acknowledgePractice(new Set(pending.map(item => item.id)));
+  } catch (error) {
+    console.warn("Could not deliver practice to Sensei. Will retry on reconnect or the next attempt.", error);
+  } finally { sendingPractice.delete(key); }
+}
+
 /** Sensei's course material: an interactive course's current lesson (without its references) and its DOJO.md. */
-function interactiveContext(path: string, courseId: string): InteractiveContext {
+async function interactiveContext(path: string, courseId: string): Promise<InteractiveContext> {
   const { references: _references, ...lesson } = getInteractiveLesson(path, courseId);
   const guidance = readDojoMd(path, courseId);
   const title = readCourseManifest(path, courseId).name ?? courseId;
+  if (lesson.structure) {
+    const { current, slide, lesson: unit, course, state } = lesson.structure;
+    const active = slide ?? current;
+    const introduction = state.view === "introduction";
+    const challenge = introduction ? undefined : lesson.structure.challenge;
+    const chapter = course.children.find(entry => entry.id === current.id || entry.children.some(child => child.id === unit?.id));
+    const notes = introduction ? active.intro?.guidance ?? unit?.guidance : unit?.guidance;
+    const source = notes ? readFileSync(resolve(dojoDir(path, courseId), notes), "utf8") : "";
+    const location = [lesson.title, chapter?.title, unit?.title, slide?.title, introduction && active.intro?.title].filter(Boolean);
+    const reviewable = course.children.flatMap(item => item.children).flatMap(entry => {
+      if (!entry.challenges) return [];
+      const completed = state.completed.includes(entry.id);
+      const challenges = entry.challenges.filter(item => state.results?.[`${entry.id}/${item.id}`]);
+      return completed || challenges.length ? [{ lessonId: entry.id, title: entry.title, completed, challenges }] : [];
+    });
+    const practice = challenge && course.practice && unit?.view?.name === course.practice.view ? course.practice : undefined;
+    const settings = practice && Object.entries(practice.settings).map(([setting, choices]) => {
+      const [scope, name] = setting.split(".");
+      return { setting, choices, saved: lesson.structure?.preferences?.[scope === "course" ? "course" : "lesson"][name!] };
+    });
+    const coaching = practice?.coaching;
+    const review = course.practice?.index ? await sectionRun(path, courseId)?.review(state) : undefined;
+    const canAssign = practice?.template && !state.assignment?.resume && !state.offer && (state.profile?.combinations.length || review?.observations);
+    const context = { sectionId: active.id, sectionKind: active.kind, view: state.view ?? "activity",
+      lessonId: unit?.id, title: active.title, courseTitle: lesson.title, location,
+      courseIntroduction: introductionMaterial(course.document),
+      chapterIntroduction: chapter && introductionMaterial(chapter.document),
+      lessonIntroduction: unit?.intro ? introductionMaterial(unit.document) : unit?.document,
+      material: introduction ? introductionMaterial(active.document) : active.document, sensei: source,
+      availableActions: [...(unit && !introduction ? state.grants[unit.id] ?? [] : []), ...(reviewable.length ? ["practice.recommend"] : []),
+        ...(practice && !state.assignment?.resume ? ["practice.configure", "practice.restart"] : []),
+        ...(review ? ["practice.find"] : []), ...(review?.observations && course.practice?.map ? ["practice.map"] : []), ...(coaching ? ["practice.watch"] : []), ...(canAssign ? ["practice.assign"] : []),
+        ...(coaching && state.assignment ? ["practice.lock", "practice.remove"] : []),
+        ...(coaching && (state.assignment && !state.assignment.resume && !state.offer ||
+          practice?.authoring && (state.offer || state.assignment?.resume)) ? ["practice.update"] : [])],
+      ...(practice?.authoring && { practiceSlots: practice.template?.challenges?.length }),
+      ...(coaching && { coaching: { ...coaching, mode: coaching.encouragement ? "default" : "gain", ...state.watch },
+        offerPending: Boolean(state.offer), assignment: state.assignment && { ...state.assignment, resume: undefined, active: !!state.assignment.resume } }),
+      // Progress questions also come up between lessons. Actions still need an active challenge.
+      ...((coaching || course.practice?.skill) && { practiceProfile: state.profile }),
+      ...(review && { practiceReview: review }),
+      ...(review?.observations && course.practice?.map && {
+        mapChapters: course.children.map(({ id, title }) => ({ id, title })),
+      }),
+      ...(course.practice?.skill && { practiceSkill: readFileSync(resolve(dojoDir(path, courseId), course.practice.skill), "utf8") }),
+      ...(practice && { practiceToken: practiceToken(state), settings, practicePatterns: practice.patterns,
+        modifiers: lesson.structure?.modifiers }),
+      ...(challenge && { challenge, challenges: unit?.challenges }),
+      ...(reviewable.length ? { reviewable, revisits: state.revisits ?? [] } : {}),
+      ...(course.practice?.notify === "review" ? {} : course.practice?.notify === "changes" ? { practiceChanges: sectionRun(path, courseId)?.history?.signals(false) }
+        : state.attempts?.length ? { recentPractice: state.attempts } : {}),
+      completed: state.completed, revision: state.revision };
+    return { kind: "interactive", hash: createHash("sha256").update(JSON.stringify(context)).digest("hex"),
+      course: { id: courseId, title: lesson.title }, guidance, lesson: context };
+  }
   return { kind: "interactive", hash: createHash("sha256").update(JSON.stringify({ lesson, guidance })).digest("hex"), course: { id: courseId, title }, guidance, lesson };
 }
 
@@ -158,6 +252,7 @@ const lifecycleMethods = (persona: Persona): Record<string, HostPortMethod> => (
     return hostPortAnswer({ ok: true }, async () => {
       if (record.lifecycle?.resumeFailedAt) await replaceAfterResumeFailure(path, workspaceId, host, record);
       await sendHeld(path, workspaceId, host.endpoint, sessionId);
+      if (record.courseId && !record.lessonId) await deliverPractice(path, workspaceId, record.courseId);
     });
   }),
   "session.ended": mutate<unknown, { ok: true }>(async ({ workspaceId, sessionId }) => {
@@ -185,6 +280,7 @@ export const hostPortHandlers: HostPortHandlers = {
       return {
         courseId, ...(record.lessonId ? { lessonId: record.lessonId } : {}),
         mode: readCourseManifest(path, courseId).mode === "interactive" ? "interactive" : "katas",
+        ...(sectionRun(path, courseId) ? { courseFormat: "mdx-course" as const } : {}),
         ...(record.model ? { model: record.model } : {}), ...(record.effort ? { effort: record.effort } : {}), revision: record.revision,
       };
     }),
@@ -203,6 +299,70 @@ export const hostPortHandlers: HostPortHandlers = {
       const { path, record } = await sessionRecord(workspaceId, sessionId);
       const courseId = courseOf(record);
       return isKata(path, courseId) ? kataContext(path, workspaceId, record, { instructions: input?.instructions === true }) : interactiveContext(path, courseId);
+    }),
+    "course.action": mutate<{ action?: unknown; sectionId?: unknown; chapterId?: unknown; lessonId?: unknown; challengeId?: unknown; reason?: unknown;
+        practiceToken?: unknown; setting?: unknown; value?: unknown; skills?: unknown; pattern?: unknown; example?: unknown; challenges?: unknown }, unknown>(async ({ workspaceId, sessionId, input }) => {
+      const { path, record } = await sessionRecord(workspaceId, sessionId);
+      const courseId = courseOf(record);
+      const run = sectionRun(path, courseId);
+      if (!run || input.sectionId !== run.read().current) throw new HostPortFailure(409, "section_changed", "The current course section changed. Read dojo_context again.");
+      if (input.action === "practice.map") {
+        const chapter = input.chapterId;
+        if (chapter !== undefined && (typeof chapter !== "string" || !run.course.children.some(item => item.id === chapter))) {
+          throw new HostPortFailure(422, "invalid_request", "Choose a chapter from mapChapters.");
+        }
+        const map = await run.practiceMap(chapter);
+        if (!map) throw new HostPortFailure(422, "invalid_request", "This course has no measured map yet.");
+        return { displayed: notifyPage({ workspaceId, courseId }, "practice.map", { sessionId, map }),
+          chapter: map.chapter, context: map.context,
+          regions: map.regions.map(({ target, count, misses, medianMs, comparison }) => ({ target, count, misses, medianMs, comparison })) };
+      }
+      if (input.action === "practice.find") {
+        try { return await run.findPractice(run.read(), input.skills); }
+        catch (error) { throw new HostPortFailure(422, "invalid_request", (error as Error).message); }
+      }
+      if (input.action === "practice.watch" || input.action === "practice.assign" || input.action === "practice.update" ||
+          input.action === "practice.lock" || input.action === "practice.remove") {
+        if (typeof input.practiceToken !== "string") throw new HostPortFailure(422, "invalid_request", "Read the current practice token.");
+        try {
+          const state = await run.coach({ action: input.action, sectionId: input.sectionId, token: input.practiceToken,
+            setting: input.setting, value: input.value, skills: input.skills, reason: input.reason, pattern: input.pattern, example: input.example, challenges: input.challenges });
+          notifyPage({ workspaceId, courseId }, "course.updated", { sectionId: state.current });
+          return { confirmed: true, watch: state.watch, awaitingLearner: Boolean(state.offer), locked: state.assignment?.locked };
+        } catch (error) { throw new HostPortFailure(409, "course_action_rejected", error instanceof Error ? error.message : String(error)); }
+      }
+      if (input.action === "practice.configure" || input.action === "practice.restart") {
+        const { sectionId, reason, lessonId, challengeId, practiceToken: token, setting, value } = input;
+        if (typeof sectionId !== "string" || typeof token !== "string" || typeof reason !== "string" ||
+            (lessonId !== undefined && typeof lessonId !== "string") || (challengeId !== undefined && typeof challengeId !== "string") ||
+            (setting !== undefined && typeof setting !== "string") ||
+            (input.action === "practice.configure" ? !setting : setting !== undefined || value !== undefined)) {
+          throw new HostPortFailure(422, "invalid_request", "Provide a current practice token, a reason and valid action parameters.");
+        }
+        try {
+          const state = await run.controlPractice({ sectionId, token, reason, lessonId, challengeId, setting, value });
+          notifyPage({ workspaceId, courseId }, "course.updated", { sectionId: state.current });
+          return { confirmed: true, sectionId: state.current, challengeId: state.challengeId, setting, value };
+        } catch (error) { throw new HostPortFailure(409, "course_action_rejected", error instanceof Error ? error.message : String(error)); }
+      }
+      if (input.action === "practice.recommend") {
+        if (typeof input.lessonId !== "string" || typeof input.reason !== "string" ||
+            (input.challengeId !== undefined && typeof input.challengeId !== "string")) {
+          throw new HostPortFailure(422, "invalid_request", "Provide a lesson, optional challenge and a short reason.");
+        }
+        try {
+          const state = await run.recommend(input.sectionId, input.lessonId, input.reason, input.challengeId);
+          notifyPage({ workspaceId, courseId }, "course.updated", { sectionId: state.current });
+          return { confirmed: true, revisits: state.revisits };
+        } catch (error) { throw new HostPortFailure(409, "course_action_rejected", error instanceof Error ? error.message : String(error)); }
+      }
+      if (input.action !== "slide.finish" && input.action !== "lesson.finish") throw new HostPortFailure(422, "invalid_action", "Unsupported course action.");
+      try {
+        const state = await run.request(input.action, "agent");
+        if (state.pendingReview) void deliverPractice(path, workspaceId, courseId);
+        notifyPage({ workspaceId, courseId }, "course.updated", { sectionId: state.current });
+        return { confirmed: true, sectionId: state.current, completed: state.completed };
+      } catch (error) { throw new HostPortFailure(409, "course_action_rejected", error instanceof Error ? error.message : String(error)); }
     }),
     /** `dojo_lesson_verify`: the record's lesson's checks, never the CLI's current course (D30) */
     check: mutate<unknown, LessonCheck>(async ({ workspaceId, sessionId }) => {
@@ -246,6 +406,7 @@ export const hostPortHandlers: HostPortHandlers = {
     }),
     /** Kyoshi's evaluate tool (D22): the UI server's evaluation of this draft, keyed by the tool call (`<session>:<callId>`) */
     "evaluation.start": mutate<{ lessonIds?: unknown }, { trialId: string }>(async ({ workspaceId, idempotencyKey, input }) => {
+      if (!courseEvalsEnabled) throw new HostPortFailure(403, "invalid_request", "Course evaluations are disabled.");
       const lessonIds = input?.lessonIds;
       if (!Array.isArray(lessonIds) || !lessonIds.length || lessonIds.some(id => typeof id !== "string" || !id)) {
         throw new HostPortFailure(422, "invalid_request", "Name the lessons to evaluate.");

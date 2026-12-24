@@ -4,11 +4,11 @@ import { expect, test } from "./fixtures";
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
 test("every page shares one site header, aligned across long and short pages, and the footer quote stays inline", async ({ page }) => {
-  for (const path of ["/", "/dojos", "/docs", "/courses/dojofoo/effect-ts"]) {
+  for (const path of ["/", "/courses", "/docs", "/courses/dojofoo/effect-ts"]) {
     await page.goto(path);
     const navigation = page.locator("[data-site-navigation]");
     await expect(navigation.getByRole("link", { name: "Dojo.foo home" })).toHaveAttribute("href", "/");
-    await expect(navigation.getByRole("link", { name: "Courses", exact: true })).toHaveAttribute("href", "/dojos");
+    await expect(navigation.getByRole("link", { name: "Courses", exact: true })).toHaveAttribute("href", "/courses");
     await expect(navigation.getByRole("link", { name: "Help", exact: true })).toHaveAttribute("href", "/docs");
     await expect(navigation.getByRole("button", { name: /^Search (courses|docs)$/ })).toBeVisible();
     await expect(page.locator("footer").getByRole("link", { name: "GitHub", exact: true })).toHaveAttribute("href", "https://github.com/dojofoo/dojofoo");
@@ -16,7 +16,7 @@ test("every page shares one site header, aligned across long and short pages, an
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 1200 });
     const positions: unknown[] = [];
-    for (const path of ["/", "/dojos", "/docs"]) {
+    for (const path of ["/", "/courses", "/docs"]) {
       await page.goto(path);
       await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
       await page.evaluate(() => document.fonts.ready);
@@ -47,7 +47,7 @@ test("every page shares one site header, aligned across long and short pages, an
 });
 
 test("sets the site's text in Inter and code in Iosevka", async ({ page }) => {
-  for (const path of ["/", "/dojos", "/courses/dojofoo/effect-ts"]) {
+  for (const path of ["/", "/courses", "/courses/dojofoo/effect-ts"]) {
     await page.goto(path);
     await expect(page.locator("[data-site-shell]"), path).toHaveCSS("font-family", /Inter/);
     await expect(page.locator("[data-site-navigation]"), path).toHaveCSS("font-family", /Inter/);
@@ -64,6 +64,6 @@ test("sets the site's text in Inter and code in Iosevka", async ({ page }) => {
     getComputedStyle(element, "::marker").fontFamily,
   )).toMatch(/Inter/);
   // A quoted rule in a real page's prose
-  await page.goto("/dojos/effect-ts");
+  await page.goto("/docs/courses/effect-ts");
   await expect(page.getByRole("article").getByRole("blockquote").first()).toHaveCSS("font-family", /Inter/);
 });

@@ -12,6 +12,8 @@ import { forgetHost } from "../host-port";
 import { evaluationRunner } from "./evaluations";
 import { oneShotRoles } from "./roles";
 
+vi.mock("../../lib/course-evals", () => ({ courseEvalsEnabled: true }));
+
 // evaluateAuthoredCourse would run a real trial with a Sensei host and judges; each test replaces it, or only its one-shot model call
 const original = { ...evaluationRunner };
 const roots: string[] = [];

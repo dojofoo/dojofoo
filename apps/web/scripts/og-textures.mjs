@@ -1,4 +1,4 @@
-// Draws what drifts over a course card – the contour map, network, waves and opal shaders – as white lines on black,
+// Draws each card shader as white on black,
 // public/og-cards/<kind>.jpg, for the course social cards (Takumi screens them over the card's colors, as the card does).
 // Run with Storybook up:  node scripts/og-textures.mjs [http://localhost:6006]
 import { chromium } from "playwright";
@@ -13,7 +13,7 @@ const page = await browser.newPage({ viewport: { width: 900, height: 900 }, devi
 // Variants shows a card of every kind; each in turn is lifted out, grown and stripped to its lines
 await page.goto(`${storybook}/iframe.html?id=components-molecules-color-card--variants&viewMode=story&globals=theme:dark`);
 await page.waitForSelector("canvas.ui-card__lines");
-for (const kind of ["topography", "network", "waves", "opal"]) {
+for (const kind of ["topography", "network", "waves", "opal", "squares"]) {
   await page.evaluate((kind) => {
     document.querySelectorAll("[data-og-texture]").forEach((card) => card.removeAttribute("data-og-texture"));
     document.querySelector(kind === "topography" ? "canvas.ui-card__lines:not([data-kind])" : `canvas.ui-card__lines[data-kind="${kind}"]`).closest(".ui-card").setAttribute("data-og-texture", "");

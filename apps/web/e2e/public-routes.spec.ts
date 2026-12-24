@@ -44,7 +44,7 @@ test("names each page without repeating the site's name and gives a docs page it
   expect(docs.title).toBe("Usage");
   expect(docs.links({ rel: "canonical" }).map(link => link.href)).toEqual(["https://dojo.foo/docs"]);
   expect(docs.graph[0]).toMatchObject({ "@type": ["Article", "TechArticle"], headline: "Usage", url: "https://dojo.foo/docs" });
-  expect((await head(request, "/dojos")).title).toBe("Find your dojo – Free coding courses with an AI sensei");
+  expect((await head(request, "/courses")).title).toBe("Find your dojo – Free coding courses with an AI sensei");
   const quickstart = await head(request, "/docs/quickstart");
   expect(quickstart.title).toBe("Quickstart");
   expect(quickstart.graph[1]!.itemListElement.map((item: { name: string }) => item.name)).toEqual(["Usage", "Quickstart"]);
@@ -62,9 +62,10 @@ test("describes the site for language models", async ({ request }) => {
 
 test("lists the pages to index and keeps the auth pages out", async ({ request }) => {
   const sitemap = await (await request.get("/sitemap.xml")).text();
-  for (const path of ["/", "/dojos", "/docs", "/docs/quickstart"]) expect(sitemap).toContain(`<loc>https://dojo.foo${path}</loc>`);
+  for (const path of ["/", "/courses", "/docs", "/docs/quickstart"]) expect(sitemap).toContain(`<loc>https://dojo.foo${path}</loc>`);
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
   expect(new Set(urls).size).toBe(urls.length);
+  expect(sitemap).not.toContain("<loc>https://dojo.foo/dojos");
   expect(urls).toContain("https://dojo.foo/courses/dojofoo/effect-ts");
   const robots = await (await request.get("/robots.txt")).text();
   expect(robots).not.toContain("Disallow: /sign-in");
@@ -92,6 +93,16 @@ test("server-renders the catalog and course pages, cached at the edge", async ({
   // The lesson-by-lesson chart's list, one item per lesson
   expect(new Set(courseHtml.match(/<li>Lesson \d+, /g)).size).toBe(40);
   expect(courseHtml).not.toContain("Loading course");
+  for (const [from, to] of [
+    ["/dojos?from=docs", "/courses?from=docs"],
+    ["/dojos/touch-typing", "/courses/dojofoo/touch-typing"],
+    ["/dojos/pydantic-agents", "/courses/dojofoo/pydantic"],
+    ["/dojos/effect-ts", "/courses/dojofoo/effect-ts"],
+  ] as const) {
+    const response = await request.get(from, { maxRedirects: 0 });
+    expect(response.status(), from).toBe(308);
+    expect(response.headers().location, from).toBe(to);
+  }
   // The course's former owner still leads to its page
   const legacy = await request.get("/courses/dojocho/effect-ts");
   expect(legacy.status()).toBe(200);

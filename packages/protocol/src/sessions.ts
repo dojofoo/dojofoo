@@ -56,6 +56,7 @@ export interface SenseiSessionInfo extends SessionModelInfo {
   courseId: string;
   lessonId?: string;
   mode: "katas" | "interactive";
+  courseFormat?: "mdx-course";
 }
 
 /** Sensei's host-port `context` result for an interactive course: the lesson snapshot (without references) and DOJO.md. */

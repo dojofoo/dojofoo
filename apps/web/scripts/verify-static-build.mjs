@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
 const content = resolve(root, 'content');
 const output = resolve(root, '.vercel/output/static');
-const paths = new Set(['/', '/dojos', ...globSync('**/*.mdx', { cwd: content }).map(file => {
+const paths = new Set(['/', '/courses', ...globSync('**/*.mdx', { cwd: content }).map(file => {
   const slug = file.replace(/(?:^|\/)index\.mdx$/, '').replace(/\.mdx$/, '');
   return `/${slug}`.replace(/\/+$/, '') || '/';
 })]);
@@ -14,7 +14,7 @@ for (const path of paths) {
   assert.equal([...html.matchAll(/<link\b[^>]*rel="canonical"/g)].length, 1, `${path}: one canonical URL`);
   assert.match(html, /<meta\b[^>]*name="description"[^>]*content="[^"]+"/, `${path}: server-rendered description`);
   assert.doesNotMatch(html, /<meta\b[^>]*name="robots"[^>]*content="[^"]*noindex/, `${path}: indexable`);
-  if (path !== '/' && path !== '/dojos') {
+  if (path !== '/' && path !== '/courses') {
     const graph = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
       .flatMap(([, json]) => JSON.parse(json)['@graph'] ?? []);
     const article = graph.find(node => [node['@type']].flat().includes('Article'));

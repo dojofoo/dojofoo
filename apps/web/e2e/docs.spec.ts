@@ -75,15 +75,15 @@ test("docs pages navigate in place, copy their Markdown, link their sections and
   expect(errors).toEqual([]);
 });
 
-test("documentation sections and legacy dojo-document links keep their real compiled pages", async ({ page }) => {
-  for (const [path, title] of [["/authoring", "Authoring"], ["/developers", "Developers"], ["/docs/api", "API"], ["/dojos/effect-ts", "Effect-TS"]]) {
+test("documentation sections and course guides keep their real compiled pages", async ({ page }) => {
+  for (const [path, title] of [["/authoring", "Authoring"], ["/developers", "Developers"], ["/docs/api", "API"], ["/docs/courses/effect-ts", "Effect-TS"]]) {
     const response = await page.goto(path);
     expect(response?.status()).toBe(200);
     await expect(page.getByRole("complementary", { name: "Pages", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();
-    if (path === "/dojos/effect-ts") {
-      await expect(page.getByRole("complementary", { name: "Pages", exact: true }).getByRole("link", { name: "Overview", exact: true })).toHaveAttribute("href", "/dojos");
-      await expect(page.getByRole("navigation", { name: "More pages", exact: true }).locator('a[href="/dojos/pydantic-agents"]')).toHaveCount(1);
+    if (path === "/docs/courses/effect-ts") {
+      await expect(page.getByRole("complementary", { name: "Pages", exact: true }).getByRole("link", { name: "Overview", exact: true })).toHaveAttribute("href", "/docs/courses");
+      await expect(page.getByRole("navigation", { name: "More pages", exact: true }).locator('a[href="/docs/courses/pydantic-agents"]')).toHaveCount(1);
     }
   }
   // Values from the pages' own content

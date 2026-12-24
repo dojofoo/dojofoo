@@ -116,6 +116,8 @@ export interface AskUserQuestionsProps
   defaultAnswers?: Record<string, AskUserAnswer>;
   onAnswersChange?: (answers: Record<string, AskUserAnswer>) => void;
   onComplete?: (answers: Record<string, AskUserAnswer>) => void;
+  /** Let an unrelated workspace activity keep its number keys. */
+  shortcutsRequireFocus?: boolean;
   onSkip?: (questionId: string, currentIndex: number) => void;
   skipLabel?: string;
   /** What happened to the question, in the brand color at the right of its footer in place of its buttons (e.g. "× Cancelled"); its options are muted */
@@ -153,6 +155,7 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
     {
       questions,
       disabled = false,
+      shortcutsRequireFocus = false,
       currentIndex: controlledIndex,
       defaultCurrentIndex = 0,
       onCurrentIndexChange,
@@ -602,6 +605,7 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
         const root = rootRef.current;
         if (!root) return;
         if (!root.contains(target)) {
+          if (shortcutsRequireFocus) return;
           if (mountedInstances.some((el) => el !== root && el.contains(target)))
             return;
           if (mountedInstances[mountedInstances.length - 1] !== root) return;
@@ -628,6 +632,7 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
       allowOther,
       handleSingleSelect,
       handleMultiToggle,
+      shortcutsRequireFocus,
       disabled,
     ]);
 

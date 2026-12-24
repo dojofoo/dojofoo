@@ -9,8 +9,10 @@ import mdx from 'fumadocs-mdx/vite';
 import { nitro } from 'nitro/vite';
 import { wgslVitePlugin } from 'vgpu/client';
 import { monacoAssets } from '../../packages/ui/monaco-assets';
+import { courseDownloads } from './scripts/course-downloads';
 
 const appRoot = dirname(fileURLToPath(import.meta.url));
+courseDownloads(appRoot);
 const docsRoot = resolve(appRoot, 'content');
 const docsPaths = globSync('**/*.mdx', { cwd: docsRoot }).map((file) => {
   const slug = relative(docsRoot, resolve(docsRoot, file))
@@ -18,8 +20,8 @@ const docsPaths = globSync('**/*.mdx', { cwd: docsRoot }).map((file) => {
     .replace(/\.mdx$/, '');
   return `/${slug}`;
 });
-// The docs pages (routes/$.tsx), not their .md, .txt or social card; /dojos itself is the catalog (routes/dojos.tsx)
-const docsPages = '^/(?!.*\\.(?:md|txt|webp)$)(?:(?:docs|authoring|developers)(?:/.*)?|dojos/.+)$';
+// The docs pages served by routes/$.tsx, excluding Markdown, text and social cards.
+const docsPages = '^/(?!.*\\.(?:md|txt|webp)$)(?:docs|authoring|developers)(?:/.*)?$';
 // The prerendered HTML would answer first, so a request that may prefer Markdown goes to the server (start.ts). Nitro's
 // type leaves out the Build Output API's `has`, which it passes on as written
 const markdownRequests = { src: docsPages, has: [{ type: 'header', key: 'accept', value: '.*text/(?:markdown|x-markdown|plain).*' }], dest: '/__server' };
@@ -59,7 +61,7 @@ export default defineConfig({
         crawlLinks: false,
         failOnError: true,
       },
-      pages: [...new Set(['/', '/dojos', ...docsPaths.map((path) => path.replace(/\/+$/, '') || '/')])].map((path) => ({ path })),
+      pages: [...new Set(['/', '/courses', ...docsPaths.map((path) => path.replace(/\/+$/, '') || '/')])].map((path) => ({ path })),
     }),
     react(),
     nitro({

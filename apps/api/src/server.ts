@@ -2,6 +2,7 @@ import { createCoursesApp } from "./app";
 import { MemoryCourseAuditStore } from "./course-audit";
 import { MemoryCourseEventStore } from "./event-store";
 import { GitHubCourseRegistrar } from "./github-registrar";
+import { hostedCourses } from "./published-courses";
 import {
   LibsqlCourseAuditStore,
   LibsqlCourseStore,
@@ -26,6 +27,7 @@ const registrar = new GitHubCourseRegistrar({
 });
 
 export default createCoursesApp({
+  courses: hostedCourses,
   ...(courseStore ? { courseStore } : {}),
   eventStore,
   auditStore,

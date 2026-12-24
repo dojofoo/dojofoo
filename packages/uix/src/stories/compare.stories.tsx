@@ -10,7 +10,7 @@ import { SiteContext, type SiteLinks } from "../web/site";
 const { Story: Prose, Quote, Compare, Category, Row } = compareComponents;
 const links: SiteLinks = {
   navigate: () => {},
-  sectionHref: (section) => (section === "courses" ? "/dojos" : section === "help" ? "/docs" : "/"),
+  sectionHref: (section) => (section === "courses" ? "/courses" : section === "help" ? "/docs" : "/"),
   openDoc: () => {},
   openCourse: () => {},
   courseHref: (course) => `/courses/${course.source}/${course.slug}`,

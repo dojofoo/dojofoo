@@ -35,7 +35,7 @@ export function parseGeneratedFixture(text: string): LearnerFixture {
  *  Keep tests for constructing/verifying code fixtures, not teaching notes. */
 export function learnerMaterial(material: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(material).filter(([path]) =>
-    !["SENSEI.md", "SENSEI.mdx", "production-teaching-policy.md"].includes(basename(path))));
+    !["DOJO.md", "SENSEI.md", "SENSEI.mdx", "production-teaching-policy.md"].includes(basename(path))));
 }
 
 /** The fixture generator's prompt for one lesson, over learnerMaterial of the course files. */

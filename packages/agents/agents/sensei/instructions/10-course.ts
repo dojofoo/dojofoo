@@ -6,7 +6,7 @@ import type { SenseiContext, SenseiSessionInfo } from "@dojofoo/protocol";
 import { contract } from "../contracts.ts";
 import { runtime } from "../runtime.ts";
 
-// A session never changes course or lesson, so its instructions stay fixed for the native agent
+// Interactive sessions span the course. The channel supplies the current lesson and its guidance per turn.
 export default defineDynamic(async ctx => {
   const port = senseiHostPort(await runtime());
   if (!port) return null;

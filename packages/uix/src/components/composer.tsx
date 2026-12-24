@@ -32,7 +32,7 @@ export function ComposerPicker({ title, children, items, icon, model, active, di
 }
 
 /** Shared presentation; the caller owns the draft, requests and supported controls. */
-export function ComposerSurface({ value, onValueChange, onSend, busy = false, disabled = false, onStop, queueing = false,
+export function ComposerSurface({ value, onValueChange, onSend, busy = false, disabled = false, submitDisabled = false, onStop, queueing = false,
   history = [], placeholder = "Message…", label = "Message", id, leading, controls, attachments, hasAttachments = false, tray, className, fieldRef,
 }: {
   value: string;
@@ -40,6 +40,7 @@ export function ComposerSurface({ value, onValueChange, onSend, busy = false, di
   onSend: (value: string) => void;
   busy?: boolean;
   disabled?: boolean;
+  submitDisabled?: boolean;
   onStop?: () => void;
   /** The host accepts another request into its existing queue during this turn. */
   queueing?: boolean;
@@ -69,8 +70,9 @@ export function ComposerSurface({ value, onValueChange, onSend, busy = false, di
     const node = field.current;
     if (node) node.setSelectionRange(node.value.length, node.value.length);
   });
+  const canSubmit = !disabled && !submitDisabled && (!busy || queueing) && (value.trim() || hasAttachments);
   const submit = () => {
-    if (disabled || (busy && !queueing) || (!value.trim() && !hasAttachments)) return;
+    if (!canSubmit) return;
     setHistoryIndex(null);
     onSend(value.trim());
   };
@@ -115,7 +117,7 @@ export function ComposerSurface({ value, onValueChange, onSend, busy = false, di
           {controls}
           {busy && onStop && !(queueing && (value.trim() || hasAttachments))
             ? <button type="button" className="ui-as-send" aria-label="Stop" onClick={onStop}><Icon icon={Cancel01Icon} size={15} /></button>
-            : <button type="submit" className="ui-as-send" aria-label={busy && queueing ? "Queue message" : "Send"} disabled={disabled || (busy && !queueing) || (!value.trim() && !hasAttachments)}><Icon icon={ArrowUp02Icon} size={15} /></button>}
+            : <button type="submit" className="ui-as-send" aria-label={busy && queueing ? "Queue message" : "Send"} disabled={!canSubmit}><Icon icon={ArrowUp02Icon} size={15} /></button>}
         </span>
       </div>
     </div>

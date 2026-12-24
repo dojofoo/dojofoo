@@ -21,12 +21,13 @@ const kataContext = { kind: "kata", hash: "h", course: { id: "c", title: "C" }, 
   context: { phase: "resume", course: { id: "c", completedLessons: [] }, lesson: { id: "first", title: "First", objective: "o", state: "ongoing" },
     learner: { file: { path: "first.ts", language: "typescript", content: "" }, latestCheck: null } }, fileUnchanged: true };
 
-async function port(mode: "katas" | "interactive") {
+async function port(mode: "katas" | "interactive", mdx = false) {
   const fixture = await startHostPortFixture({ handlers: {
-    session: () => ({ courseId: "c", ...(mode === "katas" ? { lessonId: "first" } : {}), mode, revision: 0 }),
+    session: () => ({ courseId: "c", ...(mode === "katas" ? { lessonId: "first" } : {}), mode, revision: 0, ...(mdx ? { courseFormat: "mdx-course" } : {}) }),
     check: () => ({ observationId: "o1", report: { passed: 0, failed: 1, skipped: 0, total: 1, complete: false, tests: [] } }),
     navigate: () => ({ courseId: "c", lessonId: "second" }),
     context: () => kataContext,
+    "course.action": ({ input }) => ({ confirmed: true, input }),
   } });
   closers.push(fixture.close);
   binding.hostPort = { url: fixture.url, workspaceId: "w1", persona: "sensei", secret: "s" };
@@ -44,6 +45,14 @@ const memo = () => {
 const resolve = (tool: object, ctx: object) => (tool as Record<symbol, (ctx: object) => Promise<unknown>>)[Symbol.for("eve.dynamic")]!(ctx);
 
 describe("kata tools", () => {
+  it("offers scoped course actions only for the MDX course runtime and preserves invocation identity", async () => {
+    await port("interactive");
+    expect(await resolve(await tool("dojo_course_action"), { session: { id: "s-course" }, memo: memo() })).toBeNull();
+    const host = await port("interactive", true);
+    const action = await resolve(await tool("dojo_course_action"), { session: { id: "s-course" }, memo: memo() }) as StaticTool;
+    expect(await action.execute({ action: "slide.finish", sectionId: "slide-a" }, { session: { id: "s-course" }, callId: "advance-1" })).toMatchObject({ confirmed: true });
+    expect(host.calls.find(call => call.method === "course.action")).toMatchObject({ idempotencyKey: "s-course:advance-1" });
+  });
   it("kata tools are left out for interactive courses", async () => {
     await port("interactive");
     for (const name of ["dojo_lesson_verify", "dojo_learner_observe", "dojo_ui_show"]) expect(await resolve(await tool(name), { session: { id: "s1" }, memo: memo() })).toBeNull();

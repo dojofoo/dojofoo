@@ -52,6 +52,8 @@ const DialogClose = DialogPrimitive.Close;
 
 interface DialogContentProps extends HTMLAttributes<HTMLDivElement> {
   size?: "sm" | "lg";
+  finalFocus?: DialogPrimitive.Popup.Props["finalFocus"];
+  showCloseButton?: boolean;
   /** Portal target. When set, the overlay and panel render inside this element
    *  (positioned `absolute`) instead of covering the viewport (`fixed`). Pair
    *  with a `position: relative; overflow: hidden` container — and usually
@@ -61,7 +63,7 @@ interface DialogContentProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const DialogContent = forwardRef<HTMLDivElement, DialogContentProps>(
-  ({ className, children, size = "sm", container, ...props }, ref) => {
+  ({ className, children, size = "sm", container, finalFocus, showCloseButton = true, ...props }, ref) => {
     const XIcon = useIcon("x");
     const shape = useShape();
     const substrate = useSurface();
@@ -105,6 +107,7 @@ const DialogContent = forwardRef<HTMLDivElement, DialogContentProps>(
         />
         <DialogPrimitive.Popup
           ref={ref}
+          finalFocus={finalFocus}
           render={(popupProps, state) => {
             const exiting = state.transitionStatus === "ending";
             const {
@@ -157,7 +160,7 @@ const DialogContent = forwardRef<HTMLDivElement, DialogContentProps>(
               >
                 <SurfaceProvider value={dialogLevel}>
                   {children}
-                  <DialogPrimitive.Close
+                  {showCloseButton && <DialogPrimitive.Close
                     render={
                       <Button
                         variant="ghost"
@@ -168,7 +171,7 @@ const DialogContent = forwardRef<HTMLDivElement, DialogContentProps>(
                         <span className="sr-only">Close</span>
                       </Button>
                     }
-                  />
+                  />}
                 </SurfaceProvider>
               </motion.div>
             );

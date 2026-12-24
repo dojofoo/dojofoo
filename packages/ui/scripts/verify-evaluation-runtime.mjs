@@ -106,7 +106,7 @@ const post = (url, body) => new Promise((resolve, reject) => {
   sent.on("error", reject);
   sent.end(JSON.stringify(body));
 });
-try {
+async function verifyEvaluation() {
   await mkdir(join(draft, "src", lesson), { recursive: true });
   const vitest = join(repo, "node_modules/vitest/vitest.mjs");
   await writeFile(join(draft, "dojo.yaml"), `mode: katas\nname: Evaluation fixture\nversion: 0.0.1\ndescription: Practice summing a list.\nlanguage: TypeScript\ntest: node "${vitest}" run --globals {template}\nkatas:\n  - name: ${lesson}\n    title: Sum a list\n    template: src/${lesson}/kata.ts\n`);
@@ -140,6 +140,15 @@ try {
   }
   const ready = await fetch(`${origin}/api/authoring/draft?workspace=${encodeURIComponent(draftId)}`).then(response => response.json());
   assert.deepEqual(ready.lessons.map(item => item.checks.filter(check => !check.ready).map(check => check.id)), [[]], "the fixture lesson must be ready to evaluate");
+  if (process.env.VITE_DOJO_EVALS !== "true") {
+    const response = await fetch(`${origin}/api/authoring/evals?workspace=${encodeURIComponent(draftId)}`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lessonIds: [lesson], callId: "evaluation-1" }),
+    });
+    assert.equal(response.status, 404);
+    assert.equal(endpoint.requests.length, 0);
+    console.log("PASS evaluations disabled for a previously enabled draft, zero inference requests");
+    return;
+  }
   const opencodeProcesses = () => execFileSync("ps", ["-axww", "-o", "pid=,command="], { encoding: "utf8" }).split("\n")
     .filter(line => line.includes(".harness-bootstrap/opencode")).map(line => Number(line.trim().split(/\s+/u)[0]));
   const foreignOpencode = new Set(opencodeProcesses());
@@ -155,6 +164,9 @@ try {
   assert.equal(first.body.attempt, 1);
   assert.equal(first.body.remaining, 2);
   for (const panel of ["material", "teaching"]) assert.deepEqual(first.body.report[panel].map(result => result.judge), ["judge-1", "judge-2"]);
+  const overview = await fetch(`${origin}/api/authoring/reports?workspace=${encodeURIComponent(draftId)}`).then(response => response.json());
+  assert.equal(overview.lessons[lesson].remaining, first.body.remaining);
+  assert.deepEqual(overview.lessons[lesson].report, first.body.report);
 
   // 2. The trial's evidence: every stage, two completion choices, a passed lifecycle; the session's instructions carry the lesson
   const trialDirectory = first.body.report.trialDirectory;
@@ -164,6 +176,7 @@ try {
     assert.ok(evidence.some(entry => entry.stage === stage && entry.parts?.some(part => part.type === "text-delta" && part.delta.trim())), `stage ${stage} has no Sensei text`);
   }
   assert.equal(evidence.filter(entry => entry.completionChoices).length, 2);
+  assert.deepEqual(evidence.filter(entry => entry.editOrigin === "fixture").map(entry => entry.variant), ["wrong", "solved"]);
   assert.deepEqual(evidence.at(-1), { deterministicLifecycle: "passed" });
   assert.match(await readFile(join(trialDirectory, `${lesson}-instructions.md`), "utf8"), new RegExp(marker, "u"));
 
@@ -208,6 +221,9 @@ try {
   assert.equal(endpoint.requests.length, requests, "the replay reached the model");
   await writeFile(artifact("native-requests.json"), JSON.stringify(endpoint.requests, null, 2));
   console.log("Course evaluation in the UI server: a passing report from a whole trial on OpenCode, fixtures, the simulated learner and both judge panels as one-shots, the guidance kept from the learner, the trial's host stopped and the receipt replayed passed.");
+}
+try {
+  await verifyEvaluation();
 } catch (error) {
   console.error(output);
   const logs = join(scratch, "data/opencode/log");

@@ -1,0 +1,10 @@
+mode: interactive
+name: how-to-use-dojofoo
+title: How to use dojofoo
+version: 0.1.0
+description: Understand the learning workspace, work through a lesson, and inspect your progress.
+lessons: chapters
+marketplace: false
+tags:
+  - draft
+  - starter

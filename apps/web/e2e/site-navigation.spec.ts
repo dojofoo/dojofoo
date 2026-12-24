@@ -10,7 +10,7 @@ test("site links navigate within one document from the home page to a course and
   const initialHistory = await page.evaluate(() => history.length);
   const header = page.locator("[data-site-navigation]");
   await header.getByRole("link", { name: "Courses", exact: true }).click();
-  await expect(page).toHaveURL(/\/dojos$/);
+  await expect(page).toHaveURL(/\/courses$/);
   await expect(page.getByRole("heading", { name: "Find your dojo", exact: true })).toBeVisible();
   expect(await page.evaluate(() => history.length)).toBe(initialHistory + 1);
   await page.locator("[data-course-grid]").getByRole("link", { name: /^Effect TS/ }).click();
@@ -18,7 +18,7 @@ test("site links navigate within one document from the home page to a course and
   await expect(page.getByRole("heading", { name: "Effect TS", exact: true })).toBeVisible();
   expect(await page.evaluate(() => history.length)).toBe(initialHistory + 2);
   await page.goBack();
-  await expect(page).toHaveURL(/\/dojos$/);
+  await expect(page).toHaveURL(/\/courses$/);
   await page.goForward();
   await expect(page).toHaveURL(/\/courses\/dojofoo\/effect-ts$/);
   await header.getByRole("link", { name: "Help", exact: true }).click();

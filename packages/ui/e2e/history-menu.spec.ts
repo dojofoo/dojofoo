@@ -132,6 +132,24 @@ async function senseiLesson(page: Page, eve: Eve, mountAgentChat: (page: Page, o
   return { ...mounted, records };
 }
 
+test("Sensei restores linked messages and continues only in the live conversation", async ({ page, mountAgentChat, eve }) => {
+  const { records, sent } = await senseiLesson(page, eve, mountAgentChat, [
+    { message: "After reconnect", createdAt: "2026-10-29T00:00:00Z" },
+    { message: "Before reconnect", createdAt: "2026-10-28T00:00:00Z", ended: true },
+  ]);
+  records[1]!.replacedBy = records[0]!.id;
+  await page.goto("/learn/learn-run/first");
+  await expect(page.getByText("Echo: Before reconnect", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Echo: After reconnect", { exact: true })).toBeVisible();
+  await expect(await openMenu(page)).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  expect(sent).toHaveLength(0);
+  const composer = page.getByTestId("authoring-chat-composer").getByRole("textbox");
+  await composer.fill("Continue");
+  await composer.press("Enter");
+  await expect.poll(() => sent.map(item => item.sessionId)).toEqual([records[0]!.id]);
+});
+
 test("a picked Sensei conversation on the selected agent opens with its own model", async ({ page, mountAgentChat, eve }) => {
   const { records } = await senseiLesson(page, eve, mountAgentChat, [
     { message: "The live lesson", createdAt: "2026-10-29T00:00:00Z", model: "deepseek/model" },
@@ -155,7 +173,7 @@ test("no bare error: a failed list read offers Try again, and a picked conversat
   ]);
   const stranded = records[1]!;
   let failures = 1;
-  // The history menu's read (per_page=100), not the route's preload of the page's newest conversation (per_page=1)
+  // The history menu's read (per_page=100), not the learning page's session lookup (per_page=500)
   await page.route("**/api/v1/workspaces/*/sessions?*", route => new URL(route.request().url()).searchParams.get("per_page") === "100" && failures-- > 0
     ? route.fulfill({ status: 503, json: { error: "temporarily_unavailable", message: "Conversations temporarily unavailable" } }) : route.fallback());
   await page.route(`**/sessions/${stranded.id}/eve/v1/session/${stranded.id}/stream*`, route => route.fulfill({

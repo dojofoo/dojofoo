@@ -22,8 +22,8 @@ export const Route = createFileRoute('/sitemap.xml')({
     handlers: {
       async GET() {
         // Most important first (Google ignores order, priority and change frequency – it reads lastmod when it's
-        // accurate, so only a course, by its latest version, carries one); each once: the docs have a page at /dojos too
-        const pages = [{ path: '/' }, { path: '/dojos' }, ...(await coursePaths()), ...source.getPages().map((page) => ({ path: page.url }))].map(page => ({ ...page, path: page.path.replace(/\/+$/, '') || '/' }));
+        // accurate, so only a course, by its latest version, carries one)
+        const pages = [{ path: '/' }, { path: '/courses' }, ...(await coursePaths()), ...source.getPages().map((page) => ({ path: page.url }))].map(page => ({ ...page, path: page.path.replace(/\/+$/, '') || '/' }));
         const seen = new Set<string>();
         const urls = pages.filter(({ path }) => !seen.has(path) && seen.add(path)).map(({ path, lastmod }: { path: string; lastmod?: string }) =>
           `  <url><loc>${escape(SITE_URL + path)}</loc>${lastmod ? `<lastmod>${escape(lastmod)}</lastmod>` : ''}</url>`).join('\n');

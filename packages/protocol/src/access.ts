@@ -1,5 +1,10 @@
 import type { AgentId } from "./agents.js";
 
+/** A rejected sign-in can be repaired without replacing the native conversation. */
+export function isAgentSignInFailure(text: string): boolean {
+  return /\b(?:oauth|auth(?:entication|ori[sz]ation)?(?:error)?|unauthori[sz]ed|credentials?|sign[ -]?in|log[ -]?(?:in|ged in)|401|403)\b|invalid api key|(?:expired|invalid) (?:access |refresh )?token/iu.test(text.replaceAll("_", " "));
+}
+
 // Pi's sign-in types (@earendil-works/pi-ai, auth/types) in their JSON form (plain arrays for Pi's read-only ones), copied so this
 // package stays a leaf without Pi's provider SDKs. packages/harness/src/access.ts fails the build when they stop matching Pi's own.
 

@@ -16,7 +16,7 @@ const course: WebCourse = {
   installUrl: "dojofoo/effect-ts", trendingRank: 1, art: { hue: 350, glyph: "TS" }, shader: "topography",
   metrics: { installs: 3, started: 2, progressing: 1, finished: 1, completionRate: 50, kataProgress: [], weeklyActivity: [] },
 };
-const links: SiteLinks = { navigate: vi.fn(), sectionHref: section => section === "courses" ? "/dojos" : "/docs", openDoc: vi.fn(), openCourse: vi.fn(), openSearch: vi.fn(), courseHref: item => `/courses/${item.source}/${item.slug}` };
+const links: SiteLinks = { navigate: vi.fn(), sectionHref: section => section === "courses" ? "/courses" : "/docs", openDoc: vi.fn(), openCourse: vi.fn(), openSearch: vi.fn(), courseHref: item => `/courses/${item.source}/${item.slug}` };
 
 it("renders real activity and its publication date, and omits unavailable course provenance and audit claims", () => {
   const markup = renderToStaticMarkup(createElement(SiteContext.Provider, { value: links }, createElement(CoursePage, { course })));

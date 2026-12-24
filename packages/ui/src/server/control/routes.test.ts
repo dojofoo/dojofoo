@@ -138,7 +138,7 @@ describe("local control-plane API", () => {
     ]));
   });
 
-  it.each(["create-your-own-dojo", "how-to-run-a-dojo"])("installs %s only in the CLI launch workspace", async courseId => {
+  it.each(["create-your-own-dojo", "how-to-use-dojofoo"])("installs %s only in the CLI launch workspace", async courseId => {
     const { root, stateHome } = fixture();
     const workspaceId = observeWorkspacePath(root, { stateHome });
     vi.stubEnv("DOJO_PROJECT_ROOT", root);

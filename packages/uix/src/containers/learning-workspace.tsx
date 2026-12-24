@@ -1,23 +1,28 @@
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { createContext, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { Collapsible } from "radix-ui";
 import { paneViewTransition } from "../lib/view-transition";
-import { ContentSettings } from "../components/content-settings";
+import { ContentSettings, type ContentSettingsTab } from "../components/content-settings";
 import type { ContentKind } from "../lib/content-preferences";
 import { AppShell, Icon, type AppShellProps } from "../components/app-shell";
+import { ScrollArea } from "../components/scroll-area";
 import { Breadcrumbs, type Crumb } from "../components/breadcrumbs";
 import { CommandPalette } from "../components/command-palette";
 import type { CommandGroup } from "../components/command-menu";
 import { ArrowDown01Icon, Cancel01Icon, ChatAiIcon, EvalsIcon, Settings04Icon } from "../lib/icons";
 import { learningWorkspaceCss as css } from "../lib/learning-workspace-styles";
 
+export const WorkspaceSettings = createContext<{ open: boolean; showTab?: (label: string) => void }>({ open: false });
+
 /** Controlled editor/material/conversation layout; applications own all content and requests. */
-export function AgentChatWorkspace({ crumbs, editor, details, evals, header, composer, children, scroller, conversation, defaultSettingsOpen = false, defaultEvalsOpen = false, evalsOpen: controlledEvalsOpen, onEvalsOpenChange, contentKind = "code", commands = [], onCommand, askAssistant = true, ...shell }: Omit<AppShellProps, "children" | "aside" | "asideColumns" | "asideCovered"> & {
+export function AgentChatWorkspace({ crumbs, editor, details, stageClassName, evals, header, composer, children, scroller, conversation, defaultSettingsOpen = false, defaultEvalsOpen = false, evalsOpen: controlledEvalsOpen, onEvalsOpenChange, contentKind = "code", settingsTabs, commands = [], onCommand, askAssistant = true, ...shell }: Omit<AppShellProps, "children" | "scrollMain" | "aside" | "asideColumns" | "asideCovered"> & {
   /** The trail in the window's toolbar – e.g. the mode, then the chapter; "Evals" follows while they are open */
   crumbs: Crumb[];
   editor: ReactNode;
   /** About what is open, e.g. the current lesson. Frames the editor as a 16:9 card with this below it, like the composer;
       without an editor (a course's page with no video) it fills the window */
   details?: ReactNode;
+  /** Activities with their own height can override the standard media aspect ratio. */
+  stageClassName?: string;
   /** The evaluations; the checklist button in the toolbar swaps them in for the IDE */
   evals?: ReactNode;
   header: ReactNode;
@@ -32,6 +37,7 @@ export function AgentChatWorkspace({ crumbs, editor, details, evals, header, com
   defaultSettingsOpen?: boolean;
   /** The current content determines which settings section opens. */
   contentKind?: ContentKind;
+  settingsTabs?: ContentSettingsTab[];
   /** Start with the evaluations in place of the IDE */
   defaultEvalsOpen?: boolean;
   /** Hosts may control the view using their existing results button. */
@@ -42,7 +48,11 @@ export function AgentChatWorkspace({ crumbs, editor, details, evals, header, com
   /** Runs a command from those groups, or "ask" with the typed text */
   onCommand?: (id: string, query?: string) => void;
 }) {
-  const [settingsOpen, setSettingsOpen] = useState(defaultSettingsOpen);
+  const [settings, setSettingsOpen] = useState<boolean | string>(defaultSettingsOpen);
+  const settingsOpen = Boolean(settings);
+  const showTab = (label: string) => {
+    if (settingsTabs?.some(tab => tab.label === label)) paneViewTransition(() => setSettingsOpen(label));
+  };
   const toggleSettings = () => paneViewTransition(() => setSettingsOpen((open) => !open));
   const [chatHidden, setChatHidden] = useState(false);
   // Narrow screens keep their separate conversation drawer.
@@ -76,12 +86,17 @@ export function AgentChatWorkspace({ crumbs, editor, details, evals, header, com
     </header>
     {conversation ?? <ConversationContent scroller={scroller} composer={composer}>{children}</ConversationContent>}
   </section>;
+  const description = details && <ScrollArea className="min-h-0 flex-1"
+    viewportClassName="ui-as-chat__details scroll-fade relative overscroll-contain">
+    {details}
+  </ScrollArea>;
   // The app's split: IDE and conversation in the golden ratio. Opened, the brief takes the conversation's column.
   // Only the conversation has a floor: where the shell is too narrow for the split (900px up to about 1120px, with the
   // sidebar open), the IDE gives way, never the page – its content answers to its own width
-  return <AppShell {...shell} onSearch={() => setPaletteOpen(true)} aside={conversationPanel} asideColumns="minmax(0, 1.618fr) minmax(22rem, 1fr)" asideCovered={settingsOpen} asideHidden={chatHidden} asideOpen={chatOpen} onAsideOpenChange={open => paneViewTransition(() => setChatOpen(open))}
+  return <AppShell {...shell} scrollMain={false} onSearch={() => setPaletteOpen(true)} aside={conversationPanel} asideColumns="minmax(0, 1.618fr) minmax(22rem, 1fr)" asideCovered={settingsOpen} asideHidden={chatHidden} asideOpen={chatOpen} onAsideOpenChange={open => paneViewTransition(() => setChatOpen(open))}
     // Narrow, the settings are a drawer from the right, like the sidebar's; wide, they cover the conversation's column
-    drawer={<ContentSettings kind={contentKind} onClose={() => paneViewTransition(() => setSettingsOpen(false))} />} drawerOpen={settingsOpen} onDrawerOpenChange={open => paneViewTransition(() => setSettingsOpen(open))}>
+    drawer={<ContentSettings kind={contentKind} tabs={settingsTabs} requestedTab={typeof settings === "string" ? settings : undefined}
+      onClose={() => paneViewTransition(() => setSettingsOpen(false))} />} drawerOpen={settingsOpen} onDrawerOpenChange={open => paneViewTransition(() => setSettingsOpen(open))}>
     <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} groups={[...commands, workspaceCommands]} onRun={runCommand} assistant={askAssistant} placeholder="Search lessons, files and commands…" />
     <style href="ui-screen-agent-chat" precedence="default">{css}</style>
     <div className="ui-as-chat" data-brief={settingsOpen || undefined}>
@@ -107,9 +122,11 @@ export function AgentChatWorkspace({ crumbs, editor, details, evals, header, com
           </span>
         </header>
         {showEvals ? <div className="ui-as-chat__evals scroll-fade" aria-label="Evals" role="region">{evals}</div> : null}
-        {contentKind === "slides" && editor && details ? <SlideDescription editor={editor} details={details} hidden={showEvals} /> : <div className="ui-as-chat__editor" hidden={showEvals} data-details={details ? "" : undefined}>
-            {details ? <>{editor && <div className="ui-as-chat__code">{editor}</div>}<div className="ui-as-chat__details scroll-fade">{details}</div></> : editor}
-          </div>}
+        <WorkspaceSettings.Provider value={{ open: settingsOpen, showTab }}>
+          {contentKind === "slides" && editor && description ? <SlideDescription editor={editor} details={description} hidden={showEvals} /> : <div className="ui-as-chat__editor" hidden={showEvals} data-details={description ? "" : undefined}>
+              {description ? <>{editor && <div className={`ui-as-chat__code ${stageClassName ?? ""}`}>{editor}</div>}{description}</> : editor}
+            </div>}
+        </WorkspaceSettings.Provider>
       </section>
     </div>
   </AppShell>;
@@ -139,17 +156,17 @@ function SlideDescription({ editor, details, hidden }: { editor: ReactNode; deta
     return () => observer.disconnect();
   }, []);
   return <Collapsible.Root ref={container} open={open} onOpenChange={setOpen} hidden={hidden}
-    className="ui-as-chat__editor" data-details="" data-slide-description="" data-description-bounded={cramped || !open ? "" : undefined}>
+    className="ui-as-chat__editor" data-details="" data-description-bounded={cramped || !open ? "" : undefined}>
     <div className="ui-as-chat__code">{editor}</div>
     <Collapsible.Trigger className="ui-as-chat__description-toggle">
       {open ? "Hide description" : "Show description"}<Icon icon={ArrowDown01Icon} size={14} />
     </Collapsible.Trigger>
-    <Collapsible.Content className="ui-as-chat__details scroll-fade">{details}</Collapsible.Content>
+    <Collapsible.Content asChild>{details}</Collapsible.Content>
   </Collapsible.Root>;
 }
 
 /** The thread and composer shared by Pages and native conversation controllers. */
 export function ConversationContent({ children, composer, scroller }: { children: ReactNode; composer: ReactNode; scroller?: Ref<HTMLDivElement> }) {
-  return <><div ref={scroller} className="ui-as-chat__thread scroll-fade"><div className="ui-as-chat__column">{children}</div></div>
+  return <><div ref={scroller} className="ui-as-chat__thread scroll-fade"><div className="ui-as-chat__column min-h-full">{children}</div></div>
     <div className="ui-as-chat__composer">{composer}</div></>;
 }

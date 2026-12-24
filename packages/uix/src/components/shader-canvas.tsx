@@ -84,14 +84,15 @@ export function ShaderCanvas({ fragment, uniforms = {}, speed = 1, seed = 0, ext
       gl.uniform1f(uTime, ((performance.now() - start) / 1000) * speed);
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      canvas.dataset.ready = "";
+      if (canvas.dataset.ready === undefined) canvas.dataset.ready = "";
     };
     const loop = () => { draw(); raf = requestAnimationFrame(loop); };
+    const card = canvas.closest("[data-shader-on-hover]");
+    const viewport = card?.closest(".scroll-fade");
     const sync = () => {
-      const run = !motion.matches && inView && !document.hidden;
+      const run = !motion.matches && inView && !document.hidden && (!card || (!viewport?.scrollTop && card.matches(":hover, :focus-within")));
       if (run && !running) { running = true; raf = requestAnimationFrame(loop); }
       else if (!run && running) { running = false; cancelAnimationFrame(raf); }
-      if (!running && inView) draw();
     };
     const resize = () => {
       const dpr = Math.min(devicePixelRatio, 2);
@@ -105,6 +106,11 @@ export function ShaderCanvas({ fragment, uniforms = {}, speed = 1, seed = 0, ext
     ro.observe(canvas);
     const io = new IntersectionObserver((entries) => { inView = entries[0]?.isIntersecting ?? true; sync(); });
     io.observe(canvas);
+    // Stop before the card enters the scroll mask, even with the pointer over it.
+    const onScroll = () => { if (running || !viewport?.scrollTop) sync(); };
+    viewport?.addEventListener("scroll", onScroll, { passive: true });
+    const events = ["pointerenter", "pointerleave", "focusin", "focusout"];
+    for (const event of events) card?.addEventListener(event, sync);
     document.addEventListener("visibilitychange", sync);
     motion.addEventListener("change", sync);
     sync();
@@ -114,6 +120,8 @@ export function ShaderCanvas({ fragment, uniforms = {}, speed = 1, seed = 0, ext
       delete canvas.dataset.ready;
       ro.disconnect();
       io.disconnect();
+      viewport?.removeEventListener("scroll", onScroll);
+      for (const event of events) card?.removeEventListener(event, sync);
       document.removeEventListener("visibilitychange", sync);
       motion.removeEventListener("change", sync);
       gl.deleteProgram(prog);

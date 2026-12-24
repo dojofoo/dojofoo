@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="94 54 1156 700">
+  <defs>
+    <path id="silhouette" fill="currentColor" stroke="currentColor" stroke-width="8" stroke-linejoin="round" d="M200 370L196 303Q194 288 200 267L211 234C214 221 226 204 237 180C244 167 263 175 266 193C269 211 260 230 254 246L248 287Q247 300 255 330Q257 336 261 334C271 308 272 262 277 238Q279 223 288 209L311 165C320 149 337 126 345 113C355 96 383 106 382 127C381 145 365 168 358 187L339 239Q336 250 332 304Q333 309 336 308C350 272 356 229 369 205L400 153C411 131 423 119 434 98C444 79 467 82 475 99C485 119 459 155 453 175L429 227C423 241 417 271 408 301C404 316 406 322 419 324C430 305 451 250 460 237L487 200C499 181 509 163 524 146C540 126 566 142 562 167C558 190 544 210 536 229L511 284C501 314 490 333 485 356L477 405Q472 432 480 467C498 467 506 442 528 421C534 396 569 354 600 355C616 355 631 369 622 386L604 411C592 432 594 445 581 462C563 485 552 499 543 518C530 547 525 551 505 570L455 616C427 643 412 641 392 661Q365 689 338 760H108C125 731 150 686 154 670C162 631 167 636 182 611C195 589 193 558 191 535C188 498 197 465 198 436L200 370Z"/>
+    <path id="folds" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" d="M261 334Q257 347 251 354M336 308Q331 322 321 330M419 324Q414 333 407 337M480 467Q482 482 479 492"/>
+    <g id="palm"><use href="#silhouette"/><use href="#folds"/></g>
+    <path id="Little" fill="currentColor" stroke-linejoin="round" d="M200 370L196 303Q194 288 200 267L211 234C214 221 226 204 237 180C244 167 263 175 266 193C269 211 260 230 254 246L248 287Q247 300 255 330Q257 336 261 334Q255 348 250 355Q227 392 200 370Z"/>
+    <path id="Ring" fill="currentColor" stroke-linejoin="round" d="M261 334C271 308 272 262 277 238Q279 223 288 209L311 165C320 149 337 126 345 113C355 96 383 106 382 127C381 145 365 168 358 187L339 239Q336 250 332 304Q333 309 336 308Q331 321 321 330Q283 357 261 334Z"/>
+    <path id="Middle" fill="currentColor" stroke-linejoin="round" d="M336 308C350 272 356 229 369 205L400 153C411 131 423 119 434 98C444 79 467 82 475 99C485 119 459 155 453 175L429 227C423 241 417 271 408 301C404 316 406 322 419 324Q413 333 407 337Q363 351 336 308Z"/>
+    <path id="Index" fill="currentColor" stroke-linejoin="round" d="M419 324C430 305 451 250 460 237L487 200C499 181 509 163 524 146C540 126 566 142 562 167C558 190 544 210 536 229L511 284C501 314 490 333 485 356C476 379 419 369 407 337Q416 331 419 324Z"/>
+    <path id="up" d="M0 21V-21M-16 -5L0 -21 16 -5" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <path id="down" d="M0 -21V21M-16 5L0 21 16 5" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <path id="steady" d="M-16 0H16" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </defs>
+  <symbol id="base" viewBox="94 54 1156 700"><use href="#palm"/><use href="#palm" transform="translate(1344) scale(-1 1)"/></symbol>
+  <symbol id="LeftLittle" viewBox="94 54 1156 700"><use href="#Little"/></symbol>
+  <symbol id="LeftLittle-up" viewBox="94 54 1156 700"><use href="#up" x="228" y="256"/></symbol>
+  <symbol id="LeftLittle-down" viewBox="94 54 1156 700"><use href="#down" x="228" y="256"/></symbol>
+  <symbol id="LeftLittle-steady" viewBox="94 54 1156 700"><use href="#steady" x="228" y="256"/></symbol>
+  <symbol id="LeftRing" viewBox="94 54 1156 700"><use href="#Ring"/></symbol>
+  <symbol id="LeftRing-up" viewBox="94 54 1156 700"><use href="#up" x="308" y="248"/></symbol>
+  <symbol id="LeftRing-down" viewBox="94 54 1156 700"><use href="#down" x="308" y="248"/></symbol>
+  <symbol id="LeftRing-steady" viewBox="94 54 1156 700"><use href="#steady" x="308" y="248"/></symbol>
+  <symbol id="LeftMiddle" viewBox="94 54 1156 700"><use href="#Middle"/></symbol>
+  <symbol id="LeftMiddle-up" viewBox="94 54 1156 700"><use href="#up" x="402" y="210"/></symbol>
+  <symbol id="LeftMiddle-down" viewBox="94 54 1156 700"><use href="#down" x="402" y="210"/></symbol>
+  <symbol id="LeftMiddle-steady" viewBox="94 54 1156 700"><use href="#steady" x="402" y="210"/></symbol>
+  <symbol id="LeftIndex" viewBox="94 54 1156 700"><use href="#Index"/></symbol>
+  <symbol id="LeftIndex-up" viewBox="94 54 1156 700"><use href="#up" x="490" y="248"/></symbol>
+  <symbol id="LeftIndex-down" viewBox="94 54 1156 700"><use href="#down" x="490" y="248"/></symbol>
+  <symbol id="LeftIndex-steady" viewBox="94 54 1156 700"><use href="#steady" x="490" y="248"/></symbol>
+  <symbol id="RightLittle" viewBox="94 54 1156 700"><use href="#Little" transform="translate(1344) scale(-1 1)"/></symbol>
+  <symbol id="RightLittle-up" viewBox="94 54 1156 700"><use href="#up" x="1116" y="256"/></symbol>
+  <symbol id="RightLittle-down" viewBox="94 54 1156 700"><use href="#down" x="1116" y="256"/></symbol>
+  <symbol id="RightLittle-steady" viewBox="94 54 1156 700"><use href="#steady" x="1116" y="256"/></symbol>
+  <symbol id="RightRing" viewBox="94 54 1156 700"><use href="#Ring" transform="translate(1344) scale(-1 1)"/></symbol>
+  <symbol id="RightRing-up" viewBox="94 54 1156 700"><use href="#up" x="1036" y="248"/></symbol>
+  <symbol id="RightRing-down" viewBox="94 54 1156 700"><use href="#down" x="1036" y="248"/></symbol>
+  <symbol id="RightRing-steady" viewBox="94 54 1156 700"><use href="#steady" x="1036" y="248"/></symbol>
+  <symbol id="RightMiddle" viewBox="94 54 1156 700"><use href="#Middle" transform="translate(1344) scale(-1 1)"/></symbol>
+  <symbol id="RightMiddle-up" viewBox="94 54 1156 700"><use href="#up" x="942" y="210"/></symbol>
+  <symbol id="RightMiddle-down" viewBox="94 54 1156 700"><use href="#down" x="942" y="210"/></symbol>
+  <symbol id="RightMiddle-steady" viewBox="94 54 1156 700"><use href="#steady" x="942" y="210"/></symbol>
+  <symbol id="RightIndex" viewBox="94 54 1156 700"><use href="#Index" transform="translate(1344) scale(-1 1)"/></symbol>
+  <symbol id="RightIndex-up" viewBox="94 54 1156 700"><use href="#up" x="854" y="248"/></symbol>
+  <symbol id="RightIndex-down" viewBox="94 54 1156 700"><use href="#down" x="854" y="248"/></symbol>
+  <symbol id="RightIndex-steady" viewBox="94 54 1156 700"><use href="#steady" x="854" y="248"/></symbol>
+</svg>

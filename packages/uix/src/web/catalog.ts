@@ -78,6 +78,7 @@ export const cardInfo = (course: WebCourse): CourseInfo => ({
   lessons: course.kataCount,
   hours: course.hours,
   art: course.art,
+  shader: course.shader,
 });
 
 export const installCommand = (course: WebCourse) => course.installUrl ? `npx dojofoo add ${course.installUrl}` : null;

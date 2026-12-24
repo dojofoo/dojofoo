@@ -19,7 +19,7 @@ const resultIcon = <svg className="ui-cm__glyph" viewBox="0 0 24 24" aria-hidden
 
 export default function SiteSearchDialog({ open, onOpenChange }: SharedProps) {
   const pathname = usePathname();
-  const initialScope: SearchScope = pathname === "/" || pathname === "/dojos" || pathname.startsWith("/courses") ? "courses" : "docs";
+  const initialScope: SearchScope = pathname === "/" || pathname.startsWith("/courses") ? "courses" : "docs";
   const [scope, setScope] = useState(initialScope);
   const [search, setSearch] = useState("");
   const [courses, send] = useReducer(courseSearch, { status: "idle" });

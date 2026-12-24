@@ -8,6 +8,7 @@
     "eval:introduction": "tsx src/introduction.ts",
     "eval:introduction:opencode": "tsx src/opencode-introduction.ts",
     "eval:course:contract": "vitest run src/full-course-scenario.test.ts",
+    "eval:whitespace": "vitest run src/whitespace.test.ts --reporter=verbose",
     "eval:course:live": "tsx src/live-course-matrix.ts",
     "eval:all": "pnpm eval:introduction:opencode && pnpm eval:lifecycle && pnpm eval:transformation",
     "eval:authoring": "tsx src/authoring.ts",
@@ -30,6 +31,7 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
+    "@mastra/core": "1.89.0",
     "@types/node": "^26.6.11",
     "tsx": "^4.23.15",
     "typescript": "6.0.3",

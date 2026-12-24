@@ -23,7 +23,7 @@ it("fixturePrompt leaves out SENSEI and the policy", () => {
     "DOJO.md": "Course", "src/first/SENSEI.md": "Private teacher strategy", "src/second/SENSEI.mdx": "Private presentation",
     "production-teaching-policy.md": "Private policy", "src/second/kata.ts": "Public scaffold",
   } }));
-  expect(prompt).toEqual({ lessonId: "second", completedBefore: ["first"], material: { "DOJO.md": "Course", "src/second/kata.ts": "Public scaffold" } });
+  expect(prompt).toEqual({ lessonId: "second", completedBefore: ["first"], material: { "src/second/kata.ts": "Public scaffold" } });
 });
 
 it("parseGeneratedFixture requires the uncertainty and terminology questions", () => {

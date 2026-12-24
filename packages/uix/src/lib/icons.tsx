@@ -151,6 +151,7 @@ export const MoonIcon = /* @__PURE__ */ fixed(MoonFilled as typeof LockRegular);
 export const LockIcon = /* @__PURE__ */ fixed(LockRegular);
 /** Finished: mingcute:check-fill */
 export const DoneIcon = /* @__PURE__ */ fixed(CheckFilled as typeof LockRegular);
+export const RevisitIcon = /* @__PURE__ */ fixed(Mingcute.RepeatRegular);
 /** Not open yet: mingcute:folder-locked-fill */
 export const LockedIcon = /* @__PURE__ */ fixed(FolderLockedFilled as typeof LockRegular);
 export const BackIcon = /* @__PURE__ */ fixed(ArrowLeftRegular);

@@ -15,7 +15,7 @@ import type {
   SharedV4Warning,
 } from "@ai-sdk/provider";
 import { convertDataContentToBase64String, jsonSchema, Output, tool, type ModelMessage, type OutputInterface, type LanguageModelUsage, type ToolSet } from "ai";
-import { agentRow, type AgentId, type ResumeFailure } from "@dojofoo/protocol";
+import { agentRow, isAgentSignInFailure, type AgentId, type ResumeFailure } from "@dojofoo/protocol";
 import { forgetHarnessSession, trackHarnessSession } from "./harness-sessions.js";
 import { approvesHostTool, PreventionError, readOnlyHarnessSettings, readOnlyToolNames, type HarnessMode, type PreventionRecord } from "./read-only.js";
 
@@ -188,8 +188,10 @@ export function experimental_createHarnessModel<Adapter extends HarnessAgentAdap
       let reported = false;
       const resumeFailed = async (error: unknown): Promise<unknown> => {
         if (!checkpoint || abortSignal.aborted || reported) return error;
-        reported = true;
         const message = error instanceof Error ? error.message : String(error);
+        // A lapse before startup says nothing about the checkpoint. Reporting resume.failed ends the session.
+        if (isAgentSignInFailure(message) || (error instanceof Error && isAgentSignInFailure(error.name))) return error;
+        reported = true;
         try { await onResumeFailure?.({ sessionId: eveSessionId ?? "", agent: codingAgent ?? runtime.harness.harnessId as AgentId, message, at: new Date().toISOString() }); }
         catch {}
         return new ResumeFailedError(`The coding agent could not resume this conversation: ${message}`, { cause: error });

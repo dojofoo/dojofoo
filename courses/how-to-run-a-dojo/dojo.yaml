@@ -1,10 +1,10 @@
 # yaml-language-server: $schema=https://dojo.foo/schema/v1/dojo.json
 mode: interactive
 name: how-to-run-a-dojo
-title: How to run a dojo
-version: 0.0.3
-description: "Draft starter course: find your way around learning material, the Sensei, checks, settings, and saved work."
-lessons: lessons/intro.json
+title: How to use dojofoo
+version: 0.1.0
+description: "A slide-based guide for learners, developers and course authors. Read at your pace and finish each chapter explicitly."
+lessons: chapters
 marketplace: false
 tags:
   - draft

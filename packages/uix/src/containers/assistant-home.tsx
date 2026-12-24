@@ -323,7 +323,7 @@ export function Composer({
   tray = true,
   models = defaultModels,
   agent, agents, onAgentChange, agentChanging, loading,
-  className, value, onValueChange, history, disabled, onStop, id, label, queueing,
+  className, value, onValueChange, history, disabled, submitDisabled, onStop, id, label, queueing,
   model: controlledModel, onModelChange, modelChanging, onModelPrepare, effort, onEffortChange, onSignIn, signInNeeded,
   attachments = true, files: controlledFiles, onFilesChange, dictation = true, plugins: pluginsEnabled = true,
 }: {
@@ -331,6 +331,7 @@ export function Composer({
   onValueChange?: (value: string) => void;
   history?: string[];
   disabled?: boolean;
+  submitDisabled?: boolean;
   onStop?: () => void;
   queueing?: boolean;
   id?: string;
@@ -421,7 +422,7 @@ export function Composer({
 
   return <ComposerSurface value={text} onValueChange={setText} onSend={submit} busy={busy}
     placeholder={placeholder} className={className} fieldRef={field}
-    history={history} disabled={disabled || submitting} onStop={onStop} id={id} label={label} queueing={queueing} hasAttachments={files.length > 0}
+    history={history} disabled={disabled || submitting} submitDisabled={submitDisabled} onStop={onStop} id={id} label={label} queueing={queueing} hasAttachments={files.length > 0}
     attachments={<>{files.length > 0 && (
           <div className="ui-as-attachments">
             {files.map((f) => (

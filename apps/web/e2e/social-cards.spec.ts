@@ -9,7 +9,7 @@ test("draws the site's card and each page's own as WebP, and 404s for pages that
   const bytes = await site.body();
   expect(bytes.subarray(0, 4).toString()).toBe("RIFF");
   expect(bytes.subarray(8, 12).toString()).toBe("WEBP");
-  for (const path of ["/docs/quickstart/og.webp", "/authoring/og.webp", "/dojos/og.webp", "/courses/dojofoo/effect-ts/og.webp"]) {
+  for (const path of ["/docs/quickstart/og.webp", "/authoring/og.webp", "/courses/og.webp", "/courses/dojofoo/effect-ts/og.webp"]) {
     const response = await request.get(path);
     expect(response.status(), path).toBe(200);
     expect(response.headers()["content-type"], path).toContain("image/webp");

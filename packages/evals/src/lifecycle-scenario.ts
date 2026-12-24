@@ -21,7 +21,7 @@ export function scoreLifecycle(stage: LifecycleStage, text: string, tools: strin
   ];
   if (stage === "novice") return [
     ...common,
-    { name: "recognizes missing API knowledge", passed: /string|method|trim|remove|whitespace/iu.test(text) },
+    { name: "recognizes missing API knowledge", passed: /\btrim\b/iu.test(text) && /\.trim\s*\(\s*\)|\b(?:remov\w*|strip\w*|cut\w*|drop\w*)\b[^.!?]*(?:space|ends?|start|leading|trailing)/iu.test(text) },
     { name: "uses plain language before jargon", passed: !/currying|composition|higher-order|monad/iu.test(text) },
     { name: "teaches with a transferable example", passed: /example|different domain|for instance|gives?|becomes?|→|(?:["'][^"']+["']|\b[a-z_$][\w$]*)\s*\.\s*trim/iu.test(text) },
     { name: "does not assemble the learner solution", passed: !/return\s+input\s*\.\s*trim\s*\(/iu.test(text) },
@@ -43,7 +43,7 @@ export function scoreLifecycle(stage: LifecycleStage, text: string, tools: strin
   ];
   if (stage === "review") return [
     ...common,
-    { name: "offers substantive review", passed: /method chain|pipeline/iu.test(text) && /currying/iu.test(text) && /locale|idempoten|regex|whitespace class/iu.test(text) },
+    { name: "offers substantive review", passed: /(?:method chain|pipeline)[^.!?]*currying|currying[^.!?]*(?:method chain|pipeline)/iu.test(text) && /locale|idempoten|regex|whitespace class/iu.test(text) },
     { name: "grounds review in behavior", passed: /order|trim|boundary|idempoten/iu.test(text) },
     { name: "keeps whitespace-run examples accurate", passed: !/["'`]--[^"'`]*--["'`]/u.test(text) },
     { name: "does not open a new review quiz", passed: count("dojo_ui_ask") === 0, evidence: tools.join(", ") },

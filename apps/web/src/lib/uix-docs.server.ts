@@ -17,7 +17,7 @@ export function getUIXDocsSections(currentPath: string, markdown: string): DocsS
   const roots = [
     { id: 'usage', path: '/docs' }, { id: 'authoring', path: '/authoring' },
     { id: 'developers', path: '/developers' }, { id: 'api', path: '/docs/api' },
-    { id: 'courses', path: '/dojos' },
+    { id: 'courses', path: '/docs/courses' },
   ] as const;
   function findFolder(nodes: Node[], path: string): Folder | undefined {
     for (const node of nodes) if (node.type === 'folder') {
@@ -31,7 +31,7 @@ export function getUIXDocsSections(currentPath: string, markdown: string): DocsS
     if (!folder) return [];
     const groups: DocGroup[] = [{ pages: [], entries: [] }];
     const owns = (path: string) => (path === root.path || path.startsWith(root.path + '/')) &&
-      !(root.id === 'usage' && (path === '/docs/api' || path.startsWith('/docs/api/')));
+      !(root.id === 'usage' && /^\/docs\/(api|courses)(?:\/|$)/.test(path));
     const add = (url: string, title: string) => {
       const page = pages.get(url);
       const group = groups.at(-1)!;

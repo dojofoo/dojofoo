@@ -13,10 +13,11 @@ import "@shikijs/twoslash/style-rich.css";
 import "katex/dist/katex.min.css";
 import "./teaching-markdown.css";
 
-export function TeachingMarkdown({ source, basePath = null, workspaceId = "", courseId, diagrams = true }: { source: string; basePath?: string | null; workspaceId?: string; courseId?: string; diagrams?: boolean }) {
+export function TeachingMarkdown({ source, basePath = null, workspaceId = "", courseId, diagrams = true, prepared }: { source: string; basePath?: string | null; workspaceId?: string; courseId?: string; diagrams?: boolean; prepared?: TeachingBlock[] }) {
   const request = JSON.stringify({ source, basePath, workspaceId, courseId });
   const [result, setResult] = useState<{ request: string; blocks?: TeachingBlock[]; error?: string }>();
   useEffect(() => {
+    if (prepared) return;
     const controller = new AbortController();
     fetch("/api/teaching/preview", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -29,7 +30,8 @@ export function TeachingMarkdown({ source, basePath = null, workspaceId = "", co
       if (!controller.signal.aborted) setResult({ request, error: String(cause.message || cause) });
     });
     return () => controller.abort();
-  }, [request]);
+  }, [request, prepared]);
+  if (prepared) return <TeachingDocument key={request} blocks={diagrams ? prepared : prepared.filter(block => block.type !== "diagram")} />;
   if (result?.request !== request) return <p role="status">Preparing preview…</p>;
   if (result.error) return <p role="alert">{result.error}</p>;
   return <TeachingDocument key={request} blocks={diagrams ? result.blocks ?? [] : (result.blocks ?? []).filter(block => block.type !== "diagram")} />;

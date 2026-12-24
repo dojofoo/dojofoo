@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Dropdown, EmptyState, Icon } from "../components/app-shell";
 import { Button } from "../components/button";
-import { AddCard, CardFigure, CardMark, CardText, CardTitle, ColorCard } from "../components/color-card";
+import { AddCard, CardFigure, CardKicker, CardMark, CardText, CardTitle, ColorCard, type ColorCardProps } from "../components/color-card";
 import { MoreHorizontalIcon, PlusSignIcon } from "../lib/icons";
 
 export type LearningLibraryEntry = {
@@ -14,6 +14,9 @@ export type LearningLibraryEntry = {
   /** Omit when the host has no measured progress. */
   progress?: number;
   color?: string;
+  foreground?: string;
+  shader?: ColorCardProps["shader"];
+  kicker?: string;
   href?: string;
   onOpen?: () => void;
   onPrepare?: () => void;
@@ -35,18 +38,19 @@ export type LearningLibraryProps = {
 /** The learner's library; discovery, progress and navigation belong to its host. */
 export function LearningLibrary({ courses, drafts = [], controls, loading, error, onExplore, onNewCourse, newCoursePending, authoringError }: LearningLibraryProps) {
   const card = (entry: LearningLibraryEntry) => <div key={entry.id} className="relative"><ColorCard className={entry.onDelete ? "[&_.ui-card__head]:pr-8" : undefined} color={entry.color ?? "var(--brand)"} href={entry.href}
-    aria-label={entry.progress === undefined ? entry.title : `${entry.title}, ${entry.progress}% done`}
+    foreground={entry.foreground} shader={entry.shader} aria-label={entry.progress === undefined ? entry.title : `${entry.title}, ${entry.progress}% done`}
     onPointerEnter={entry.onPrepare} onFocus={entry.onPrepare}
     onNavigate={entry.onOpen} onClick={!entry.href && entry.onOpen ? () => entry.onOpen?.() : undefined}
     header={entry.mark || entry.status ? <><CardMark>{entry.mark}</CardMark>{entry.status && <CardFigure>{entry.status}</CardFigure>}</> : undefined}
-    main={<CardTitle>{entry.title}</CardTitle>}
+    main={<>{entry.kicker && <CardKicker>{entry.kicker}</CardKicker>}<CardTitle>{entry.title}</CardTitle></>}
     footer={entry.caption || entry.detail || entry.progress !== undefined ? <>
       <CardText label={entry.caption} value={entry.detail} />
       {entry.progress !== undefined && <CardFigure>{entry.progress}%</CardFigure>}
     </> : undefined} progress={entry.progress} />
     {entry.onDelete && <div className="absolute top-3 right-3" onClick={event => event.stopPropagation()}>
       <Dropdown align="end" items={[{ label: "Delete", onSelect: entry.onDelete }]}
-        trigger={({ open, toggle }) => <button type="button" className="ui-as-icon-btn text-white!" aria-label={`Actions for ${entry.title}`} aria-expanded={open} onClick={toggle}><Icon icon={MoreHorizontalIcon} size={16} /></button>} />
+        trigger={({ open, toggle }) => <button type="button" className={entry.foreground ? "ui-as-icon-btn text-(--card-ink)!" : "ui-as-icon-btn text-white!"}
+          style={{ "--card-ink": entry.foreground } as React.CSSProperties} aria-label={`Actions for ${entry.title}`} aria-expanded={open} onClick={toggle}><Icon icon={MoreHorizontalIcon} size={16} /></button>} />
     </div>}
   </div>;
 

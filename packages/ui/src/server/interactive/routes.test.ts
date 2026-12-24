@@ -130,37 +130,32 @@ describe("an interactive course", () => {
     expect((await first.select({})).status).toBe(422);
   });
 
-  it("finishes each bundled lesson on its completion slide before moving to the next lesson", async () => {
+  it("requires explicit completion before unlocking the next documentation chapter", async () => {
     const { root, course } = fixture();
     cpSync(new URL("../../../../../courses/how-to-run-a-dojo", import.meta.url), resolve(root, ".dojos/how-to-run-a-dojo"), { recursive: true });
     const tour = course("how-to-run-a-dojo");
-    expect((await tour.read()).deck).toBe("slides.html");
-    await tour.next();
-    await tour.answer("wrong");
-    expect(await tour.next()).toMatchObject({ status: 409, body: { error: expect.stringContaining("correctly") } });
-    await tour.answer("workspace");
-    expect(await tour.select({ lessonId: "material-and-resources" })).toMatchObject({ status: 409, body: { error: expect.stringContaining("locked") } });
-    expect((await tour.next()).body).toMatchObject({ lessonId: "workspace-and-files", completedLessons: 1, current: { type: "complete" }, complete: false });
-    expect((await tour.read()).current?.type).toBe("complete");
-    expect((await tour.next()).body.lessonId).toBe("material-and-resources");
-    for (const answer of ["sidebar", "hint", "agent", "yes", "auto"]) {
-      await tour.next();
-      await tour.answer(answer);
-      const finished = (await tour.next()).body;
-      expect(finished.current?.type).toBe("complete");
-      if (!finished.complete) await tour.next();
-    }
-    expect(await tour.read()).toMatchObject({ complete: true, completedLessons: 6, current: { type: "complete" } });
-    expect((await tour.next()).body.current?.type).toBe("complete");
+    expect((await app.request("/api/control/courses/how-to-run-a-dojo")).status).toBe(200);
+    expect(await tour.read()).toMatchObject({ format: "mdx-slides", completedLessons: 0 });
+    expect((await app.request(`${tour.base}/review`, { method: "POST", headers: { origin: "https://unrelated.example" } })).status).toBe(403);
+    const finish = (id: string) => app.request(`${tour.base}/chapters/${id}/completion`, { method: "POST" });
+    expect((await finish("01-start")).status).toBe(409);
+    expect(await tour.select({ lessonId: "02-learners" })).toMatchObject({ status: 409 });
+    await tour.next(); await tour.next();
+    expect(await tour.read()).toMatchObject({ chapterComplete: false, completedLessons: 0 });
+    expect((await finish("01-start")).status).toBe(200);
+    expect((await finish("01-start")).status).toBe(200);
+    expect(await tour.read()).toMatchObject({ chapterComplete: true, completedLessons: 1, complete: false });
+    expect((await tour.select({ lessonId: "04-authors" })).status).toBe(200);
   });
 
   it("keeps the learner's position when the bundled course moved from steps to lessons", async () => {
     const { root, course } = fixture();
-    cpSync(new URL("../../../../../courses/how-to-run-a-dojo", import.meta.url), resolve(root, ".dojos/how-to-run-a-dojo"), { recursive: true });
-    writeFileSync(resolve(root, ".dojo/interactive.json"), JSON.stringify({ version: 1, courses: { "how-to-run-a-dojo": { step: 3, answers: {} } } }));
-    const read = await course("how-to-run-a-dojo").read();
-    expect(read).toMatchObject({ title: "How to run a dojo", lessonId: "agent-and-model", step: 0, complete: false });
-    expect(read.lessons).toHaveLength(6);
+    writeFileSync(resolve(root, ".dojos/first/lesson.json"), JSON.stringify({ id: "legacy", title: "Legacy", legacySteps: ["a", "b"], lessons: [
+      { id: "one", title: "One", slides: [{ id: "a", title: "A", type: "present", content: "One" }] },
+      { id: "two", title: "Two", slides: [{ id: "b", title: "B", type: "present", content: "Two" }] },
+    ] }));
+    writeFileSync(resolve(root, ".dojo/interactive.json"), JSON.stringify({ version: 1, courses: { first: { step: 1, answers: {} } } }));
+    expect(await course("first").read()).toMatchObject({ lessonId: "two", step: 0, complete: false });
   });
 
   it("the removed conversation, configuration and messages routes answer 404", async () => {

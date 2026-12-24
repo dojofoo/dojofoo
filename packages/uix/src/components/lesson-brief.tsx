@@ -1,5 +1,5 @@
 import { useContentPreferences, setContentPreferences } from "../lib/content-preferences";
-import { useRef, type ReactNode } from "react";
+import { useRef, type ReactNode, type Ref } from "react";
 import { ArrowRightUpRegular } from "@mingcute/react/core-regular";
 import { Icon } from "./app-shell";
 import { FluidHoverHighlight } from "./fluid-hover-highlight";
@@ -112,15 +112,25 @@ function Resources({ resources }: { resources: LessonResource[] }) {
 function Resource({ resource, index, register }: { resource: LessonResource; index: number; register: (index: number, element: HTMLElement | null) => void }) {
   const ref = useRef<HTMLAnchorElement>(null);
   useRegisterFluidHoverItem(register, index, ref);
+  return <LessonResourceLink resource={resource} index={index} ref={ref} />;
+}
+
+/** Shared by a standalone course reference and the lesson's fluid hover grid. */
+export function LessonResourceLink({ resource, index, ref }: {
+  resource: LessonResource; index?: number; ref?: Ref<HTMLAnchorElement>;
+}) {
   return (
-                <a ref={ref} data-fluid-hover-index={index} href={resource.href} target="_blank" rel="noreferrer" className="ui-lb__resource rounded-lg focus-visible:bg-hover">
-                  {resource.icon && <span className="ui-lb__resource-icon"><Icon icon={resource.icon} size={16} /></span>}
-                  <span className="ui-lb__resource-text">
-                    <b>{resource.title}</b>
-                    {resource.note && <small>{resource.note}</small>}
-                  </span>
-                  <ArrowRightUpRegular size={14} aria-hidden className="ui-lb__resource-out" />
-                </a>
+    <a ref={ref} data-fluid-hover-index={index} href={resource.href} target="_blank" rel="noreferrer"
+      className="group/link flex flex-1 items-center gap-3 rounded-lg px-2.5 py-2 text-inherit no-underline not-data-[fluid-hover-index]:hover:bg-hover focus-visible:bg-hover focus-visible:outline focus-visible:-outline-offset-1 focus-visible:outline-(--focus-ring)">
+      {resource.icon && <span className="relative grid size-8 shrink-0 place-items-center text-(--fluid-muted) before:absolute before:inset-0 before:rounded-lg before:bg-(--surface-3) before:shadow-(--shadow-2) before:transition-opacity group-data-[fluid-hover-active]/link:before:opacity-0 group-focus-visible/link:before:opacity-0">
+        <span className="relative"><Icon icon={resource.icon} size={16} /></span>
+      </span>}
+      <span className="flex min-w-0 flex-1 flex-col text-pretty wrap-anywhere">
+        <b className="text-[13px] leading-[1.4] font-[550] text-(--fluid-foreground)">{resource.title}</b>
+        {resource.note && <small className="text-xs leading-[1.4] text-(--fluid-muted)">{resource.note}</small>}
+      </span>
+      <ArrowRightUpRegular size={14} aria-hidden className="shrink-0 text-(--fluid-muted) transition-[color,translate] group-data-[fluid-hover-active]/link:text-(--fluid-foreground) group-focus-visible/link:text-(--fluid-foreground) motion-safe:group-hover/link:translate-x-px motion-safe:group-hover/link:-translate-y-px" />
+    </a>
   );
 }
 
@@ -172,25 +182,7 @@ const css = /* css */ `
 .ui-lb__resources { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(13.5rem, calc((100% - 8px) / 2))), 1fr)); grid-auto-rows: 1fr; gap: 2px 8px; margin: 0 -10px; padding: 0; list-style: none; }
 /* Every cell as tall as the tallest, so the highlight lands on boxes of one size */
 .ui-lb__resources > li { position: relative; z-index: 1; display: flex; }
-.ui-lb__resources > li > .ui-lb__resource { flex: 1; }
 .ui-lb__highlight { z-index: 0; background: var(--fluid-hover); }
-.ui-lb__resource { display: flex; align-items: center; gap: 12px; padding: 8px 10px; color: inherit; text-decoration: none; }
-/* The lit link (the highlight's, or the keyboard's): Fluid's fast tier – in on its spring, out on the quicker exit tween,
-   never the enter spring reversed. It lights plainly: the icon's box fades away into the highlight */
-.ui-lb__resource-icon::before, .ui-lb__resource-out { transition: opacity var(--motion-fast-exit) var(--ease-exit), color var(--motion-fast-exit) var(--ease-exit), translate var(--motion-fast-exit) var(--ease-exit); }
-.ui-lb__resource:is([data-fluid-hover-active], :focus-visible) .ui-lb__resource-icon::before,
-.ui-lb__resource:is([data-fluid-hover-active], :focus-visible) .ui-lb__resource-out { transition-duration: var(--motion-fast); transition-timing-function: var(--ease-fast); }
-.ui-lb__resource:focus-visible { outline: 1px solid var(--focus-ring); outline-offset: -1px; }
-.ui-lb__resource-icon { position: relative; display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: calc(8px * var(--squircle-factor, 1)); color: var(--fluid-muted); }
-.ui-lb__resource-icon > * { position: relative; }
-/* The box is its own layer, so it can fade without the icon */
-.ui-lb__resource-icon::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--surface-3); box-shadow: var(--shadow-2); }
-.ui-lb__resource:is([data-fluid-hover-active], :focus-visible) .ui-lb__resource-icon::before { opacity: 0; }
-.ui-lb__resource-text { display: flex; flex: 1; flex-direction: column; min-width: 0; text-wrap: pretty; }
-.ui-lb__resource-text b { color: var(--fluid-foreground); font-size: 0.8125rem; line-height: 1.4; font-weight: 550; }
-.ui-lb__resource-text small { color: var(--fluid-muted); font-size: 0.75rem; line-height: 1.4; }
-.ui-lb__resource-out { flex: none; color: var(--fluid-muted); }
-.ui-lb__resource:is([data-fluid-hover-active], :focus-visible) .ui-lb__resource-out { color: var(--fluid-foreground); translate: 1px -1px; }
 
 .ui-lb__facts { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 0.375rem 0.75rem; margin: 1.5rem 0 0; padding-top: 1rem; border-top: 1px solid var(--fluid-hairline); font-size: 0.8125rem; line-height: 1.5; }
 .ui-lb__facts > div { display: contents; }

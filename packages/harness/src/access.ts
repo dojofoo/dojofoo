@@ -4,8 +4,11 @@ import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { resolveAgentExecutable } from "@dojofoo/config/agent-installations";
 import type * as Protocol from "@dojofoo/protocol";
 import type { AccessProvider, AgentId, AuthStatus } from "@dojofoo/protocol";
+import { execFile } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
+import { stripVTControlCharacters } from "node:util";
 import { codexAppServer, openCodeServer } from "./models.js";
 
 // Protocol's sign-in types are Pi's own in their JSON form (read-only lists as plain arrays, no signal): the build fails here when
@@ -35,10 +38,61 @@ export interface AgentAccess {
 
 /** The agent's sign-in, or undefined while dojo can't sign in to it (its CLI's own login stays the way in) */
 export function agentAccess(agent: AgentId, environment: NodeJS.ProcessEnv = process.env): AgentAccess | undefined {
+  if (agent === "claude") {
+    const executable = resolveAgentExecutable(agent, { environment });
+    return executable ? claudeAccess(executable, environment) : undefined;
+  }
   if (agent === "pi") return piAccess(environment.PI_CODING_AGENT_DIR ?? join(environment.HOME ?? homedir(), ".pi", "agent"));
   if (agent === "codex") return codexAccess();
   if (agent === "opencode") return openCodeAccess();
   return undefined;
+}
+
+/** Claude owns both the browser callback and its credential store. Never return CLI output or account details. */
+function claudeAccess(executable: string, environment: NodeJS.ProcessEnv): AgentAccess {
+  const options = { cwd: environment.HOME ?? homedir(), env: environment, windowsHide: true };
+  const configured = (signal: AbortSignal) => new Promise<boolean>((resolve, reject) => {
+    execFile(executable, ["auth", "status", "--json"], { ...options, signal, timeout: 15_000 }, (error, stdout) => {
+      try {
+        const status = JSON.parse(stdout);
+        if (!error && status.loggedIn === true) return resolve(true);
+        if ((!error || error.code === 1) && status.loggedIn === false) return resolve(false);
+      } catch { /* Older CLIs may not support auth status. */ }
+      reject(new Error("Could not check Claude Code. Run claude auth status in a terminal."));
+    });
+  });
+  return {
+    async providers(signal) {
+      return [{ id: "anthropic", name: "Claude Code", auth: { oauth: { name: "Claude", loginLabel: "Continue in browser" } },
+        status: { configured: await configured(signal) } }];
+    },
+    async login(provider, type, interaction) {
+      if (provider !== "anthropic" || type !== "oauth") throw new Error("Claude Code requires browser sign-in.");
+      const signal = interaction.signal ?? new AbortController().signal;
+      interaction.notify({ type: "progress", message: "Follow the instructions in your browser." });
+      await new Promise<void>((resolve, reject) => {
+        const child = execFile(executable, ["auth", "login"], { ...options, signal }, error => {
+          if (error) reject(new Error("Claude Code could not sign in. Try claude auth login in a terminal, then reconnect."));
+          else resolve();
+        });
+        child.stdin?.end();
+        // The CLI prints a fallback link on systems where it cannot open a browser.
+        let offered = false;
+        for (const stream of [child.stdout, child.stderr]) {
+          if (!stream) continue;
+          createInterface({ input: stream }).on("line", line => {
+            if (offered || signal.aborted) return;
+            const link = stripVTControlCharacters(line).match(/https:\/\/(?:claude\.ai|platform\.claude\.com|console\.anthropic\.com)\/oauth\/authorize\?[^\s]+/u)?.[0];
+            if (link) {
+              offered = true;
+              interaction.notify({ type: "auth_url", url: link });
+            }
+          });
+        }
+      });
+      if (!await configured(signal)) throw new Error("Claude Code still reports that you’re signed out.");
+    },
+  };
 }
 
 /** Pi's own model runtime over the user's agent folder: its file store locks auth.json, as when Pi runs itself */

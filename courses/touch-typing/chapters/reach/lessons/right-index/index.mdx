@@ -1,0 +1,37 @@
+---
+id: right-index
+title: Right index
+order: 3
+challenges:
+  pulse: "Single and double taps"
+  upper: "Upper reach"
+  high: "Repeat the upward reach"
+  home: "Start above home"
+  lower: "Lower reach"
+  low: "Repeat the downward reach"
+  land: "Start below home"
+  recall: "Two familiar reaches"
+  centre: "Near the centre"
+  across: "One key up and across"
+  bottom: "One key down and across"
+  turn-0-3: "Home row · review"
+  inside: "Inside column"
+  reverse: "Reverse the order"
+  settle: "Return to home"
+  readout: "A tiny mystery"
+---
+
+<MonkeyTypeView drill="finger" guide={true}
+  column="6"
+  readout="a hungry hen hid my jam|my funny hen has a jar"
+  readoutDe="ein huhn jagt einen hut|ein hase mag meinen hut"
+  readoutDvorak="a bunny hid my hat|a bug ate my cake"
+/>
+
+<Description>
+  Return to **J** after reaching for **U** or **M**. Slide inward for **H**.
+</Description>
+
+<Description when="course.layout" is="Dvorak">
+  Return to **H** after reaching for **G** or **M**. Slide inward for **D**.
+</Description>

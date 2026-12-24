@@ -30,7 +30,7 @@ export function routerNavigationTransition(depth: (pathname: string) => number) 
 let committing = false;
 let active: ViewTransition | undefined;
 
-export function runViewTransition(update: () => void, type: UiTransition = "ui-navigation") {
+export function runViewTransition(update: () => void, type: UiTransition = "ui-navigation", direction?: "ui-forward" | "ui-back") {
   // A route action can delegate to another action; commit it in the current snapshot.
   if (committing) { update(); return; }
   if (typeof document === "undefined" || !document.startViewTransition) {
@@ -50,7 +50,7 @@ export function runViewTransition(update: () => void, type: UiTransition = "ui-n
     try { flushSync(update); } finally { committing = false; }
   };
   const typed = CSS.supports("selector(:active-view-transition-type(ui-navigation))");
-  const transition = typed ? document.startViewTransition({ update: commit, types: [type] }) : document.startViewTransition(commit);
+  const transition = typed ? document.startViewTransition({ update: commit, types: [type, ...(direction ? [direction] : [])] }) : document.startViewTransition(commit);
   active = transition;
   void transition.ready.catch(() => {});
   void transition.finished.then(() => { if (active === transition) active = undefined; }, () => { if (active === transition) active = undefined; });

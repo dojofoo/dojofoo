@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
-import { chapterCurriculum, courseContent } from "@dojofoo/config";
+import { basename, dirname, resolve } from "node:path";
+import { chapterCurriculum, courseContent, courseRelativePath, kataTestTemplate } from "@dojofoo/config";
 import { parse, YAMLParseError } from "yaml";
 import { EvaluationRefused, MaterialFailure } from "./failure.ts";
 
@@ -49,12 +49,13 @@ export async function preflightLessons(root: string, lessonIds?: string[]): Prom
     const chapter = content.chapters.find(chapter => chapter.id === chapterId);
     if (!chapter?.intro?.content.trim()) findings.push(`Add the chapter introduction in ${chapter?.path ?? "src"}/INTRO.md or INTRO.mdx.`);
     if (!content.lessons.find(lesson => lesson.id === name)?.intro?.content.trim()) findings.push(`Add the lesson introduction beside ${template} in INTRO.md or INTRO.mdx.`);
-    if (!template) return { lessonId: String(name), pass: false, findings: ["Add a template path in dojo.yaml."] };
+    if (!courseRelativePath(template)) return { lessonId: String(name), pass: false, findings: ["Add a course-relative template path in dojo.yaml."] };
     const folder = resolve(root, dirname(String(template)));
     const files = await readdir(folder).catch(() => [] as string[]);
-    const tests = files.filter(file => /\.(test|spec)\.[cm]?[jt]sx?$/u.test(file));
-    if (!tests.length) findings.push(`Add the lesson's checks (a *.test.ts) beside ${template}.`);
-    else findings.push(...checkTests((await Promise.all(tests.map(file => readFile(resolve(folder, file), "utf8")))).join("\n")));
+    const testPath = kataTestTemplate(template);
+    if (!files.includes(basename(template))) findings.push(`Add the learner scaffold ${template}.`);
+    if (!files.includes(basename(testPath))) findings.push(`Add the lesson's checks in ${testPath}.`);
+    else findings.push(...checkTests(await readFile(resolve(root, testPath), "utf8")));
     const sensei = ["SENSEI.mdx", "SENSEI.md"].find(file => files.includes(file));
     if (!sensei) findings.push(`Fill SENSEI.tmpl into ${dirname(String(template))}/SENSEI.md.`);
     else findings.push(...checkSensei(await readFile(resolve(folder, sensei), "utf8"), { mdx: sensei.endsWith(".mdx") }));
@@ -75,22 +76,26 @@ export async function checkEvaluationRequest(root: string, lessonIds: string[]):
     if (error instanceof YAMLParseError) throw new MaterialFailure(`Invalid authored dojo.yaml: ${error.message}`);
     throw error;
   }
-  if (!manifest || typeof manifest !== "object" || !Array.isArray(manifest.katas)) {
+  if (!manifest || typeof manifest !== "object") throw new MaterialFailure("Invalid authored dojo.yaml: expected a course");
+  const curriculum = manifest.chapters === undefined ? undefined : chapterCurriculum(manifest);
+  if (curriculum?.errors.length) throw new MaterialFailure(`Invalid authored dojo.yaml: ${curriculum.errors.join("\n")}`);
+  const entries = curriculum?.katas ?? manifest.katas;
+  if (!Array.isArray(entries)) {
     throw new MaterialFailure("Invalid authored dojo.yaml: expected a katas list");
   }
-  if (manifest.katas.some((entry: unknown) => !entry || typeof entry !== "object" || !("name" in entry) || typeof entry.name !== "string" || !entry.name.trim())) {
+  if (entries.some((entry: unknown) => !entry || typeof entry !== "object" || !("name" in entry) || typeof entry.name !== "string" || !entry.name.trim())) {
     throw new MaterialFailure("Invalid authored dojo.yaml: each kata needs a name");
   }
   const names = new Set<string>();
-  for (const { name } of manifest.katas as Array<{ name: string }>) {
+  for (const { name } of entries as Array<{ name: string }>) {
     if (names.has(name)) throw new MaterialFailure(`Duplicate lesson ID: ${name}. Keep one entry in dojo.yaml.`);
     names.add(name);
   }
-  if (!lessonIds.every(id => manifest.katas?.some((entry: { name: string }) => entry.name === id))) {
+  if (!lessonIds.every(id => names.has(id))) {
     throw new EvaluationRefused("invalid_request", "Evaluation lesson is not in this course");
   }
   for (const id of lessonIds) {
-    const template = manifest.katas.find((entry: { name: string; template?: unknown }) => entry.name === id)?.template;
+    const template = entries.find(entry => entry.name === id)?.template;
     if (typeof template !== "string" || !template.trim()) throw new MaterialFailure(`Lesson ${id} needs a template`);
   }
   // Free checks first: a structural gap never spends a paid attempt.

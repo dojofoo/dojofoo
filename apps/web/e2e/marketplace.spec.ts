@@ -23,7 +23,7 @@ test("browses, filters and sorts the catalog, then opens a course and copies its
   const mostInstalled = [...marketplace].sort((left, right) => right.metrics.installs - left.metrics.installs)[0]!.id;
   const trending = [...marketplace].sort((left, right) => left.trendingRank - right.trendingRank)[0]!.id;
 
-  await page.goto("/dojos");
+  await page.goto("/courses");
   await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
   await expect(page.getByRole("heading", { name: "Find your dojo", level: 1 })).toBeVisible();
   const cards = page.locator("[data-course-grid]").getByRole("link");
@@ -33,7 +33,7 @@ test("browses, filters and sorts the catalog, then opens a course and copies its
   await sort.click();
   await expect(page.getByRole("menuitemradio", { name: "Newest" })).toBeVisible();
   await page.getByRole("menuitemradio", { name: "Newest" }).click();
-  await expect(cards.first()).toHaveAttribute("href", "/courses/dojofoo/build-llm");
+  await expect(cards.first()).toHaveAttribute("href", "/courses/dojofoo/touch-typing");
   await expect(page.getByRole("menuitemradio", { name: "Newest" })).toBeHidden();
   await sort.click();
   await page.getByRole("menuitemradio", { name: "Trending" }).click();
@@ -66,7 +66,7 @@ test("browses, filters and sorts the catalog, then opens a course and copies its
   await expect(tab).toHaveURL(/\/courses\/dojofoo\/effect-ts$/);
   await expect(tab.getByRole("heading", { name: "Effect TS", exact: true })).toBeVisible();
   await tab.close();
-  await expect(page).toHaveURL(/\/dojos$/);
+  await expect(page).toHaveURL(/\/courses$/);
   await effectCard.click();
   await expect(page).toHaveURL(/\/courses\/dojofoo\/effect-ts$/);
   await expect(page.getByRole("heading", { name: "Effect TS", exact: true })).toBeVisible();
@@ -92,7 +92,7 @@ test("browses, filters and sorts the catalog, then opens a course and copies its
 });
 
 test("catalog filters, sort menu and empty state retain their layout outside the app shell", async ({ page }) => {
-  await page.goto("/dojos");
+  await page.goto("/courses");
   await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
   await page.getByRole("searchbox", { name: "Search courses" }).fill("no-matching-course-for-layout-check");
   // The empty state reads top to bottom: its title, the hint, then the way out

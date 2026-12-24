@@ -17,7 +17,12 @@ export type AgentAdapter = CachedAdapter | ReturnType<typeof createPi>;
 
 type Settings = Record<string, unknown>;
 const factories: Record<Exclude<AdapterId, "pi">, (settings: Settings) => CachedAdapter> = {
-  "claude-code": settings => createClaudeCode({ port: 0, ...settings }),
+  // Claude runs locally with the user's own config. Let its CLI renew the native login, avoiding a
+  // second refresh of the same single-use token by the adapter. Keep explicit provider routing intact.
+  "claude-code": settings => createClaudeCode({ port: 0,
+    ...(!process.env.AI_GATEWAY_API_KEY && !process.env.VERCEL_OIDC_TOKEN && !process.env.ANTHROPIC_API_KEY &&
+      !process.env.ANTHROPIC_AUTH_TOKEN && !process.env.CLAUDE_CODE_OAUTH_TOKEN ? { auth: {} } : {}),
+    ...settings }),
   codex: settings => createCodex({ port: 0, ...settings }),
   cursor: () => createLocalCursor(),
   acp: () => createAntigravity(),

@@ -3,6 +3,7 @@ import { File02Icon } from "@dojofoo/uix/icons";
 import { VideoStage } from "@dojofoo/uix/containers/video-stage";
 import { TeachingMarkdown } from "./teaching-markdown";
 import { courseAssetUrl as assetUrl } from "../lib/course-asset-url";
+import { teachingDocumentKey, type TeachingBlock } from "../lib/teaching-document";
 
 type Props = {
   basePath: string | null;
@@ -10,6 +11,7 @@ type Props = {
   workspaceId: string;
   courseId?: string;
   diagrams?: boolean;
+  prepared?: Record<string, TeachingBlock[]>;
 };
 
 type ComponentToken = {
@@ -20,7 +22,7 @@ type ComponentToken = {
 const componentPattern = /<(Artifact|Interactive|RegexWorkbench|Video)\s+([^>]*?)\s*\/>/gu;
 const attributePattern = /([A-Za-z][\w-]*)=["']([^"']*)["']/gu;
 
-export function CourseContent({ basePath, children, workspaceId, courseId, diagrams = true }: Props) {
+export function CourseContent({ basePath, children, workspaceId, courseId, diagrams = true, prepared }: Props) {
   const blocks: Array<string | ComponentToken> = [];
   let offset = 0;
   for (const match of children.matchAll(componentPattern)) {
@@ -33,7 +35,7 @@ export function CourseContent({ basePath, children, workspaceId, courseId, diagr
   return (
     <div className="course-content space-y-5 font-prose leading-7 text-muted-foreground">
       {blocks.map((block, index) => typeof block === "string"
-        ? <TeachingMarkdown key={index} basePath={basePath} workspaceId={workspaceId} courseId={courseId} source={block} diagrams={diagrams} />
+        ? <TeachingMarkdown key={index} basePath={basePath} workspaceId={workspaceId} courseId={courseId} source={block} diagrams={diagrams} prepared={prepared?.[teachingDocumentKey(block, basePath)]} />
         : <CourseComponent basePath={basePath} key={index} token={block} workspaceId={workspaceId} courseId={courseId} />)}
     </div>
   );

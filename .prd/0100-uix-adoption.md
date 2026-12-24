@@ -14,6 +14,10 @@ User architecture confirmation, 2026-10-28: learning, authoring and other modes 
 
 ## Goal statement
 
+The required Tailwind-only styling migration is tracked in
+[0114](0114-tailwind-only.md). Existing UIX components still contain named-class
+CSS; adopting those components did not complete that migration.
+
 Make `@dojofoo/uix` the shared production design system for the public website, documentation, API reference, local learning application, and local authoring application. Replace their existing presentation with the approved Storybook compositions, connected to real routing, content, course state, files, and agent sessions. Keep Storybook and production on the same presentation components and transition primitives so that future design work ships through UIX rather than creating another interface implementation.
 
 Deliver two installable, editable starter courses: **Create your own dojo**, which guides a person into an independent authoring workspace, and **How to run a dojo**, which explains the application and lets a person ask the Sensei practical questions. Their initial content is a clearly identified draft that can be authored and improved separately from this migration.

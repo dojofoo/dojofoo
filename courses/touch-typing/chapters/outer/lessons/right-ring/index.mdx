@@ -1,0 +1,33 @@
+---
+id: right-ring
+title: Right ring
+order: 2
+challenges:
+  pulse: "Single and double taps"
+  upper: "Upper reach"
+  high: "Repeat the upward reach"
+  home: "Start above home"
+  lower: "Lower reach"
+  low: "Repeat the downward reach"
+  land: "Start below home"
+  turn-0-5: "Home row · recall"
+  recall: "Two familiar reaches"
+  reverse: "Reverse the order"
+  settle: "Return to home"
+  readout: "Moonlight"
+---
+
+<MonkeyTypeView drill="finger" guide={true}
+  column="8"
+  readout="two owls on a roof|a fox wore two socks"
+  readoutDe="wo ist der mond|der wolf holt eis"
+  readoutDvorak="two cows on a road|a brown cow took a bow"
+/>
+
+<Description>
+  Start on **L**. Reach up to **O** or down to the period. Release before each repeat.
+</Description>
+
+<Description when="course.layout" is="Dvorak">
+  Start on **N**. Reach up to **R** or down to **V**. Release before each repeat.
+</Description>

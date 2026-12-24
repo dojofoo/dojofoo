@@ -1,0 +1,95 @@
+package,current,registry_latest,consumers_reported_by_pnpm
+@a2a-js/sdk,0.3.14,1.3.0,@dojofoo/ui
+@ai-sdk/harness,1.0.170,1.0.208,@dojofoo/agents | @dojofoo/evals | @dojofoo/harness | @dojofoo/ui
+@ai-sdk/harness-acp,1.0.110,1.0.148,@dojofoo/harness
+@ai-sdk/harness-claude-code,1.0.174,1.0.212,@dojofoo/agents
+@ai-sdk/harness-codex,1.0.172,1.0.210,@dojofoo/agents
+@ai-sdk/harness-cursor,1.0.85,1.0.123,@dojofoo/agents
+@ai-sdk/harness-fx,1.0.86,1.0.125,@dojofoo/agents
+@ai-sdk/harness-grok-build,1.0.109,1.0.147,@dojofoo/agents
+@ai-sdk/harness-opencode,1.0.173,1.0.211,@dojofoo/agents
+@ai-sdk/harness-pi,1.0.173,1.0.211,@dojofoo/agents
+@ai-sdk/provider,4.0.35,4.0.40,@dojofoo/agents | @dojofoo/harness
+@ai-sdk/provider-utils,5.0.72,5.0.91,@dojofoo/agents
+@ai-sdk/sandbox-just-bash,1.0.170,1.0.208,@dojofoo/harness
+@anthropic-ai/claude-agent-sdk,0.3.332,0.3.345,@dojofoo/harness
+@earendil-works/pi-ai,1.7.0,1.9.1,@dojofoo/harness
+@earendil-works/pi-coding-agent,1.7.0,1.9.1,@dojofoo/agents | @dojofoo/harness
+@fontsource-variable/inter,5.3.0,5.3.1,@dojofoo/web | @dojofoo/uix
+@fontsource-variable/noto-sans,5.3.0,5.3.1,@dojofoo/uix
+@fontsource-variable/plus-jakarta-sans,5.3.0,5.3.1,@dojofoo/uix
+@fontsource/hind,5.3.0,5.3.1,@dojofoo/web | @dojofoo/ui
+@fontsource/iosevka,5.3.0,5.3.1,@dojofoo/web | @dojofoo/ui | @dojofoo/uix
+@fontsource/khand,5.3.0,5.3.1,@dojofoo/web | @dojofoo/ui
+@hugeicons/core-free-icons,4.4.0,4.5.0,@dojofoo/uix
+@hugeicons/react,1.1.10,1.1.11,@dojofoo/uix
+@iconify-json/fluent,1.2.62,1.2.63,@dojofoo/uix
+@json-render/core,0.23.2,0.24.0,@dojofoo/ui
+@json-render/react,0.23.2,0.24.0,@dojofoo/ui
+@modelcontextprotocol/server,2.4.0,2.5.0,@dojofoo/uix
+@opentelemetry/sdk-node,0.223.2,0.302.0,@dojofoo/ui
+@playwright/test,1.65.1,1.66.0,@dojofoo/web | @dojofoo/ui | @dojofoo/uix
+@radix-ui/react-accordion,1.3.1,1.3.4,@dojofoo/ui
+@radix-ui/react-collapsible,1.2.1,1.2.4,@dojofoo/ui
+@radix-ui/react-label,2.1.17,2.1.20,@dojofoo/uix
+@radix-ui/react-navigation-menu,1.4.1,1.4.4,@dojofoo/uix
+@radix-ui/react-presence,1.1.11,1.1.13,@dojofoo/uix
+@radix-ui/react-scroll-area,1.4.0,1.4.3,@dojofoo/ui
+@radix-ui/react-slot,1.5.0,1.5.3,@dojofoo/web | @dojofoo/ui | @dojofoo/uix
+@radix-ui/react-tooltip,1.4.1,1.4.4,@dojofoo/ui | @dojofoo/uix
+@radix-ui/react-use-controllable-state,1.3.0,1.3.3,@dojofoo/ui
+@shikijs/magic-move,4.6.0,4.6.1,@dojofoo/ui
+@shikijs/markdown-exit,4.6.0,4.6.1,@dojofoo/ui
+@shikijs/twoslash,4.6.0,4.6.1,@dojofoo/ui
+@storybook/addon-a11y,10.6.9,11.0.4,@dojofoo/ui | @dojofoo/uix
+@storybook/react-vite,10.6.9,11.0.4,@dojofoo/ui | @dojofoo/uix
+@streamdown/cjk,1.0.5,1.0.6,@dojofoo/ui
+@streamdown/math,1.0.4,1.1.0,@dojofoo/ui
+@streamdown/mermaid,1.0.4,1.0.5,@dojofoo/ui
+@tanstack/ai,1.8.0,1.13.1,@dojofoo/harness
+@tanstack/ai-client,1.2.1,1.5.0,@dojofoo/uix
+@tanstack/ai-react,1.1.1,1.4.0,@dojofoo/ui
+@tanstack/react-query,5.108.4,5.108.7,@dojofoo/ui
+@tanstack/react-router,1.170.46,1.171.0,@dojofoo/web | @dojofoo/ui
+@tanstack/react-router-devtools,1.167.4,1.167.5,@dojofoo/web | @dojofoo/ui
+@tanstack/react-start,1.170.0,1.170.1,@dojofoo/web | @dojofoo/ui
+@tanstack/router-generator,1.169.0,1.169.1,@dojofoo/web
+@tanstack/start-static-server-functions,1.167.44,1.167.45,@dojofoo/web
+@types/node,26.6.11,26.6.12,@dojofoo/web | @dojofoo/agents | @dojofoo/config | @dojofoo/evals | @dojofoo/harness | @dojofoo/protocol | @dojofoo/ui
+@vitejs/plugin-react,6.3.0,6.3.1,@dojofoo/web | @dojofoo/ui | @dojofoo/uix
+ai,7.0.159,7.1.4,@dojofoo/evals | @dojofoo/harness | @dojofoo/ui
+chokidar,6.0.0,6.0.1,@dojofoo/ui
+dependency-cruiser,18.9.0,18.9.1,@dojofoo/workspace
+eve,1.0.0-rc.1,1.11.0,@dojofoo/harness
+exact-mirror,0.2.9,1.2.8,@dojofoo/harness
+framer-motion,14.14.0,15.0.2,@dojofoo/ui
+fumadocs-core,16.19.8,16.20.4,@dojofoo/web | @dojofoo/uix
+fumadocs-mdx,15.6.4,16.1.1,@dojofoo/web
+fumadocs-openapi,12.6.8,12.6.14,@dojofoo/web | @dojofoo/uix
+fumadocs-ui,16.19.8,16.20.4,@dojofoo/web | @dojofoo/uix
+globby,16.2.4,17.0.0,@dojofoo/agents | @dojofoo/config
+hono,4.13.23,5.0.1,@dojofoo/ui
+html-react-parser,6.1.10,6.1.12,@dojofoo/ui
+just-bash,3.6.1,3.6.4,@dojofoo/agents | dojofoo | @dojofoo/harness
+lucide-react,1.84.0,1.90.0,@dojofoo/ui | @dojofoo/uix
+markdown-exit,1.3.0,2.1.3,@dojofoo/ui | @dojofoo/uix
+markdown-it,14.3.3,15.0.3,@dojofoo/uix
+motion,14.14.0,15.0.2,@dojofoo/web | @dojofoo/ui | @dojofoo/uix
+msw,3.0.8,3.0.10,@dojofoo/ui
+nitro,3.0.260903-beta,3.0.261103-rc,@dojofoo/web | @dojofoo/ui
+playwright,1.65.1,1.66.0,@dojofoo/web
+pnpm,10.34.9,12.29.0,@dojofoo/agents
+portless,0.18.1,0.19.0,@dojofoo/web | @dojofoo/uix
+radix-ui,1.8.1,1.8.4,@dojofoo/web | @dojofoo/ui | @dojofoo/uix
+shadcn,4.23.1,4.24.1,@dojofoo/web | @dojofoo/uix
+shaka-player,5.3.6,5.3.7,@dojofoo/uix
+shiki,4.6.0,4.6.1,@dojofoo/ui | @dojofoo/uix
+storybook,10.6.9,11.0.4,@dojofoo/ui | @dojofoo/uix
+streamdown,2.8.1,2.8.2,@dojofoo/ui | @dojofoo/uix
+tailwind-merge,3.7.1,3.7.3,@dojofoo/web | @dojofoo/ui | @dojofoo/uix
+turbo,2.11.13,2.11.14,@dojofoo/workspace
+tw-shimmer,0.4.14,0.4.15,@dojofoo/ui
+typescript,6.0.3,7.0.2,@dojofoo/workspace | @dojofoo/api | @dojofoo/web | @dojofoo/agents | @dojofoo/avatar | @dojofoo/config | @dojofoo/evals | @dojofoo/harness | @dojofoo/protocol | @dojofoo/ui | @dojofoo/uix
+undici,8.12.3,8.14.1,@dojofoo/harness
+vite,8.4.0,8.4.2,@dojofoo/web | @dojofoo/agents | @dojofoo/ui | @dojofoo/uix
+ws,8.21.0,8.23.2,@dojofoo/agents

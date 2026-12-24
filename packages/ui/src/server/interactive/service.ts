@@ -1,7 +1,12 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { readSlideLessons } from "@dojofoo/components/server";
 import { dirname, relative, resolve } from "node:path";
 import { dojoDir, readCourseManifest, readDojoRc, type DojoManifest, readIntroduction, type CourseIntroduction } from "@dojofoo/config";
 import { touchCourseRun } from "@dojofoo/config/local-state";
+import type { CourseSection, MdxCourse } from "@dojofoo/components/server";
+import type { CourseRunState } from "./course-run";
+import { sectionSnapshot } from "./section-service";
 
 export type InteractiveStep =
   | { id: string; type: "complete"; title: string }
@@ -13,10 +18,11 @@ type AuthoredInteractiveStep =
   | { id: string; type: "present"; title: string; content: string }
   | { id: string; type: "question"; title: string; prompt: string; answers: string[]; explanation: string };
 
-type InteractiveLesson = { id: string; title: string; slides: AuthoredInteractiveStep[] };
-type InteractiveCurriculum = { id: string; title: string; deck?: string; lessons: InteractiveLesson[]; legacySteps?: string[] };
+type InteractiveLesson = { id: string; title: string; slides: AuthoredInteractiveStep[]; requires?: string[]; finishLabel?: string };
+type InteractiveCurriculum = { id: string; title: string; deck?: string; format?: "mdx-slides"; lessons: InteractiveLesson[]; legacySteps?: string[] };
 type CourseProgress = { step: number; lesson?: number; unlockedLessons?: number; unlockedSlides?: Record<string, number>; completed?: boolean;
-  answers: Record<string, { answer: string; correct: boolean }> };
+  format?: "mdx-slides"; legacyProgress?: unknown;
+  completedChapters?: string[]; answers: Record<string, { answer: string; correct: boolean }> };
 
 /** Progress only: the ACP conversation bindings (`conversations`, `conversationAgents`, `pendingRuntime`) are dropped on the next write */
 type InteractiveState = {
@@ -25,6 +31,14 @@ type InteractiveState = {
 };
 
 export type InteractiveSnapshot = {
+  preparedMarkdown?: Record<string, import("../../lib/teaching-document").TeachingBlock[]>;
+  format?: "mdx-slides" | "mdx-course";
+  structure?: { course: MdxCourse; current: CourseSection; lesson?: CourseSection; slide?: CourseSection; state: CourseRunState; locked?: string[];
+    challenge?: { id: string; title: string };
+    modifiers?: { id: string; label: string; note?: string; active: boolean; disabled: boolean }[];
+    preferences?: Record<"course" | "lesson", Record<string, string | number | boolean>> & { challenge?: Record<string, string | number | boolean> } };
+  chapterComplete?: boolean;
+  finishLabel?: string;
   deck?: string;
   workspaceId?: string;
   dojo: string;
@@ -49,6 +63,10 @@ export type InteractiveSnapshot = {
 
 function progressFor(state: InteractiveState, dojo: string, curriculum: InteractiveCurriculum): CourseProgress {
   const progress = state.courses[dojo] ?? { step: 0, answers: {} };
+  if (curriculum.format === "mdx-slides" && progress.format !== "mdx-slides") {
+    return { step: 0, lesson: 0, answers: {}, format: "mdx-slides",
+      ...(state.courses[dojo] ? { legacyProgress: progress } : {}) };
+  }
   if (progress.lesson === undefined && curriculum.legacySteps) {
     const previous = curriculum.legacySteps;
     const location = (id: string) => curriculum.lessons.flatMap((lesson, index) => {
@@ -70,6 +88,8 @@ function progressFor(state: InteractiveState, dojo: string, curriculum: Interact
 }
 
 export function getInteractiveLesson(root: string, requestedDojo?: string): InteractiveSnapshot {
+  const structured = sectionSnapshot(root, requestedDojo);
+  if (structured) return structured;
   const { dojo, curriculum } = readCurriculum(root, requestedDojo);
   const progress = progressFor(readState(root), dojo, curriculum);
   const lessonIndex = progress.lesson ?? 0;
@@ -81,13 +101,18 @@ export function getInteractiveLesson(root: string, requestedDojo?: string): Inte
   const authoredStep = lesson.slides[selectedStep] ?? null;
   const unlockedStep = progress.unlockedSlides?.[lesson.id] ?? progress.step;
   const unlockedLesson = progress.unlockedLessons ?? lessonIndex;
-  const complete = progress.completed ?? (lessonIndex === curriculum.lessons.length - 1 && !authoredStep);
+  const completed = new Set(progress.completedChapters ?? []);
+  const isMdx = curriculum.format === "mdx-slides";
+  const complete = isMdx ? curriculum.lessons.every(entry => completed.has(entry.id))
+    : progress.completed ?? (lessonIndex === curriculum.lessons.length - 1 && !authoredStep);
   const manifest = readCourseManifest(root, dojo);
   return {
+    ...(isMdx ? { format: curriculum.format, chapterComplete: completed.has(lesson.id), finishLabel: lesson.finishLabel } : {}),
     dojo, deck: curriculum.deck, title: manifest.title ?? curriculum.title, lessonId: lesson.id, lessonIndex, lessonTitle: lesson.title,
-    completedLessons: complete ? curriculum.lessons.length : unlockedLesson,
+    completedLessons: isMdx ? completed.size : complete ? curriculum.lessons.length : unlockedLesson,
     lessons: curriculum.lessons.map((entry, index) => ({ id: entry.id, title: entry.title,
-      state: index < unlockedLesson || complete ? "done" : index === lessonIndex ? "active" : index > unlockedLesson ? "locked" : undefined })),
+      state: isMdx ? completed.has(entry.id) ? "done" : !entry.requires?.every(id => completed.has(id)) ? "locked" : index === lessonIndex ? "active" : undefined
+        : index < unlockedLesson || complete ? "done" : index === lessonIndex ? "active" : index > unlockedLesson ? "locked" : undefined })),
     slides: lesson.slides.map((entry, index) => ({ id: entry.id, title: entry.title, locked: index > unlockedStep })),
     unlockedStep,
     references: lesson.slides.flatMap(entry => {
@@ -127,6 +152,22 @@ export function answerInteractiveQuestion(root: string, answer: string, requeste
   return getInteractiveLesson(root, dojo);
 }
 
+/** Explicit component action: viewing the last slide never completes a chapter. */
+export function completeSlideChapter(root: string, chapter: string, requestedDojo?: string): InteractiveSnapshot {
+  const { dojo, curriculum } = readCurriculum(root, requestedDojo);
+  if (curriculum.format !== "mdx-slides") throw new Error("This course does not use chapter completion.");
+  const state = readState(root);
+  const progress = progressFor(state, dojo, curriculum);
+  if (progress.completedChapters?.includes(chapter)) return getInteractiveLesson(root, dojo);
+  const lesson = curriculum.lessons[progress.lesson ?? 0];
+  if (lesson.id !== chapter || progress.step !== lesson.slides.length - 1) throw new Error("Finish the current chapter on its final slide.");
+  progress.completedChapters = [...(progress.completedChapters ?? []), chapter];
+  state.courses[dojo] = progress;
+  writeState(root, state);
+  touchCourseRun(root, dojo);
+  return getInteractiveLesson(root, dojo);
+}
+
 export function advanceInteractiveLesson(root: string, requestedDojo?: string): InteractiveSnapshot {
   const { dojo, curriculum } = readCurriculum(root, requestedDojo);
   const state = readState(root);
@@ -135,6 +176,7 @@ export function advanceInteractiveLesson(root: string, requestedDojo?: string): 
   const lesson = curriculum.lessons[lessonIndex];
   const current = lesson.slides[progress.step];
   if (!current) return getInteractiveLesson(root, dojo);
+  if (curriculum.format === "mdx-slides" && progress.step === lesson.slides.length - 1) throw new Error("Use Finish chapter on the final slide.");
   if (current.type === "complete" && lessonIndex === curriculum.lessons.length - 1) return getInteractiveLesson(root, dojo);
   const response = progress.answers[`${lesson.id}/${current.id}`] ?? progress.answers[current.id];
   const unlocked = progress.unlockedSlides?.[lesson.id] ?? progress.step;
@@ -161,7 +203,10 @@ export function selectInteractiveMaterial(root: string, selection: { lessonId?: 
   const state = readState(root);
   const progress = progressFor(state, dojo, curriculum);
   const index = selection.lessonId ? curriculum.lessons.findIndex(lesson => lesson.id === selection.lessonId) : progress.lesson ?? 0;
-  if (index < 0 || index > (progress.unlockedLessons ?? progress.lesson ?? 0)) throw new Error("This lesson is locked.");
+  const accessible = index >= 0 && (curriculum.format === "mdx-slides"
+    ? curriculum.lessons[index].requires?.every(id => progress.completedChapters?.includes(id))
+    : index <= (progress.unlockedLessons ?? progress.lesson ?? 0));
+  if (!accessible) throw new Error("This lesson is locked.");
   const lesson = curriculum.lessons[index];
   const slide = selection.slideId ? lesson.slides.findIndex(step => step.id === selection.slideId) : index === (progress.lesson ?? 0) ? progress.step : 0;
   const unlocked = progress.unlockedSlides?.[lesson.id] ?? (index === (progress.lesson ?? 0) ? progress.step : 0);
@@ -178,6 +223,10 @@ function readCurriculum(root: string, requestedDojo?: string): { dojo: string; c
   if (manifest.mode !== "interactive") throw new Error("The active dojo does not contain slide lessons.");
   const path = resolve(dojoDir(root, dojo), manifest.lessons);
   if (!existsSync(path)) throw new Error(`Course material not found: ${manifest.lessons}`);
+  if (statSync(path).isDirectory()) return { dojo, curriculum: {
+    id: manifest.name, title: manifest.title ?? manifest.name, format: "mdx-slides",
+    lessons: readSlideLessons(dojoDir(root, dojo), manifest.lessons),
+  } };
   const raw = JSON.parse(readFileSync(path, "utf8"));
   // Existing authored introductions remain a single lesson with isolated slides.
   const curriculum: InteractiveCurriculum = Array.isArray(raw.steps)
@@ -220,7 +269,7 @@ function hydrateStep(root: string, dojo: string, step: AuthoredInteractiveStep):
 }
 
 function authoredContent(root: string, dojo: string, value: string): { body: string; basePath: string | null } {
-  if (!value.endsWith(".mdx")) return { body: value, basePath: null };
+  if (!/\.mdx?$/u.test(value)) return { body: value, basePath: null };
   const courseRoot = dojoDir(root, dojo);
   const path = resolve(courseRoot, value);
   const relativePath = relative(courseRoot, path);
@@ -245,5 +294,12 @@ function readState(root: string): InteractiveState {
 function writeState(root: string, state: InteractiveState): void {
   const path = statePath(root);
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `${JSON.stringify(state, null, 2)}\n`);
+  const pending = `${path}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(pending, `${JSON.stringify(state, null, 2)}\n`);
+    renameSync(pending, path);
+  } catch (cause) {
+    if (existsSync(pending)) unlinkSync(pending);
+    throw cause;
+  }
 }

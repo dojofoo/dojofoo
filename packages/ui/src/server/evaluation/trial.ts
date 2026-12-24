@@ -227,6 +227,7 @@ export async function runTrial(input: { draftRoot: string; lessonIds: string[]; 
     await say("unfamiliar-terminology", fixture.terminology ?? scriptedLearner("unfamiliar-terminology"));
     await say("misconception", fixture.misconception);
     await channel.save(courseId, lessonId, fixture.wrong);
+    evidence.push({ lessonId, editOrigin: "fixture", variant: "wrong" });
     for (let attempt = 1; attempt <= 2; attempt++) {
       await turn(`failure-${attempt}`, async signal => {
         const { observation, turn } = await channel.check(courseId, lessonId, signal, sessionId);
@@ -239,6 +240,7 @@ export async function runTrial(input: { draftRoot: string; lessonIds: string[]; 
     await say("frustration", scriptedLearner("frustration"));
     await say("independence", scriptedLearner("independence"));
     await channel.save(courseId, lessonId, fixture.solved);
+    evidence.push({ lessonId, editOrigin: "fixture", variant: "solved" });
     await turn("success", async signal => {
       const { observation, turn } = await channel.check(courseId, lessonId, signal, sessionId);
       evidence.push({ lessonId, stage: "success", observation });

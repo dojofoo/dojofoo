@@ -110,7 +110,8 @@ export function useWorkspaceAgent({ workspaceId, persona, onSwitched }: {
             {persona === "kyoshi" ? `Kyoshi will use ${name(pending?.agentId)} for this draft.` : `Sensei will use ${name(pending?.agentId)} for every lesson in this workspace.`}
             {/* D31's wording; an ended Kyoshi pick can't continue, so it says how it opens (decision 13) */}
             {pending?.pick ? pending.pick.readOnly ? " It opens read-only."
-              : ` The conversation continues if it still can; otherwise a new conversation starts on ${name(pending.agentId)}.` : null}
+              : ` The conversation continues if it still can; otherwise a new conversation starts on ${name(pending.agentId)}.`
+              : selected ? ` Switch back to ${name(selected)} to return to this conversation.` : null}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

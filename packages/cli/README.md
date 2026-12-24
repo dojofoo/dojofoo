@@ -53,7 +53,7 @@ Full docs at **https://dojo.foo/docs**.
 - [Installation](https://dojo.foo/docs/installation)
 - [Quickstart](https://dojo.foo/docs/quickstart)
 - [Commands](https://dojo.foo/docs/commands/install)
-- [Available dojos](https://dojo.foo/dojos)
+- [Available dojos](https://dojo.foo/courses)
 
 ## License
 

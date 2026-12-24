@@ -14,7 +14,7 @@ try {
   process.env.NODE_ENV = 'production';
   process.env.DOJO_API_ORIGIN ??= 'https://dojo.foo';
   const { default: server } = await import(pathToFileURL(join(directory, 'index.mjs')).href);
-  for (const path of ['/', '/dojos', '/docs', '/og.webp', '/og/docs/installation/image.webp']) {
+  for (const path of ['/', '/courses', '/docs', '/og.webp', '/docs/installation/og.webp']) {
     const response = await server.fetch(new Request(`https://dojo.foo${path}`));
     const bytes = Buffer.from(await response.arrayBuffer());
     assert.equal(response.status, 200, `${path}: ${bytes.toString().slice(0, 500)}`);

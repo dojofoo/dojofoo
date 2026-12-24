@@ -38,7 +38,7 @@ test("the shared palette searches docs and marketplace courses and opens results
 });
 
 test("the keyboard shortcut opens one palette on the home, catalog and course pages", async ({ page }) => {
-  for (const path of ["/", "/dojos", "/courses/dojofoo/effect-ts"]) {
+  for (const path of ["/", "/courses", "/courses/dojofoo/effect-ts"]) {
     await page.goto(path);
     await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
     await page.keyboard.press("ControlOrMeta+k");

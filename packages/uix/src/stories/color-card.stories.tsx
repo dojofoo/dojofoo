@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
 import { Icon } from "../components/app-shell";
-import { AddCard, CardDetails, CardFigure, CardKicker, CardMark, CardText, CardTitle, ColorCard, ColorCardButton, ColorCardCheck, ColorCardTag } from "../components/color-card";
+import { AddCard, CardDetails, CardFigure, CardKicker, CardMark, CardText, CardTitle, ColorCard, ColorCardButton, ColorCardCheck, ColorCardTag, type ColorCardProps } from "../components/color-card";
+import { Squares } from "../components/squares";
 import { CertificateCard, CourseCard, type CourseInfo } from "../components/course-card";
 import { DoneIcon, PlusSignIcon } from "../lib/icons";
 import { BrandLogo } from "../components/brand-logo";
@@ -20,7 +21,7 @@ const meta = {
   argTypes: {
     color: { control: "color" },
     size: { control: "inline-radio", options: ["small", "big"] },
-    shader: { control: "inline-radio", options: [false, "topography", "network", "waves", "opal"] },
+    shader: { control: "inline-radio", options: [false, "topography", "network", "waves", "opal", "squares"] },
     progress: { control: { type: "range", min: 0, max: 100 } },
     centered: { control: "boolean" },
     flip: { control: "boolean" },
@@ -77,7 +78,7 @@ function Section({ title, size = "small", children }: { title: string; size?: "s
 }
 
 /** Small cards as the app composes them */
-const Catalog = ({ color, title, mark = <BrandLogo />, rating = "4.9", installed = false, shader }: { color: string; title: string; mark?: ReactNode; rating?: string; installed?: boolean; shader?: "topography" | "network" | "waves" | "opal" }) => (
+const Catalog = ({ color, title, mark = <BrandLogo />, rating = "4.9", installed = false, shader }: { color: string; title: string; mark?: ReactNode; rating?: string; installed?: boolean; shader?: ColorCardProps["shader"] }) => (
   <ColorCard color={color} shader={shader} aria-label={title}
     header={<><CardMark>{mark}</CardMark><CardFigure>★ {rating}</CardFigure></>} main={<CardTitle>{title}</CardTitle>}
     footer={<><CardText label="Updated" value="12 Oct 2026" />{installed ? <ColorCardTag><Icon icon={DoneIcon} size={13} />Installed</ColorCardTag> : <ColorCardButton>Install</ColorCardButton>}</>} />
@@ -92,7 +93,7 @@ const Authoring = ({ color, title, mark = <BrandLogo />, status, kicker }: { col
     header={<><CardMark>{mark}</CardMark><CardFigure>{status}</CardFigure></>} main={<>{kicker && <CardKicker>{kicker}</CardKicker>}<CardTitle>{title}</CardTitle></>}
     footer={<CardText label={status === "Draft" ? "Not published" : "128 learners"} value="Edited today" />} />
 );
-const Pick = ({ color, title, mark = <BrandLogo />, checked, shader }: { color: string; title: string; mark?: ReactNode; checked: boolean; shader?: "topography" | "network" | "waves" | "opal" }) => (
+const Pick = ({ color, title, mark = <BrandLogo />, checked, shader }: { color: string; title: string; mark?: ReactNode; checked: boolean; shader?: ColorCardProps["shader"] }) => (
   <label style={{ display: "grid", cursor: "pointer" }}>
     <ColorCard color={color} shader={shader}
       header={<><CardMark>{mark}</CardMark><CardFigure>★ 4.9</CardFigure></>} main={<CardTitle>{title}</CardTitle>}
@@ -125,6 +126,7 @@ export const Variants: Story = {
         <Catalog color={teal} title="Async JavaScript" rating="4.8" shader="network" />
         <Catalog color={sky} title="Testing with Vitest" mark="Vitest" rating="4.7" shader="waves" />
         <Catalog color={violet} title="Rust for TypeScript devs" mark="Community" rating="4.5" shader="opal" />
+        <Catalog color={teal} title="Touch typing" mark="Community" shader={Squares} />
       </Section>
       <Section title="Small · add">
         <AddCard icon={<Icon icon={PlusSignIcon} size={18} />} title="New course" label="Start from a template" />

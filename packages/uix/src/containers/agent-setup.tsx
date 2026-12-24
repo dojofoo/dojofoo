@@ -6,7 +6,7 @@ import { Icon } from "../components/app-shell";
 import { Button } from "../components/button";
 import { ChatGPTButton, ChatGPTLogo } from "../components/chatgpt-button";
 import { OpenRouterButton, OpenRouterLogo } from "../components/openrouter-button";
-import { CardFigure, CardMark, CardText, CardTitle, ColorCard, ColorCardCheck, type CardShaderKind } from "../components/color-card";
+import { CardFigure, CardMark, CardText, CardTitle, ColorCard, ColorCardCheck, type ColorCardProps } from "../components/color-card";
 import { agentIcons } from "../components/harness-icons";
 import { ArrowLeft01Icon, ArrowRight01Icon, DoneIcon, Tick02Icon, type IconGlyph } from "../lib/icons";
 import { editorSchemes, setPageMode, uiThemes, usePageMode, useUiPreferences } from "../lib/ui-preferences";
@@ -26,7 +26,7 @@ import { editorSchemes, setPageMode, uiThemes, usePageMode, useUiPreferences } f
  *
  * The parent holds which step is open and which are done (setupSteps), so the sidebar's Getting started can follow.
  *
- *   <AgentSetup step={1} done={[0]} courses={…} onNext={…} onBack={…} onSkip={…} onFinish={(values) => …} />
+ *   <AgentSetup step={1} done={[0]} courses={…} onNext={…} onBack={…} onFinish={(values) => …} />
  */
 export const setupSteps = [
   { id: "agent", title: "Agent" },
@@ -38,7 +38,7 @@ export const setupSteps = [
 
 export type SetupValues = { agents: string[]; courses: string[]; name: string; folder: string };
 /** A course to offer: shown as its card – its color, its effect, who made it and its rating */
-export type SetupCourse = { id: string; title: string; color: string; shader?: CardShaderKind; mark?: ReactNode; author: string; rating?: number; lessons?: number; hours?: number };
+export type SetupCourse = { id: string; title: string; color: string; shader?: ColorCardProps["shader"]; mark?: ReactNode; author: string; rating?: number; lessons?: number; hours?: number };
 
 type Agent = AgentRow & { icon: IconGlyph; found: boolean };
 // The standalone Storybook preview supplies example availability. Production
@@ -58,13 +58,13 @@ type AccountId = (typeof accounts)[number]["id"];
 const copy: Record<(typeof setupSteps)[number]["id"], { heading: string; text: string; about: string; tip: string }> = {
   agent: { heading: "Pick your agents", text: "Dojo teaches through a coding agent – one already on this machine, your ChatGPT plan or your OpenRouter credits.", about: "Lessons run on your machine. Your agent reads the kata, runs the tests and coaches you in the chat – Dojo talks to it, never to a model of its own.", tip: "Installed agents appear here automatically." },
   courses: { heading: "Pick your first courses", text: "Choose a starter course, or leave it for later.", about: "Courses contain chapters and lessons. Installing places them in your workspace, where you can learn offline and keep your work.", tip: "Explore has every course, whenever you want more." },
-  account: { heading: "Connect your account", text: "Would you like to connect your account or run anonymously?", about: "Connect to dojo.foo to sync your name, email, avatar and course progress across devices.", tip: "You can start as Anonymous and connect your account later." },
+  account: { heading: "Account", text: "", about: "Connect to dojo.foo to sync your name, email, avatar and course progress across devices.", tip: "You can connect your account later." },
   style: { heading: "Make it yours", text: "The theme around you and the colors of your code – it changes as you pick.", about: "Pick what's easy on your eyes for a long session. The theme colors the app, the color scheme your code – the editor shows both.", tip: "Settings has the same choices any time." },
   overview: { heading: "Overview", text: "Your choices and the workspace where courses will be installed.", about: "Courses and their files stay in the folder where you started Dojo. Your account and setup settings stay on this machine in ~/.dojofoo.", tip: "Start Dojo in another folder to use a different workspace." },
 };
 
 
-export function AgentSetup({ step, done, courses, onNext, onBack, onSkip, onFinish, local }: {
+export function AgentSetup({ step, done, courses, onNext, onBack, onFinish, local }: {
   local?: { workspace: string; agents: AgentInstallation[]; user: { name: string }; onConnect?: () => void; busy?: boolean; loadingAgents?: boolean };
   /** The open step, an index into setupSteps */
   step: number;
@@ -75,12 +75,10 @@ export function AgentSetup({ step, done, courses, onNext, onBack, onSkip, onFini
   /** Continue: the step is done, the next opens */
   onNext: () => void;
   onBack: () => void;
-  /** Leave the step for later (not the agent, which is required) */
-  onSkip: () => void;
   onFinish: (values: SetupValues) => void;
 }) {
   const choices: Agent[] = local ? local.agents.map(agent => ({ ...agent, icon: agentIcons[agent.id] })) : agents;
-  // Dojo offers an agent once it has passed as both Sensei and Kyoshi; one found here that hasn't shows as not supported yet
+  // Support follows the current Sensei and Kyoshi conformance record.
   const offered = new Set(offeredAgents().map(row => row.id));
   const installed = choices.filter((item) => item.found && offered.has(item.id));
   const unsupported = choices.filter((item) => item.found && !offered.has(item.id));
@@ -106,7 +104,6 @@ export function AgentSetup({ step, done, courses, onNext, onBack, onSkip, onFini
     setDir(step > shown ? "next" : "back");
   }
   const id = setupSteps[step].id;
-  const first = step === 0;
   const final = step === setupSteps.length - 1;
   const firstName = name.trim().split(" ")[0] || "there";
   // An agent is required before setup can finish.
@@ -153,7 +150,7 @@ export function AgentSetup({ step, done, courses, onNext, onBack, onSkip, onFini
             <div className="ui-ob-step__head ui-setup__head">
               <span>
                 <h2 className="ui-ob-step__title">{copy[id].heading}</h2>
-                <p className="ui-ob-step__text" role={id === "agent" ? "note" : undefined}>{local && id === "agent" ? installed.length ? "Choose one or more agents found on this machine." : "Dojo automatically detects agents installed on this machine." : copy[id].text}</p>
+                {copy[id].text && <p className="ui-ob-step__text" role={id === "agent" ? "note" : undefined}>{local && id === "agent" ? installed.length ? "Choose one or more agents found on this machine." : "Dojo automatically detects agents installed on this machine." : copy[id].text}</p>}
               </span>
               {id === "style" && (
                 // Light on the left, Dark on the right: a plain switch, on for dark (the default)
@@ -170,19 +167,22 @@ export function AgentSetup({ step, done, courses, onNext, onBack, onSkip, onFini
                 {installed.length + unsupported.length > 0 && (
                   <div className="ui-ob-templates ui-setup__agents" role="group" aria-label="Agents">
                     {installed.map((item, index) => (
-                      <button key={item.id} type="button" role="checkbox" aria-checked={selectedAgents.includes(item.id)} className="ui-ob-template" style={{ "--i": index } as CSSProperties} onClick={() => toggleAgent(item.id)}>
+                      <button key={item.id} type="button" role="checkbox" aria-label={item.name} aria-describedby={item.acp ? `setup-acp-${item.id}` : undefined} aria-checked={selectedAgents.includes(item.id)} className="ui-ob-template" style={{ "--i": index } as CSSProperties} onClick={() => toggleAgent(item.id)}>
                         <span className="ui-setup__agent-icon"><Icon icon={item.icon} size={20} /></span>
-                        <b className="ui-ob-template__name">{item.name}{item.acp ? " (via ACP)" : ""}</b>
+                        <span className="ui-setup__agent-text text-start">
+                          <b className="ui-ob-template__name">{item.name}</b>
+                          {item.acp && <small id={`setup-acp-${item.id}`}>via ACP</small>}
+                        </span>
                         <span className="ui-ob-template__check rounded-sm" aria-hidden="true"><Icon icon={Tick02Icon} size={12} stroke={2.4} /></span>
                       </button>
                     ))}
                     {unsupported.map((item, index) => (
-                      <div key={item.id} role="checkbox" aria-checked="false" aria-disabled="true" aria-describedby={`setup-unsupported-${item.id}`} className="ui-ob-template ui-setup__agent--unsupported"
+                      <div key={item.id} role="checkbox" aria-label={item.name} aria-checked="false" aria-disabled="true" aria-describedby={`setup-unsupported-${item.id}`} className="ui-ob-template ui-setup__agent--unsupported"
                         style={{ "--i": installed.length + index } as CSSProperties}>
                         <span className="ui-setup__agent-icon"><Icon icon={item.icon} size={20} /></span>
                         <span className="ui-setup__agent-text">
-                          <b className="ui-ob-template__name">{item.name}{item.acp ? " (via ACP)" : ""}</b>
-                          <small id={`setup-unsupported-${item.id}`}>Not supported yet</small>
+                          <b className="ui-ob-template__name">{item.name}</b>
+                          <small id={`setup-unsupported-${item.id}`}>Not supported</small>
                         </span>
                       </div>
                     ))}
@@ -237,8 +237,6 @@ export function AgentSetup({ step, done, courses, onNext, onBack, onSkip, onFini
             {id === "account" && (
               <div className="ui-ob-fields">
                 <Button type="button" disabled={!local?.onConnect} onClick={() => local?.onConnect?.()}>Connect your account</Button>
-                {local && !local.onConnect && <p>Account connection is not available yet. You can connect later.</p>}
-                <Button type="button" variant="secondary" onClick={onNext}>Continue anonymously</Button>
               </div>
             )}
 
@@ -266,9 +264,7 @@ export function AgentSetup({ step, done, courses, onNext, onBack, onSkip, onFini
           </div>
 
           <footer className="ui-ob-foot">
-            {/* The agent is required, and the overview is the end – neither can be skipped */}
-            {first || final ? <span /> : <button type="button" className="ui-ob-skip" onClick={onSkip}>Skip for now</button>}
-            <span className="ui-ob-foot__actions">
+            <span className="ui-ob-foot__actions ms-auto">
               {step > 0 && <Button size="sm" variant="secondary" icon={<Icon icon={ArrowLeft01Icon} size={14} />} onClick={onBack}>Back</Button>}
               <Button size="sm" type="submit" disabled={blocked} iconRight={final ? undefined : <Icon icon={ArrowRight01Icon} size={14} />}>{local?.busy ? "Setting up…" : final ? "Start" : "Continue"}</Button>
             </span>

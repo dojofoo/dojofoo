@@ -440,17 +440,31 @@ chat history. This protects the tool's budget, not the host filesystem from a
 malicious agent with native shell access. Judge failures return actionable verdicts
 to Kyoshi; the tool does not itself edit lessons or weaken criteria.
 
-The authoring UI's Evaluate lesson action uses the same host entry point and
-allowance as Kyoshi's tool, replacing the course-local cassette script. The Report
-action loads the latest shared report, including agent-triggered runs, and
-distinguishes material, teaching, infrastructure, and stale outcomes. The fixed
-local judge pair lives in the authoring package; developer eval scripts reuse it.
+In an authoring workspace, open Evals and select a lesson in the table or
+header. Resolve missing material and save edits. The quota checkbox allows
+evaluations for the draft, including Kyoshi's tool. Checking it starts no run.
+Run eval spends one attempt on the selected lesson after preflight. The editor's
+Evaluate lesson action shares this allowance. A two-lesson continuity trial
+uses its own allowance and contributes only to the final lesson's status.
 
-Browser verification: the saved reference report renders in the production
-authoring layout with expandable findings and its own scroll area. The Playwright
-case `saved evaluation findings` covers opening, collapsing, closing, and reopening
-a report in an existing session without posting a message or starting an eval.
-This verifies report interaction, not the quality of its judgments.
+The pass rate counts the latest current pass or revision verdict per lesson.
+Read it alongside Evaluated to see coverage. Pending, interrupted, inconclusive
+and stale results are excluded. View report shows the judge evidence and
+suggestions. The material chart appears after two comparable single-lesson
+reviews and includes earlier revisions. A criterion counts only when both
+judges pass it. A simulation supplies the code edits, so a passing check cannot
+establish independent learning.
+
+Run `pnpm --filter @dojofoo/evals eval:whitespace` for the offline Mastra pilot.
+It covers a space touching a tab, a new example with hyphens, and a later
+log-parsing problem. Responses mark groups with zero-based, end-exclusive
+indices. The scorer records help, preserves the first attempt and leaves
+unobserved independent work unassessed. These are synthetic controls. The
+pilot does not collect learner data or require a model account.
+
+After building the CLI, `pnpm --filter @dojofoo/ui test:evaluation` runs the
+teaching pipeline against a local scripted model and compares the dashboard's
+saved report and remaining allowance with the returned receipt.
 
 Add `--quick` for the fast loop: one lesson authored and evaluated by Kyoshi,
 no second lesson and no held-out run (a few minutes).

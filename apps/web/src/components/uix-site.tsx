@@ -4,10 +4,10 @@ import { useSearchContext } from "fumadocs-ui/contexts/search";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { SiteContext, type SiteLinks, type SiteSection } from "@dojofoo/uix/web/site";
 
-const destinations: Record<SiteSection, string> = { home: "/", courses: "/dojos", docs: "/docs", help: "/docs" };
+const destinations: Record<SiteSection, string> = { home: "/", courses: "/courses", docs: "/docs", help: "/docs" };
 const footerLinks: NonNullable<SiteLinks["footerLinks"]> = [
   { title: "Learn", links: [["Usage", "/docs"], ["Quickstart", "/docs/quickstart"], ["Installation", "/docs/installation"]] },
-  { title: "Explore", links: [["Courses", "/dojos"], ["Authoring", "/authoring"], ["Developers", "/developers"]] },
+  { title: "Explore", links: [["Courses", "/courses"], ["Authoring", "/authoring"], ["Developers", "/developers"]] },
   { title: "Project", links: [["GitHub", "https://github.com/dojofoo/dojofoo"], ["Issues", "https://github.com/dojofoo/dojofoo/issues"], ["Roadmap", "https://github.com/dojofoo/dojofoo/blob/main/ROADMAP.md"], ["License", "https://github.com/dojofoo/dojofoo/blob/main/packages/cli/LICENSE"]] },
 ];
 
@@ -18,8 +18,8 @@ export function UIXSiteProvider({ children }: { children: ReactNode }) {
   // Refresh the initial static snapshot once; client navigations load through the router.
   useEffect(() => {
     const pathname = router.state.location.pathname.replace(/\/+$/, "") || "/";
-    if (pathname === "/" || pathname === "/dojos") {
-      void router.invalidate({ filter: match => match.routeId === pathname, sync: false });
+    if (pathname === "/" || pathname === "/courses") {
+      void router.invalidate({ filter: match => match.pathname === pathname, sync: false });
     }
   }, [router]);
   const { setOpenSearch } = useSearchContext();

@@ -83,7 +83,7 @@ const bootstrap = { ".ai-sdk-harness": "{userHome}/.ai-sdk-harness" } as const;
 export const agentRows: readonly AgentRow[] = [
   {
     id: "claude", name: "Claude Code", short: "Claude", command: "claude", install: "npm install -g @anthropic-ai/claude-code", docs: "docs.anthropic.com/claude-code",
-    login: "claude, then /login",
+    login: "claude auth login",
     adapterId: "claude-code",
     readOnly: {
       // Claude Code 2.1.290 offers no Glob or Grep tool (claude-spike.md, finding 6).

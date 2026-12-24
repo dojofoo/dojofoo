@@ -10,6 +10,8 @@ import { captureLog, outsideAnyAgent } from "./support";
 // after every command, a test sends the queued events with flushCourseEvents.
 let root: string;
 beforeEach(() => {
+  vi.stubEnv("DO_NOT_TRACK", "");
+  vi.stubEnv("DOJO_TELEMETRY_DISABLED", "");
   root = mkdtempSync(join(tmpdir(), "dojo-telemetry-"));
   vi.stubEnv("DOJOFOO_HOME", resolve(root, ".dojofoo-home"));
   outsideAnyAgent();
@@ -56,10 +58,10 @@ it("reports a kata's start, completion and the course's finish under one stable 
   })));
 });
 
-it("keeps private local state but sends no events when telemetry is disabled", async () => {
+it.each(["1", "true"])("keeps private local state but sends no events with DO_NOT_TRACK=%s", async value => {
   const fetchMock = vi.fn();
   vi.stubGlobal("fetch", fetchMock);
-  vi.stubEnv("DO_NOT_TRACK", "1");
+  vi.stubEnv("DO_NOT_TRACK", value);
 
   kata(root, ["--start"]);
   await flushCourseEvents();

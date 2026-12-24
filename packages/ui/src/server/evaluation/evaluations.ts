@@ -72,9 +72,11 @@ async function evaluate(input: { root: string; lessonIds: string[]; callId: stri
       // The roles' and the trial's evidence share one folder, made before the material panel (decision 34)
       await mkdir(resolve(root, ".dojo/handoffs"), { recursive: true });
       const evidenceRoot = await mkdtemp(resolve(root, ".dojo/handoffs/run-"));
-      const roles = evaluationRunner.roles({ agent, ...(readAgentModel(root, agent) ? { model: readAgentModel(root, agent) } : {}), evidenceRoot, stateDirectory: localStateDirectory() });
+      const model = readAgentModel(root, agent);
+      const runtime = { agent, ...(model ? { model } : {}) };
+      const roles = evaluationRunner.roles({ ...runtime, evidenceRoot, stateDirectory: localStateDirectory() });
       return evaluationRunner.course({
-        root, lessonIds: input.lessonIds, signal: AbortSignal.any([signal, AbortSignal.timeout(trialTimeLimitMs)]),
+        root, lessonIds: input.lessonIds, runtime, signal: AbortSignal.any([signal, AbortSignal.timeout(trialTimeLimitMs)]),
         teachingPolicy: senseiEvaluationPolicy(manifest.mode === "interactive" ? "interactive" : "katas"),
         priorLessons: "seed-completion", judge: roles.judge,
         trial: signal => evaluationRunner.trial({ draftRoot: root, lessonIds: input.lessonIds, signal, roles, evidenceRoot, stopHost }),
