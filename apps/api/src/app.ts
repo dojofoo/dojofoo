@@ -27,6 +27,7 @@ export interface Course {
   language: string;
   framework: string | null;
   tags: string[];
+  appearance?: { color?: string; foreground?: string; hue?: number; shader?: string; icon?: string };
   kataCount: number;
   katas: string[];
   hash: string | null;
@@ -332,6 +333,7 @@ export function createCoursesApp(options: CoursesAppOptions = {}) {
       language: course.language,
       framework: course.framework,
       tags: course.tags,
+      appearance: course.appearance,
       kataCount: course.kataCount,
       installs: metrics.installs,
       metrics,

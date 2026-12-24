@@ -9,10 +9,8 @@ import mdx from 'fumadocs-mdx/vite';
 import { nitro } from 'nitro/vite';
 import { wgslVitePlugin } from 'vgpu/client';
 import { monacoAssets } from '../../packages/ui/monaco-assets';
-import { courseDownloads } from './scripts/course-downloads';
 
 const appRoot = dirname(fileURLToPath(import.meta.url));
-courseDownloads(appRoot);
 const docsRoot = resolve(appRoot, 'content');
 const docsPaths = globSync('**/*.mdx', { cwd: docsRoot }).map((file) => {
   const slug = relative(docsRoot, resolve(docsRoot, file))
@@ -61,7 +59,8 @@ export default defineConfig({
         crawlLinks: false,
         failOnError: true,
       },
-      pages: [...new Set(['/', '/courses', ...docsPaths.map((path) => path.replace(/\/+$/, '') || '/')])].map((path) => ({ path })),
+      // Landing and catalog pages use the cached marketplace loader at request time.
+      pages: [...new Set(docsPaths.map((path) => path.replace(/\/+$/, '') || '/'))].map((path) => ({ path })),
     }),
     react(),
     nitro({

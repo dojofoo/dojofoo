@@ -117,6 +117,27 @@ describe("GitHubCourseRegistrar", () => {
     expect([...courses.values()]).toEqual([registered]);
   });
 
+  it("counts chapter lessons, keeps the title and binds artwork to the registered revision", async () => {
+    const files = {
+      "dojo.json": JSON.stringify({
+        name: "test-course", title: "Test course", version: "1.0.0", description: "An interactive course.",
+        mode: "interactive", lessons: "chapters", appearance: { color: "#123", foreground: "#ffeedd", shader: "waves" },
+      }),
+      "index.mdx": "---\ncredit:\n  icon: assets/icon.png\n---",
+      "assets/icon.png": "logo",
+      "chapters/first/index.mdx": "# Chapter",
+      "chapters/first/lessons/intro/index.mdx": "# Introduction",
+      "chapters/first/lessons/main/index.mdx": "# Exercise",
+    };
+    const { store } = memoryStore();
+    const course = await new GitHubCourseRegistrar({ fetch: github("acme/test-course", files), store })
+      .register({ type: "github", repository: "acme/test-course" });
+    expect(course).toMatchObject({
+      name: "Test course", kataCount: 2, installUrl: "acme/test-course",
+      appearance: { color: "#123", foreground: "#ffeedd", shader: "waves", icon: "https://raw.githubusercontent.com/acme/test-course/commit-sha/assets/icon.png" },
+    });
+  });
+
   it("canonicalizes a renamed GitHub repository and removes its stale alias", async () => {
     const { store, courses } = memoryStore("acme/starter");
 

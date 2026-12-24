@@ -33,7 +33,7 @@ test("browses, filters and sorts the catalog, then opens a course and copies its
   await sort.click();
   await expect(page.getByRole("menuitemradio", { name: "Newest" })).toBeVisible();
   await page.getByRole("menuitemradio", { name: "Newest" }).click();
-  await expect(cards.first()).toHaveAttribute("href", "/courses/dojofoo/touch-typing");
+  await expect(cards.first()).toHaveAttribute("href", "/courses/dojofoo/build-llm");
   await expect(page.getByRole("menuitemradio", { name: "Newest" })).toBeHidden();
   await sort.click();
   await page.getByRole("menuitemradio", { name: "Trending" }).click();

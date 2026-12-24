@@ -18,6 +18,7 @@ import {
  * vulnerable dependencies (exact npm and PyPI pins). The whole repository is scanned, as cloned at the version the
  * course registered – the snapshot leaves out skills and commands the CLI links into the learner's agents.
  * Needs DATABASE_URL (with TURSO_AUTH_TOKEN), git and uv. `--limit N` caps the scans per run (default 20).
+ * Use `--course owner/repository` to review only that course.
  */
 
 const scanner = ["--from", "cisco-ai-skill-scanner==2.3.1", "skill-scanner"];
@@ -31,9 +32,13 @@ if (!Number.isInteger(limit) || limit < 1) throw new Error("--limit takes a posi
 
 const courses = await LibsqlCourseStore.create(database);
 const audits = await LibsqlCourseAuditStore.create(database);
+const courseFlag = process.argv.indexOf("--course");
+const selected = courseFlag === -1 ? undefined : process.argv[courseFlag + 1];
+if (courseFlag !== -1 && !selected?.includes("/")) throw new Error("--course takes owner/repository");
 
 const pending: Course[] = [];
 for (const course of await courses.list()) {
+  if (selected && course.id !== selected) continue;
   if (course.sourceType !== "github" || !course.hash) continue;
   const cisco = (await audits.list(course.id)).find((audit) => audit.provider === "cisco");
   if (!cisco || cisco.hash !== course.hash) pending.push(course);

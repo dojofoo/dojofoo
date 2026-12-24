@@ -34,6 +34,8 @@ interface GitHubTree {
 }
 
 interface ExternalManifest {
+  title?: string;
+  appearance?: Course["appearance"];
   private?: boolean;
   /** The older spelling: `false` for `private: true` */
   marketplace?: boolean;
@@ -97,12 +99,37 @@ function parseExternalManifest(contents: string, path: string): ExternalManifest
 }
 
 function snapshotPath(path: string) {
+  if (path === "index.mdx" || path === "SENSEI.md" || /^(?:views\/)?[^/]+\.js$|^skills\/[^/]+\/SKILL\.md$/.test(path)) return true;
   if ([...manifestNames, "DOJO.md", "README.md", "package.json", "mise.toml", ".mise.toml", "prepare.sh"].includes(path)) return true;
   // What installing runs, for the security checks: prepare.sh above, mise's file tasks here
   if (/^(?:mise-tasks|\.mise\/tasks|\.config\/mise\/tasks)\/.+$/u.test(path)) return true;
   return /^katas\/[^/]+\/(?:KATA|SENSEI)\.md$/u.test(path)
     || /^katas\/[^/]+\/[^/]+\.(?:ts|tsx|js|jsx|json|py|java)$/u.test(path)
     || /^(?:lessons|content|assets|components)\/.+\.(?:mdx|md|json|yaml|yml|svg|png|jpe?g|webp|pdf|mp4|webm|html|css|js)$/u.test(path);
+}
+
+// Only publish validated colors and an icon belonging to the registered commit.
+// Ignore unknown optional artwork without making older manifests uninstallable.
+function courseAppearance(manifest: ExternalManifest, files: Course["files"], repository: string, commit: string) {
+  const art = manifest.appearance;
+  const color = (value: unknown) => typeof value === "string" && /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(value) ? value : undefined;
+  const intro = files?.find(file => file.path === "index.mdx")?.contents;
+  const frontmatter = intro?.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1];
+  let icon: string | undefined;
+  if (frontmatter) {
+    try {
+      const path = parseYaml(frontmatter)?.credit?.icon;
+      if (typeof path === "string" && /^assets\/(?:[\w-]+\/)*[\w-]+\.png$/.test(path) && files?.some(file => file.path === path)) {
+        icon = `https://raw.githubusercontent.com/${repository}/${commit}/${path}`;
+      }
+    } catch { /* Optional introduction metadata cannot replace the manifest. */ }
+  }
+  if (!art && !icon) return undefined;
+  return {
+    color: color(art?.color), foreground: color(art?.foreground), icon,
+    hue: typeof art?.hue === "number" && art.hue >= 0 && art.hue <= 360 ? art.hue : undefined,
+    shader: typeof art?.shader === "string" && /^[a-z-]{1,32}$/.test(art.shader) ? art.shader : undefined,
+  };
 }
 
 function kataName(template: string, explicit?: string) {
@@ -201,10 +228,22 @@ export class GitHubCourseRegistrar implements CourseRegistrar {
         return null;
       }
       const katas = (manifest.katas ?? []).map((kata) => kataName(kata.template, kata.name));
+      // Count MDX entrypoints in the tree. A bounded audit snapshot can omit entire chapters.
+      const lessonRoot = (manifest.lessons ?? "lessons").replace(/\/+$/, "") + "/";
+      const lessons = new Set<string>();
+      if (manifest.mode === "interactive") {
+        for (const { type, path } of tree.tree ?? []) {
+          if (type !== "blob" || !path) continue;
+          if (/^chapters\/[^/]+\/lessons\/[^/]+\/index\.mdx$/.test(path)
+            || (path.startsWith(lessonRoot) && /^[^/]+\/lesson\.json$/.test(path.slice(lessonRoot.length)))) {
+            lessons.add(path.slice(0, path.lastIndexOf("/")));
+          }
+        }
+      }
       const course: Course = {
         id: canonicalRepository,
         slug: canonicalRepositoryName,
-        name: displayName(manifest.name, files),
+        name: (typeof manifest.title === "string" && manifest.title.trim()) || displayName(manifest.name, files),
         source: canonicalOwner,
         description: manifest.description,
         version: manifest.version,
@@ -219,7 +258,8 @@ export class GitHubCourseRegistrar implements CourseRegistrar {
         language: manifest.language ?? "Other",
         framework: manifest.framework ?? null,
         tags: [...new Set(manifest.tags ?? [])],
-        kataCount: katas.length,
+        appearance: courseAppearance(manifest, files, canonicalRepository, commitSha),
+        kataCount: lessons.size || katas.length,
         katas,
         hash: treeSha,
         files,

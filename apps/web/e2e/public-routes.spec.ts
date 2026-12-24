@@ -95,7 +95,7 @@ test("server-renders the catalog and course pages, cached at the edge", async ({
   expect(courseHtml).not.toContain("Loading course");
   for (const [from, to] of [
     ["/dojos?from=docs", "/courses?from=docs"],
-    ["/dojos/touch-typing", "/courses/dojofoo/touch-typing"],
+    ["/dojos/dojofoo/build-llm", "/courses/dojofoo/build-llm"],
     ["/dojos/pydantic-agents", "/courses/dojofoo/pydantic"],
     ["/dojos/effect-ts", "/courses/dojofoo/effect-ts"],
   ] as const) {
