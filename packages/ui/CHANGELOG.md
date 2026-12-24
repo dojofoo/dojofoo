@@ -1,5 +1,13 @@
 # @dojofoo/ui
 
+## 0.2.9
+
+### Patch Changes
+
+- Updated dependencies [b075b26]
+- Updated dependencies [318f0cc]
+  - @dojofoo/uix@0.2.8
+
 ## 0.2.8
 
 ### Patch Changes

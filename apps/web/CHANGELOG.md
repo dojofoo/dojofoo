@@ -1,5 +1,16 @@
 # @dojofoo/web
 
+## 0.1.2
+
+### Patch Changes
+
+- b075b26: Add explicit Article metadata and Git-backed, machine-readable update dates to documentation and authoring pages, with matching visible dates.
+- 318f0cc: Show the VibeKing rank badge with matching light and dark variants, keeping its background and outline hidden in dark mode.
+- Updated dependencies [b075b26]
+- Updated dependencies [318f0cc]
+  - @dojofoo/uix@0.2.8
+  - @dojofoo/ui@0.2.9
+
 ## 0.1.1
 
 ### Patch Changes
