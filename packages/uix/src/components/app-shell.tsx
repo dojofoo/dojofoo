@@ -1,6 +1,6 @@
 import { Icon } from "./icon";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ReactElement, type ReactNode, type CSSProperties } from "react";
-import { LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { Tooltip } from "radix-ui";
 import { spring } from "../lib/springs";
 import { fadeViewTransition, paneViewTransition } from "../lib/view-transition";
@@ -34,6 +34,7 @@ import {
   Logout01Icon,
   Megaphone01Icon,
   DoneIcon,
+  RevisitIcon,
   LockedIcon,
 } from "../lib/icons";
 import { FilterMenu, type FilterGroup, type FilterValue } from "./filter-menu";
@@ -61,10 +62,13 @@ export type ShellEntry = {
   icon?: IconGlyph;
   /** Short text in the icon's place, e.g. a lesson's number */
   marker?: string;
+  /** Allow long curriculum titles to wrap while preserving their full accessible name. */
+  lines?: 2;
   count?: number;
   /** Progress, shown at the row's end: done (a check in the brand's color), active (in progress, a ring) or locked
       (a locked folder – the row can't be opened) */
-  state?: "done" | "active" | "locked";
+  state?: "done" | "active" | "locked" | "revisit";
+  palette?: { color: string; foreground: string };
   /** Says why, in the row's tooltip and to screen readers – e.g. what unlocks it */
   note?: string;
   children?: ShellEntry[];
@@ -79,7 +83,7 @@ export type ShellEntry = {
 };
 /** A block of rows, with an optional heading. Rows in one `layout` share a highlight that glides between them, so two
     sections with layouts of their own each keep one lit – a chapter and its lesson, say */
-export type ShellSection = { id: string; heading?: string; actions?: ReactNode; items: ShellEntry[]; layout?: string; empty?: string; /** Above the heading, e.g. the course card above its chapters */ before?: ReactNode };
+export type ShellSection = { id: string; heading?: string; actions?: ReactNode; items: ShellEntry[]; layout?: string; empty?: string; /** A changed identity uses the native menu transition for this section only. */ transitionKey?: string; /** Above the heading, e.g. the course card above its chapters */ before?: ReactNode };
 
 export const defaultNav: ShellNavItem[] = [
   { label: "New chat", icon: PencilEdit02Icon },
@@ -126,6 +130,8 @@ const cheer = (pct: number) => (pct >= 100 ? "All done!" : pct >= 60 ? "Almost t
 
 export type AppShellProps = {
   children: ReactNode;
+  /** Full-height workspaces own their scrolling panes. */
+  scrollMain?: boolean;
   /** Label of the menu item or project that is open */
   active?: string | string[];
   /** Called with the label of a menu item or project when it is clicked */
@@ -228,7 +234,7 @@ type ShellRowProps = {
 };
 
 /** One sidebar row: icon, label, count (a dot in the rail), a chevron for groups, and the highlight when it is lit */
-const stateText = { done: "done", active: "in progress", locked: "locked" } as const;
+const stateText = { done: "done", active: "in progress", locked: "locked", revisit: "Sensei suggests revisiting" } as const;
 
 function ShellRow({ entry, nested, current, lit, layoutId, rail, reduce, expanded, turned, controls, onClick, onLinkActivate }: ShellRowProps) {
   const locked = Boolean(entry.disabled) || (entry.state === "locked" && !entry.preview);
@@ -239,8 +245,11 @@ function ShellRow({ entry, nested, current, lit, layoutId, rail, reduce, expande
       <Control
         type={link ? undefined : "button"}
         href={link ? entry.href : undefined}
-        className="ui-as-side__item rounded-lg"
-        style={entry.actions ? { paddingRight: 44 } : undefined}
+        className={`ui-as-side__item rounded-lg ${entry.lines === 2 ? "h-auto! min-h-8 items-start! py-2!" : ""}`}
+        style={{ ...(entry.actions && { paddingRight: 44 }), ...(entry.palette && {
+          backgroundColor: entry.palette.color, color: entry.palette.foreground,
+          "--ink-strong": entry.palette.foreground, "--muted": entry.palette.foreground,
+        }) } as CSSProperties}
         data-nested={nested || undefined}
         data-lit={lit || undefined}
         data-state={entry.state}
@@ -254,9 +263,9 @@ function ShellRow({ entry, nested, current, lit, layoutId, rail, reduce, expande
         {...(link ? { onNavigate: onClick } : {})}
         onClick={locked ? undefined : event => { if (link) { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onLinkActivate?.(); } else onClick(); }}
       >
-        {lit && <motion.span layoutId={layoutId} className="ui-as-side__lit rounded-[inherit]" transition={reduce ? { duration: 0 } : spring.moderate} />}
+        {lit && !entry.palette && <motion.span layoutId={layoutId} className="ui-as-side__lit rounded-[inherit]" transition={reduce ? { duration: 0 } : spring.moderate} />}
         {entry.marker ? <span className="ui-as-side__marker" aria-hidden="true">{entry.marker}</span> : entry.icon ? <Icon icon={entry.icon} size={16} /> : null}
-        <span className="ui-as-side__text">{entry.label}</span>
+        <span className={entry.lines === 2 ? "ui-as-side__text line-clamp-2 whitespace-normal! leading-4" : "ui-as-side__text"}>{entry.label}</span>
         {entry.count !== undefined && (
           <>
             <span className="ui-as-side__count">{entry.count}</span>
@@ -270,8 +279,9 @@ function ShellRow({ entry, nested, current, lit, layoutId, rail, reduce, expande
         )}
         {entry.status}
         {entry.state && (
-          <span className="ui-as-side__state" data-state={entry.state}>
-            {entry.state === "done" ? <Icon icon={DoneIcon} size={14} /> : entry.state === "locked" ? <Icon icon={LockedIcon} size={14} /> : <i />}
+          <span className={entry.lines === 2 ? "ui-as-side__state h-4 self-start" : "ui-as-side__state"} data-state={entry.state}>
+            {entry.state === "revisit" ? <span className="text-(--text)"><Icon icon={RevisitIcon} size={15} /></span> :
+              entry.state === "done" ? <Icon icon={DoneIcon} size={14} /> : entry.state === "locked" ? <Icon icon={LockedIcon} size={14} /> : <i />}
             <span className="sr-only">({stateText[entry.state]}{entry.note ? ` – ${entry.note}` : ""})</span>
           </span>
         )}
@@ -295,6 +305,7 @@ export const useShellNarrow = () => useContext(ShellNarrow);
 
 export function AppShell({
   children,
+  scrollMain = true,
   active,
   onNavigate,
   navigationTransition = true,
@@ -580,7 +591,9 @@ export function AppShell({
               </div>;
             };
             return (
-              <div key={section.id} className="ui-as-side__group" role={section.heading ? "group" : undefined} aria-labelledby={section.heading ? headingId : undefined}>
+              <div key={`${section.id}:${section.transitionKey ?? ""}`} className={section.transitionKey ? "ui-as-side__group [:root:active-view-transition-type(ui-navigation)_&]:[view-transition-name:var(--ui-section-name)] [view-transition-class:ui-left_ui-menu]" : "ui-as-side__group"}
+                style={section.transitionKey ? { "--ui-section-name": `ui-section-${section.transitionKey.replace(/[^\w-]/g, "-")}` } as CSSProperties : undefined}
+                role={section.heading ? "group" : undefined} aria-labelledby={section.heading ? headingId : undefined}>
                 {section.before && <div className="ui-as-side__before" hidden={rail}>{section.before}</div>}
                 {section.heading && (
                   <span className="ui-as-side__label">
@@ -589,7 +602,15 @@ export function AppShell({
                   </span>
                 )}
                 {section.items.length === 0 && section.empty && <span className="ui-as-side__empty">{section.empty}</span>}
-                {section.items.map(entry => renderEntry(entry))}
+                <AnimatePresence initial={false}>
+                  {section.items.map(entry => entry.palette && !reduce
+                    ? <motion.div key={entry.id} className="overflow-hidden"
+                        initial={{ height: 0, opacity: 0, y: -4 }} animate={{ height: "auto", opacity: 1, y: 0 }}
+                        exit={{ height: 0, opacity: 0, y: -4 }} transition={spring.moderate}>
+                        {renderEntry(entry)}
+                      </motion.div>
+                    : renderEntry(entry))}
+                </AnimatePresence>
                 {/* A screen's own sidebar content follows the main menu; the rail has no room for it */}
                 {index === 0 && sidebar && !navigation && <div className="ui-as-side__custom" hidden={rail}>{sidebar}</div>}
               </div>
@@ -692,7 +713,7 @@ export function AppShell({
         </div>}
       </aside>;
   const mainPane = <main className="ui-as-main" inert={!accountOpen && Boolean(aside) && narrow && asideOpen}>
-    <div className="ui-as-main__scroll scroll-fade" inert={accountOpen} aria-hidden={accountOpen || undefined}>
+    <div className={scrollMain ? "ui-as-main__scroll scroll-fade" : "ui-as-main__scroll overflow-clip!"} inert={accountOpen} aria-hidden={accountOpen || undefined}>
       <ShellNarrow.Provider value={narrow}>{children}</ShellNarrow.Provider>
     </div>
     {account && <div className="ui-as-main__scroll ui-as-account-page scroll-fade"><account.Page key={account.tab} defaultTab={account.tab} workspace={workspace} userName={user.name} onClose={closeAccount} /></div>}

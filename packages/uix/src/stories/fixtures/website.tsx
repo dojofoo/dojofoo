@@ -80,7 +80,7 @@ export function Website({ start = "landing", courseId = "effect-ts", docPath = "
   };
   const links = useMemo<SiteLinks>(() => ({
     footerControls: <ThemeToggle mode={themeMode} resolvedMode={resolvedMode} onModeChange={changeThemeMode} />,
-    sectionHref: section => ({ home: "/", courses: "/dojos", docs: "/docs", help: "/docs" })[section],
+    sectionHref: section => ({ home: "/", courses: "/courses", docs: "/docs", help: "/docs" })[section],
     navigate: (section) => {
       if (section === "help" || section === "docs") { void openDoc("/docs"); return; }
       request.current++;

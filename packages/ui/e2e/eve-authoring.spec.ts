@@ -135,6 +135,12 @@ test("the Pages evaluation view keeps real findings and the unsaved editor model
   await editor.focus();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.insertText("\nUnsaved guidance");
+  if (process.env.VITE_DOJO_EVALS !== "true") {
+    await expect(page.getByRole("button", { name: /evals|evaluation results|evaluate lesson/i })).toHaveCount(0);
+    await expect(page.locator(".monaco-editor .view-lines")).toContainText("Unsaved guidance");
+    expect(writes).toEqual([]);
+    return;
+  }
   await page.getByRole("button", { name: "Evaluation results", exact: true }).click();
   await expect(page.getByRole("region", { name: "Evals", exact: true })).toBeVisible({ timeout: 5000 });
   const result = page.getByRole("region", { name: "Teaching evaluation report", exact: true });
@@ -289,6 +295,13 @@ test("report loading errors stay with their lesson and clear after watcher recov
   };
   await selectLesson("first");
   const alert = page.getByRole("alert").filter({ hasText: "Could not load this lesson" });
+  if (process.env.VITE_DOJO_EVALS !== "true") {
+    changed();
+    await selectLesson("second");
+    await expect(alert).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Evaluate lesson", exact: true })).toHaveCount(0);
+    return;
+  }
   await expect(alert).toBeVisible();
   await selectLesson("second");
   await expect(alert).toHaveCount(0);
@@ -339,6 +352,11 @@ test("a late evaluation cannot replace another lesson's report", async ({ page }
     await item.getByRole("treeitem", { name: "SENSEI.md", exact: true }).click();
   };
   await selectLesson("first");
+  if (process.env.VITE_DOJO_EVALS !== "true") {
+    await selectLesson("second");
+    await expect(page.getByRole("button", { name: /evaluation results|evaluate lesson/i })).toHaveCount(0);
+    return;
+  }
   await page.getByRole("button", { name: "Evaluate lesson", exact: true }).click();
   await started.promise;
   await selectLesson("second");

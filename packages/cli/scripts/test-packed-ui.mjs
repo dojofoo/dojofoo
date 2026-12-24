@@ -143,14 +143,14 @@ try {
   const workspaces = await (await fetch(`${base}/api/control/workspaces`)).json();
   const workspace = workspaces.find(item => item.path === realpathSync(projectRoot));
   if (!workspace) throw new Error("The packed CLI did not register its workspace.");
-  for (const courseId of ["create-your-own-dojo", "how-to-run-a-dojo"]) {
+  for (const courseId of ["create-your-own-dojo", "how-to-use-dojofoo"]) {
     const installed = await fetch(`${base}/api/control/starters/${courseId}/install`, {
       method: "POST", headers: { "content-type": "application/json" }, body: "{}",
     });
     if (installed.status !== 201) throw new Error(`Packed starter installation failed (${installed.status}): ${await installed.text()}`);
     const resource = `${base}/api/workspaces/${workspace.id}/courses/${courseId}/interactive`;
     const material = await (await fetch(resource)).json();
-    if (material.dojo !== courseId || material.current?.type !== "present") throw new Error(`Packed ${courseId} has no first learning material.`);
+    if (material.dojo !== courseId || !(material.current?.type === "present" || material.structure?.current.kind === "course")) throw new Error(`Packed ${courseId} has no first learning material.`);
     if (material.deck) {
       const deck = await fetch(`${resource}/asset?path=${encodeURIComponent(material.deck)}`);
       const html = await deck.text();

@@ -27,8 +27,32 @@ function interaction(answers: string[] = [], signal?: AbortSignal) {
   return { value, shown, asked };
 }
 
-it.each(["claude", "cursor", "grok", "fx"] as const)("offers no sign-in for %s, whose own CLI keeps its login", agent => {
+it.each(["cursor", "grok", "fx"] as const)("offers no sign-in for %s, whose own CLI keeps its login", agent => {
   expect(agentAccess(agent)).toBeUndefined();
+});
+
+it("checks Claude Code again after browser sign-in and exposes only its sign-in link", async () => {
+  const home = await folder();
+  await writeFile(join(home, "claude"), `#!${process.execPath}
+    const fs = require("node:fs");
+    const command = process.argv.slice(2).join(" ");
+    if (command === "auth status --json") {
+      const loggedIn = fs.existsSync("signed-in");
+      console.log(JSON.stringify({ loggedIn, email: "private@example.test" }));
+      process.exitCode = loggedIn ? 0 : 1;
+    } else if (command === "auth login") {
+      console.log("https://other.invalid/oauth/authorize?code=private");
+      console.log("Open https://claude.ai/oauth/authorize?state=test");
+      fs.writeFileSync("signed-in", "");
+    } else process.exitCode = 2;
+  `, { mode: 0o700 });
+  const access = agentAccess("claude", { HOME: home, PATH: home })!;
+  const providers = () => access.providers(AbortSignal.timeout(5_000));
+  expect(await providers()).toMatchObject([{ id: "anthropic", status: { configured: false } }]);
+  const { value, shown } = interaction();
+  await access.login("anthropic", "oauth", value);
+  expect(shown.filter(event => event.type === "auth_url")).toEqual([{ type: "auth_url", url: "https://claude.ai/oauth/authorize?state=test" }]);
+  expect((await providers())[0]?.status).toEqual({ configured: true });
 });
 
 describe("Pi's sign-in", () => {

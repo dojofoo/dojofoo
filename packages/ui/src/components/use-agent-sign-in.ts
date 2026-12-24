@@ -24,36 +24,46 @@ export function useAgentSignIn(workspaceId: string, agent: string, onSignedIn: (
   // The provider whose login lapsed, when the sign-in opened from its model
   const [provider, setProvider] = useState<string>();
   const [login, setLogin] = useState<LoginState>();
-  const [revision, setRevision] = useState(0);
   const signedIn = useRef(onSignedIn);
   signedIn.current = onSignedIn;
 
+  const check = async (signal?: AbortSignal) => {
+    const response = await fetch(agentApi(workspaceId, `/agents/${encodeURIComponent(agent)}/providers?per_page=500`), { signal, cache: "no-store" });
+    if (!response.ok) throw await chatApiError(response);
+    const { data } = await response.json() as { data: AccessProvider[] };
+    if (!signal?.aborted) { setProviders(data); setError(undefined); }
+    return data.some(item => item.status.configured);
+  };
   useEffect(() => {
     const controller = new AbortController();
-    setError(undefined);
-    void fetch(agentApi(workspaceId, `/agents/${encodeURIComponent(agent)}/providers?per_page=500`), { signal: controller.signal })
-      .then(async response => {
-        if (!response.ok) throw await chatApiError(response);
-        return (await response.json() as { data: AccessProvider[] }).data;
-      })
-      .then(setProviders, cause => { if (!controller.signal.aborted) { setProviders([]); setError(message(cause)); } });
+    void check(controller.signal).catch(cause => {
+      if (!controller.signal.aborted) { setProviders([]); setError(message(cause)); }
+    });
     return () => controller.abort();
-  }, [workspaceId, agent, revision]);
+  }, [workspaceId, agent]);
 
   const running = login?.status === "running" ? login.id : undefined;
   useEffect(() => {
     if (!running) return;
-    const timer = setInterval(() => {
-      void call<LoginState>(agentApi(workspaceId, `/logins/${encodeURIComponent(running)}`)).then(next => {
-        setLogin(next);
-        if (next.status === "succeeded") {
-          setRevision(value => value + 1);
-          signedIn.current();
-        }
-      }, cause => setLogin(current => current && { ...current, status: "failed", error: message(cause) }));
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void call<LoginState>(agentApi(workspaceId, `/logins/${encodeURIComponent(running)}`), { signal: controller.signal }).then(next => {
+        if (!controller.signal.aborted) setLogin(next);
+      }, cause => {
+        if (!controller.signal.aborted) setLogin(current => current && { ...current, status: "failed", error: message(cause) });
+      });
     }, 1000);
-    return () => clearInterval(timer);
-  }, [workspaceId, running]);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [workspaceId, running, login]);
+
+  // A fast login can already be complete on POST or when answering a prompt.
+  const completed = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (login?.status !== "succeeded" || completed.current === login.id) return;
+    completed.current = login.id;
+    signedIn.current();
+    void check().catch(cause => setError(message(cause)));
+  }, [login]);
 
   const send = (path: string, init: RequestInit) => call<LoginState>(agentApi(workspaceId, path), init).then(setLogin,
     cause => setLogin(current => ({ ...(current ?? { id: "", agent: agent as LoginState["agent"], provider: "", type: "oauth", events: [] }),
@@ -65,7 +75,12 @@ export function useAgentSignIn(workspaceId: string, agent: string, onSignedIn: (
     available: Boolean(providers?.length),
     /** Signed in to none of its providers */
     needed: Boolean(providers?.length) && !providers!.some(provider => provider.status.configured),
-    show: (lapsed?: string) => { setProvider(lapsed); setOpen(true); },
+    check,
+    show: (lapsed?: string) => {
+      if (!running) setLogin(undefined);
+      setProvider(lapsed);
+      setOpen(true);
+    },
     dialog: {
       open, onOpenChange: setOpen, ...(provider ? { provider } : {}), providers: providers ?? [], loading: providers === undefined, ...(error ? { error } : {}),
       ...(login ? { login } : {}),

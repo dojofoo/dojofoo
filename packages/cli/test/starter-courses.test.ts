@@ -5,8 +5,9 @@ import { resolve } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { add } from "../src/commands/add";
 import { dojoDir, readCourseManifest } from "@dojofoo/config";
-import { advanceInteractiveLesson, answerInteractiveQuestion, getInteractiveLesson } from "../../ui/src/server/interactive/service";
+import { advanceInteractiveLesson, answerInteractiveQuestion, completeSlideChapter, getInteractiveLesson, selectInteractiveMaterial } from "../../ui/src/server/interactive/service";
 import { compileTeachingDocument } from "../../ui/src/server/teaching-markdown";
+import { sectionRun } from "../../ui/src/server/interactive/section-service";
 
 const sources = resolve(import.meta.dirname, "../../../courses");
 const temporary: string[] = [];
@@ -25,9 +26,31 @@ function digest(directory: string): string {
   return hash.digest("hex");
 }
 
+it("installs the structured documentation starter with separate introductions and durable lesson completion", async () => {
+  const source = resolve(sources, "how-to-use-dojofoo");
+  const original = digest(source);
+  const root = mkdtempSync(resolve(tmpdir(), "dojo-structured-starter-")); temporary.push(root);
+  vi.stubEnv("DOJOFOO_HOME", resolve(root, "state"));
+  await add(root, [source, "--master"]);
+  const first = getInteractiveLesson(root, "how-to-use-dojofoo");
+  expect(first).toMatchObject({ format: "mdx-course", complete: false, structure: { current: { kind: "course" } } });
+  const run = sectionRun(root, "how-to-use-dojofoo")!;
+  for (const chapter of run.course.children) {
+    await run.select(chapter.id);
+    expect(getInteractiveLesson(root, "how-to-use-dojofoo").structure?.current.kind).toBe("chapter");
+    for (const lesson of chapter.children) {
+      await run.activate(lesson.children.at(-1)!.id);
+      await run.request("lesson.finish", "learner");
+    }
+  }
+  expect(getInteractiveLesson(root, "how-to-use-dojofoo").complete).toBe(true);
+  expect(sectionRun(root, "how-to-use-dojofoo")!.read().completed).toContain(run.course.id);
+  expect(digest(source)).toBe(original);
+});
+
 for (const [id, title] of [
   ["create-your-own-dojo", "Create your own dojo"],
-  ["how-to-run-a-dojo", "How to run a dojo"],
+  ["how-to-run-a-dojo", "How to use dojofoo"],
 ] as const) it(`${title} installs as an independent editable draft and preserves interactive progress`, async () => {
   const source = resolve(sources, id);
   expect(existsSync(resolve(source, "dojo.yaml"))).toBe(true);
@@ -69,10 +92,18 @@ for (const [id, title] of [
       expect(answerInteractiveQuestion(root, "deliberately incorrect", id!).response?.correct).toBe(false);
       expect(answerInteractiveQuestion(root, current.answers[0]!, id!).response?.correct).toBe(true);
     }
-    step = advanceInteractiveLesson(root, id!);
+    if (step.format === "mdx-slides" && step.step === step.totalSteps - 1) {
+      step = completeSlideChapter(root, step.lessonId, id!);
+      if (!step.complete) {
+        const next = step.lessons.find(item => item.state !== "done" && item.state !== "locked");
+        expect(next).toBeDefined();
+        step = selectInteractiveMaterial(root, { lessonId: next!.id }, id!);
+      }
+    } else step = advanceInteractiveLesson(root, id!);
     expect(getInteractiveLesson(root, id!).step).toBe(step.step);
   }
-  expect(questions).toBeGreaterThan(0);
+  if (first.format === "mdx-slides") expect(questions).toBe(0);
+  else expect(questions).toBeGreaterThan(0);
   expect(stepIds.size).toBeGreaterThanOrEqual(6);
   const reopened = resolve(root, "../", `${root.split("/").at(-1)}-reopened`);
   temporary.push(reopened);

@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, readdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { judgeMaterial, requireJudgeResults, type Panel } from "./judges";
-import { materialHash, readLessonMaterial } from "./material";
+import { judgeMaterial, panelPassed, type Panel } from "./judges";
+import { lessonScopeHash, materialHash, readLessonMaterial } from "./material";
+import { materialRubricVersion } from "./prompts";
 import { teachingJudgePrompt, teachingRubricVersion } from "./teaching-rubric";
 import { TeachingFailure } from "./failure";
 import { decidePanel, type PanelDecision } from "./panel";
@@ -11,6 +12,9 @@ export type EvaluationReport = {
   version: 1;
   directory: string;
   materialHash: string;
+  lessonScopeHash?: string;
+  rubrics?: { material: string; teaching: string };
+  runtime?: { agent: string; model?: string };
   teachingPolicyHash?: string;
   lessonIds: string[];
   priorLessons?: "seed-completion" | "teach";
@@ -117,11 +121,12 @@ export async function readTeachingEvidence(directory: string, lessonIds?: string
 /** One bounded attempt. Revisions create new attempts; old failures stay intact.
  * The trial callback invokes the isolated production worker, not another teacher.
  */
-export async function evaluateAuthoredCourse({ root, lessonIds, signal, trial, teachingPolicy, priorLessons = "seed-completion", judge = judgeMaterial }: {
+export async function evaluateAuthoredCourse({ root, lessonIds, signal, trial, teachingPolicy, runtime, priorLessons = "seed-completion", judge = judgeMaterial }: {
   root: string;
   lessonIds: string[];
   signal: AbortSignal;
   teachingPolicy?: string;
+  runtime?: EvaluationReport["runtime"];
   priorLessons?: "seed-completion" | "teach";
   trial(signal: AbortSignal): Promise<string>;
   judge?: typeof judgeMaterial;
@@ -135,6 +140,9 @@ export async function evaluateAuthoredCourse({ root, lessonIds, signal, trial, t
   const directory = await mkdtemp(join(root, ".dojo/evaluations/run-"));
   const report: EvaluationReport = {
     version: 1, directory, lessonIds, priorLessons, materialHash: materialHash(files),
+    lessonScopeHash: lessonScopeHash(files, lessonIds),
+    rubrics: { material: materialRubricVersion, teaching: teachingRubricVersion },
+    ...(runtime ? { runtime } : {}),
     status: "running", stage: "material", startedAt: new Date().toISOString(),
   };
   if (teachingPolicy !== undefined) {
@@ -170,12 +178,14 @@ export async function evaluateAuthoredCourse({ root, lessonIds, signal, trial, t
           : "Evaluate the teaching lesson and shared course guidance. Earlier lessons are seeded completion context, not observed learning. This result does not certify those earlier lessons.",
       }),
     };
-    report.material = requireJudgeResults(await abortableStage(signal, () => judge(materialEvidence, signal)));
+    const material = await abortableStage(signal, () => judge(materialEvidence, signal));
+    const materialPassed = panelPassed(material);
+    report.material = material;
     await unchanged();
     report.decisions = { material: decidePanel(report.material) };
     // Consensus explains disagreement; it is not the acceptance gate. Do not
     // spend a teaching trial until both independent material reviews pass.
-    if (!report.material.every(({ verdict }) => verdict.overall === "pass")) {
+    if (!materialPassed) {
       report.status = "material-failed";
       return report;
     }
@@ -187,10 +197,12 @@ export async function evaluateAuthoredCourse({ root, lessonIds, signal, trial, t
     report.stage = "teaching";
     await writeFile(join(directory, "teaching-evidence.json"), JSON.stringify(evidence, null, 2));
     await persist();
-    report.teaching = requireJudgeResults(await abortableStage(signal, () => judge(evidence, signal, teachingJudgePrompt)));
+    const teaching = await abortableStage(signal, () => judge(evidence, signal, teachingJudgePrompt));
+    const teachingPassed = panelPassed(teaching);
+    report.teaching = teaching;
     await unchanged();
     report.decisions.teaching = decidePanel(report.teaching);
-    report.status = report.teaching.every(({ verdict }) => verdict.overall === "pass") ? "passed" : "teaching-failed";
+    report.status = teachingPassed ? "passed" : "teaching-failed";
   } catch (error) {
     if (error instanceof TeachingFailure) report.status = "teaching-failed";
     else if (report.status !== "stale") report.status = "infrastructure-failed";

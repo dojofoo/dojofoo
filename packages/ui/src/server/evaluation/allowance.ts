@@ -1,10 +1,25 @@
 import { createHash } from "node:crypto";
-import { access, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import type { EvaluationReceipt, EvaluationReport } from "@dojofoo/agents/evaluation/run";
 
 const statuses = ["passed", "material-failed", "teaching-failed", "infrastructure-failed", "stale"];
+const attempts = ["1", "2", "3"];
+const hash = (text: string) => createHash("sha256").update(text).digest("hex");
+const allowanceDirectory = (root: string, lessonIds: string[]) =>
+  join(root, ".dojo", "evaluation-allowances", hash(JSON.stringify([...lessonIds].sort())));
+
+/** Count reserved slots, including interrupted calls. Viewing a draft must never reserve one. */
+export async function remainingAttempts(root: string, lessonIds: string[]): Promise<number> {
+  try {
+    const entries = await readdir(allowanceDirectory(root, lessonIds));
+    return attempts.filter(slot => !entries.includes(slot)).length;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return attempts.length;
+    throw error;
+  }
+}
 function completedReport(value: unknown): EvaluationReport {
   const report = value as EvaluationReport | null;
   if (report?.version !== 1 || !report.completedAt || !statuses.includes(report.status)) throw new Error("The saved evaluation has no completed report");
@@ -19,8 +34,7 @@ export async function withAllowance(root: string, lessonIds: string[], callId: s
   run: (signal: AbortSignal) => Promise<EvaluationReport>, signal: AbortSignal): Promise<EvaluationReceipt> {
   // Loaded as the evaluation's other authoring modules are, so the refusal is the class the routes recognise
   const { EvaluationRefused } = createRequire(import.meta.url)("@dojofoo/agents/evaluation/failure") as typeof import("@dojofoo/agents/evaluation/failure");
-  const hash = (text: string) => createHash("sha256").update(text).digest("hex");
-  const directory = join(root, ".dojo", "evaluation-allowances", hash(JSON.stringify([...lessonIds].sort())));
+  const directory = allowanceDirectory(root, lessonIds);
   await mkdir(directory, { recursive: true });
   const receipt = join(directory, `${hash(callId)}.json`);
   // Claim the call before reserving an attempt: duplicate deliveries of the
@@ -43,8 +57,8 @@ export async function withAllowance(root: string, lessonIds: string[], callId: s
     return replay();
   }
   let attempt = 0;
-  for (let index = 1; index <= 3; index++) {
-    try { await mkdir(join(directory, String(index))); attempt = index; break; }
+  for (const slot of attempts) {
+    try { await mkdir(join(directory, slot)); attempt = Number(slot); break; }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error; }
   }
   if (!attempt) {
@@ -65,10 +79,10 @@ export async function withAllowance(root: string, lessonIds: string[], callId: s
       version: 1, directory: "", materialHash: "", lessonIds, status: "infrastructure-failed", stage: "material",
       startedAt: now, completedAt: now, error: error instanceof Error ? error.message : String(error),
     };
-    await persist({ attempt, remaining: 3 - attempt, report });
+    await persist({ attempt, remaining: attempts.length - attempt, report });
     if (signal.aborted) throw error;
   }
-  const result = { attempt, remaining: 3 - attempt, report };
+  const result = { attempt, remaining: attempts.length - attempt, report };
   await persist(result);
   return result;
 }

@@ -147,6 +147,16 @@ obvious.
 
 ## Interactive lessons
 
+The bounded implementation is documented in [MDX course windows, actions, and a working
+documentation course](.prd/0312-course-mdx-actions.md). It establishes filesystem
+discovery with course/chapter/lesson `index.mdx` entrypoints, native activity
+windows and navigation outlets, and render-triggered hooks whose successful
+results persist across reloads. Authored grants let Sensei invoke the same
+validated actions as learner controls. Prove this in the How to use dojofoo
+course and an isolated kata acceptance example before extracting reusable
+course-author components or Kyoshi authoring support. This replaces the earlier
+flattened, audience-based documentation course proposal.
+
 Interactive courses need an authored sequence format that can combine:
 
 - Explanatory slides and progressive disclosure.

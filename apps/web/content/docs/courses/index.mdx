@@ -1,0 +1,28 @@
+---
+title: Dojos
+description: Curated kata packs you install per language or framework. Each dojo ships exercises, the AI sensei prompts that grade them, and the rules that keep the agent in mentor mode.
+---
+
+## What's a dojo?
+
+A dojo is an installable training pack for a specific stack. It bundles:
+
+- **Katas** — small, ordered exercises that teach one idea each.
+- **Sensei prompts** — the system instructions that make your agent behave like a coach instead of an autocompleter.
+- **Tests** — the agent runs them so you don't have to remember to.
+- **Rules** — guardrails that keep the agent from solving the kata for you.
+
+```sh
+npx dojofoo add dojofoo/effect-ts    # install a dojo into the current repo
+npx dojofoo add dojofoo/pydantic     # multiple dojos coexist
+npx dojofoo                          # open the first lesson in your browser
+```
+
+Each dojo lives in a public repository under the [dojofoo organization](https://github.com/dojofoo), so you can inspect exactly what your agent is being told and courses can release independently from the platform.
+
+## Course guides
+
+- **[effect-ts](/docs/courses/effect-ts)** — hands-on practice with Effect-TS.
+- **[pydantic-agents](/docs/courses/pydantic-agents)** — building agentic tools with Pydantic AI.
+
+Browse published courses in the [marketplace](/courses). To write your own, see [Authoring](/authoring).

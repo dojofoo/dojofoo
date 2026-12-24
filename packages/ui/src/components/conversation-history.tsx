@@ -5,6 +5,7 @@ import { Icon, Popover } from "@dojofoo/uix/components/app-shell";
 import { Button as UIXButton } from "@dojofoo/uix/components/button";
 import { BubbleChatIcon } from "@dojofoo/uix/icons";
 import type { WorkspaceAgent } from "@/hooks/use-workspace-agent";
+import { earlierSessions } from "@/lib/chat-timeline";
 
 /** A conversation the learner or author picked: its agent, and whether it opens read-only (an ended Kyoshi one, D32) */
 export type HistoryPick = { id: string; agent: string; readOnly: boolean };
@@ -59,7 +60,7 @@ export function ConversationHistory({ workspaceId, persona, page, current, agent
 }) {
   const [open, setOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [records, setRecords] = useState<HistoryRecord[]>();
+  const [records, setRecords] = useState<SessionRecord[]>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -69,12 +70,20 @@ export function ConversationHistory({ workspaceId, persona, page, current, agent
     void fetch(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/sessions?${query}`, { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error(`The conversations could not be read (${response.status}).`);
-        return (await response.json() as { data: HistoryRecord[] }).data;
+        return (await response.json() as { data: SessionRecord[] }).data;
       })
       .then(data => { if (!controller.signal.aborted) setRecords(data); }, () => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
   }, [open, attempt, workspaceId, persona, page?.course, page?.lesson]);
-  const rows = (records ?? []).map(record => historyRow(record, persona, agents));
+  // Sensei shows linked history in the live thread. Keep its original title and one selectable row.
+  const included = new Set<string>();
+  const rows = (records ?? []).map(record => {
+    const earlier = persona === "sensei" && !record.replacedBy && !record.endedAt && !record.unavailable
+      ? earlierSessions(records ?? [], record) : [];
+    for (const item of earlier) included.add(item.id);
+    const first = earlier.find(item => item.firstMessage);
+    return historyRow(first ? { ...record, firstMessage: first.firstMessage } : record, persona, agents);
+  }).filter(row => !included.has(row.id));
   return <span className="ui-as-anchor">
     <button type="button" className="ui-as-icon-btn" aria-label="Conversations" aria-expanded={open} onClick={() => setOpen(value => !value)}>
       <Icon icon={BubbleChatIcon} size={15} />

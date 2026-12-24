@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { promisify } from "node:util";
 
 const execute = promisify(execFile);
-export const starterCourseIds = ["create-your-own-dojo", "how-to-run-a-dojo"] as const;
+export const starterCourseIds = ["create-your-own-dojo", "how-to-use-dojofoo"] as const;
 
 /** Installation belongs to the existing CLI, including duplicate and file policies. */
 export async function installStarter(root: string, courseId: string, agents: readonly string[] = []): Promise<void> {

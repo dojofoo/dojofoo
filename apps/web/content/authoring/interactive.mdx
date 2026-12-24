@@ -27,3 +27,88 @@ then shows its `explanation`. Each text field takes inline Markdown or the path 
 file in the course.
 
 Lesson text can use [the lesson content](/authoring/manifest#lesson-content) components.
+
+## Structured MDX course prototype
+
+The documentation course prototype uses one `index.mdx` for each course, chapter,
+and lesson. A chapter groups lessons; a slide is material inside a lesson.
+Directory structure supplies membership and frontmatter supplies stable `id`,
+`title`, and optional `order` and prerequisite IDs.
+
+A lesson composes its native material window and description:
+
+```mdx
+<Slides><Navigation /></Slides>
+
+<Description>Explain this lesson's goal.</Description>
+
+<Hook id="allow-navigation" action="agent.allow.slide.finish" />
+```
+
+`Slides` discovers adjacent `slides/` files. A slide can fill its window's controls:
+
+```mdx
+<Outlet.Navigation prev={<Button.Prev />} next={<Button.Finish />} />
+
+<Hook id="allow-finish" action="agent.allow.lesson.finish" />
+```
+
+Standalone hooks execute once on the section's first learning render and persist
+their results across reload. Permission grants allow Sensei to request an action;
+they do not perform completion themselves. General author tooling and Kyoshi
+support are deferred until this prototype passes acceptance.
+
+## Legacy slide chapters
+
+For a slide course without quizzes, `lessons` can point to a directory of chapter
+folders. Each folder contains `LESSON.mdx` and the referenced Markdown slide files:
+
+```mdx
+---
+title: Using a course
+requires: ../01-start
+---
+
+<Slides slides={["./01-open.md", "./02-summary.md"]} />
+```
+
+The shared component supplies Previous slide, Next slide and a Finish chapter
+button on the final slide. Only the explicit finish action saves completion.
+`requires` names prerequisite chapter paths; multiple chapters can require the
+same introduction without requiring one another.
+
+The current slide component accepts literal file paths and optional `finishLabel`
+text. It does not execute JavaScript expressions or course-specific progress
+scripts. Keep reference content in the slide files and optional teaching guidance
+separate. No agent connection is required to read or complete a slide chapter.
+
+### Optional introductions and sequential access
+
+Set `intro: true` in a section's `index.mdx` frontmatter to introduce it before
+its activity. To customize the unnumbered navigation label, use:
+
+```yaml
+intro:
+  title: Before you begin
+```
+
+Course and chapter intros appear first in their respective navigation lists.
+A lesson with an intro opens its introductory prose before its activity.
+Continue enters the activity without recording completion. Keep introductory
+prose outside the activity components; `Description` belongs to the activity.
+Omitting `intro` keeps the existing navigation.
+
+Chapters and lessons unlock in order after the previous section is completed.
+Completed sections remain readable. Additional `requires` prerequisites are
+checked as well; hiding a locked item is not the access check.
+
+### Teaching notes for introductions
+
+Put course-wide teaching rules in `DOJO.md`. To guide the welcome, add a
+`SENSEI.md` beside the course's `index.mdx`. Sensei receives those notes only
+on the course introduction. The same convention applies to chapter introductions.
+In a lesson folder, the notes apply to the introduction and the lesson itself.
+`SENSEI.mdx` takes precedence over `SENSEI.md` if both exist.
+
+Sensei receives the current navigation path and view on each turn. Opening an
+introduction in an existing conversation does not trigger a message.

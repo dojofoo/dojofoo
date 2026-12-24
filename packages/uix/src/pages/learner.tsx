@@ -212,7 +212,7 @@ function Journey({ start, slideSource, documentationUrl, settings }: { start: Le
       <AppShell {...shell} navigation={navigation} navigationKey="setup" active={[]} onNavigate={() => {}}>
         <AgentSetup step={setupStep} done={setupDone}
           // The top courses, as their cards
-          courses={[...library].sort((a, b) => b.rating - a.rating).slice(0, 4).map((item) => ({ id: item.id, title: item.title, color: colorOf(item), shader: item.shader, mark: markOf(item), author: item.author, rating: item.rating, lessons: item.lessons, hours: item.hours }))} onNext={next} onBack={() => fadeViewTransition(() => setSetupStep((n) => Math.max(n - 1, 0)))} onSkip={() => fadeViewTransition(() => setSetupStep((n) => Math.min(n + 1, setupSteps.length - 1)))}
+          courses={[...library].sort((a, b) => b.rating - a.rating).slice(0, 4).map((item) => ({ id: item.id, title: item.title, color: colorOf(item), shader: item.shader, mark: markOf(item), author: item.author, rating: item.rating, lessons: item.lessons, hours: item.hours }))} onNext={next} onBack={() => fadeViewTransition(() => setSetupStep((n) => Math.max(n - 1, 0)))}
           onFinish={(values) => fadeViewTransition(() => { setSetupDone(setupSteps.map((_, index) => index)); setInstalled(values.courses); setOnboarded(true); setView("courses"); })} />
       </AppShell>
     );

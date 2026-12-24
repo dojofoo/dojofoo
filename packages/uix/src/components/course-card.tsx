@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { CardDetails, CardFigure, CardKicker, CardMark, CardText, CardTitle, ColorCard, ColorCardButton, ColorCardTag, type CardShaderKind } from "./color-card";
+import { CardDetails, CardFigure, CardKicker, CardMark, CardText, CardTitle, ColorCard, ColorCardButton, ColorCardTag, type ColorCardProps } from "./color-card";
 import { CertificateSeal } from "./certificate-seal";
 import { cn } from "../lib/utils";
 
@@ -21,7 +21,7 @@ import { cn } from "../lib/utils";
  * CertificateCard is a certificate as a big, centered card that turns over: the badge at the top, what it certifies
  * from the middle line down, who earned it and when at the foot; the back its details and its hash.
  */
-export type CourseArtwork = { color?: string; /** OKLCH hue of the gradient */ hue: number; /** One to three letters */ glyph: string };
+export type CourseArtwork = { color?: string; foreground?: string; icon?: string; /** OKLCH hue of the gradient */ hue: number; /** One to three letters */ glyph: string };
 
 export type CourseInfo = {
   title: string;
@@ -30,8 +30,7 @@ export type CourseInfo = {
   author: string;
   /** Out of 5 */
   rating?: number;
-  /** What drifts over its card: the contour map (the default), the network or the waves */
-  shader?: CardShaderKind;
+  shader?: ColorCardProps["shader"];
   version: string;
   updated: string;
   language: string;
@@ -69,15 +68,19 @@ export function CourseArt({ art, size = 44, cover = false, className }: { art: C
 /** A course's color, for the cards drawn from one */
 export const courseColor = (art: CourseArtwork) => art.color ?? `oklch(0.58 0.2 ${art.hue})`;
 
+export function CourseMark({ art, fallback }: { art: CourseArtwork; fallback: ReactNode }) {
+  return <CardMark>{art.icon ? <img src={art.icon} alt="" className="size-8! rounded-lg" /> : fallback}</CardMark>;
+}
+
 export function CourseCard({ course, mark, enrolled, badge, className, showVersion = false, flip = true }: { course: Pick<CourseInfo, "title" | "art"> & Partial<Omit<CourseInfo, "title" | "art">>; /** In the author's name's place, e.g. our logo on our own courses */ mark?: ReactNode; /** A course you study: your version and progress */ enrolled?: CourseEnrollment; /** A format badge in place of the enrolled version label. */ badge?: ReactNode; className?: string; showVersion?: boolean; flip?: boolean }) {
   const outdated = enrolled?.version !== undefined && enrolled.latest !== undefined && enrolled.latest !== enrolled.version;
   return (<>
     <style href="ui-course-card" precedence="default">{css}</style>
-    <ColorCard size="big" flip={flip} color={courseColor(course.art)} shader={course.shader ?? "topography"} seed={course.repo ?? course.title} className={cn("ui-course", className)}
+    <ColorCard size="big" flip={flip} color={courseColor(course.art)} foreground={course.art.foreground} shader={course.shader ?? "topography"} seed={course.repo ?? course.title} className={cn("ui-course", className)}
       aria-label={enrolled ? `${course.title}, ${enrolled.progress}% done` : course.title}
       header={<>
-        {!enrolled ? <CardMark>{mark ?? course.author}</CardMark>
-          : badge ? <ColorCardTag className="ui-course__badge">{badge}</ColorCardTag> : outdated ? (
+        {!enrolled ? <CourseMark art={course.art} fallback={mark ?? course.author} />
+          : badge ? <ColorCardTag className={cn("ui-course__badge", course.art.foreground && "h-auto! bg-transparent! p-0!")}>{badge}</ColorCardTag> : outdated ? (
             // Over the card's turn-over button (and not pressing it), so it updates rather than turns
             <ColorCardButton disabled={enrolled.updating} title={`${enrolled.version} → ${enrolled.latest}`} aria-label={`Update ${course.title} to ${enrolled.latest}`}
               onPointerDown={(event) => event.stopPropagation()} onClick={enrolled.onUpdate}>{enrolled.updating ? "Updating…" : "Update"}</ColorCardButton>

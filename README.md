@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://dojo.foo/docs">Documentation</a> &middot; <a href="https://dojo.foo/dojos">Dojos</a> &middot; <a href="ROADMAP.md">Roadmap</a>
+  <a href="https://dojo.foo/docs">Documentation</a> &middot; <a href="https://dojo.foo/courses">Courses</a> &middot; <a href="ROADMAP.md">Roadmap</a>
 </p>
 
 ---

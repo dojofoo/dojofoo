@@ -12,6 +12,7 @@ import { resolveWorkspaceId } from "../control/workspace";
 import { readCourseManifest, readDojoRc, writeDojoRc } from "@dojofoo/config";
 import { requestOrigin } from "../request-origin";
 import { advanceInteractiveLesson, getInteractiveLesson } from "../interactive/service";
+import { withSlideRecording } from "../interactive/review";
 import { dropHeld, offerCheckReport } from "../agent-session/check-reports";
 import { readRecords } from "../agent-session/records";
 import { localAgentRuntime } from "../agent-api";
@@ -102,7 +103,7 @@ app.post("/:workspaceId/courses/:courseId/lessons/:lessonId/progressions", async
     if (readCourseManifest(root, courseId).mode === "interactive") {
       const current = getInteractiveLesson(root, courseId);
       if (current.current?.id !== lessonId) return c.json({ error: "This is not the current interactive step." }, 409);
-      return c.json(advanceInteractiveLesson(root, courseId));
+      return c.json(withSlideRecording(root, courseId, "navigate", () => advanceInteractiveLesson(root, courseId)));
     }
     // "Open next lesson" (D25's fallback) and Sensei's Move on share one step, for any course
     return c.json(await advanceLesson(root, courseId, lessonId));

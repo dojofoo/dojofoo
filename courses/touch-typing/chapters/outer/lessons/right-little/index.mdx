@@ -1,0 +1,39 @@
+---
+id: right-little
+title: Right little
+order: 4
+challenges:
+  pulse: "Single and double taps"
+  upper: "Upper reach"
+  high: "Repeat the upward reach"
+  home: "Start above home"
+  turn-1-0: "Upper row · find"
+  lower: "Lower reach"
+  low: "Repeat the downward reach"
+  land: "Start below home"
+  turn-2-0: "Bottom row · find"
+  recall: "Two familiar reaches"
+  reverse: "Reverse the order"
+  turn-1-1: "Upper row · reverse"
+  settle: "Return to home"
+  readout: "A picnic for two"
+---
+
+<MonkeyTypeView drill="finger" guide={true}
+  column="9"
+  readout="pack a picnic; pass the pie|a puppy naps; a pigeon peeks"
+  readoutDe="papa packt ein paket|paul plant eine pause"
+  readoutDvorak="a sleepy seal slips away|a lazy lizard loves puzzles"
+/>
+
+<Description>
+  Rest on the semicolon. Reach up to **P** or down to the slash.
+</Description>
+
+<Description when="course.layout" is="Dvorak">
+  Rest on **S**. Reach up to **L** or down to **Z**.
+</Description>
+
+<Description when="course.layout" is="QWERTZ (DE)">
+  Rest on **Ö**. Reach up to **P** or down to the hyphen.
+</Description>

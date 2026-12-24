@@ -1,3 +1,5 @@
+import { publishedCourses } from "../../../../courses/catalog";
+
 export interface CourseListing {
   id: string;
   slug: string;
@@ -61,7 +63,17 @@ async function getJson<T>(path: string, origin?: string): Promise<T> {
 
 export async function getMarketplaceCourses(origin?: string): Promise<MarketplaceCourse[]> {
   const response = await getJson<{ data: MarketplaceCourse[] }>("/api/v1/marketplace", origin);
-  return response.data;
+  const courses = new Map(response.data.map(course => [course.id, course]));
+  for (const course of publishedCourses) {
+    const live = courses.get(course.id);
+    courses.set(course.id, {
+      ...course,
+      installs: live?.installs ?? 0,
+      trendingRank: live?.trendingRank ?? courses.size,
+      metrics: live?.metrics ?? { installs: 0, started: 0, progressing: 0, finished: 0, completionRate: 0, kataProgress: [], weeklyActivity: [] },
+    });
+  }
+  return [...courses.values()];
 }
 
 export async function searchMarketplaceCourses(query: string): Promise<CourseListing[]> {

@@ -2,7 +2,7 @@ import { useEveAgent } from "@dojofoo/harness/react";
 import { activeTurn, eveChatMessages, openInteractions } from "@dojofoo/harness/messages";
 import { conversationOf } from "@dojofoo/harness/client";
 import { useQuery } from "@tanstack/react-query";
-import { conversationQuery, type PreloadedConversation } from "@/lib/learn-queries";
+import { conversationQuery, earlierMessagesQuery, type PreloadedConversation } from "@/lib/learn-queries";
 import type { SendTurnOptions } from "@dojofoo/harness/client";
 import type { Persona } from "@dojofoo/harness/api";
 import { agentRow, isAgentId } from "@dojofoo/protocol";
@@ -22,7 +22,7 @@ import { useViewTransitionSettled } from "@dojofoo/uix/lib/view-transition";
 import { AgentSignIn } from "@dojofoo/uix/components/agent-sign-in";
 import { useAgentSignIn } from "./use-agent-sign-in";
 
-type Session = { id: string; agent: string; model?: string; effort?: string };
+type Session = { id: string; agent: string; model?: string; effort?: string; courseId?: string; lessonId?: string };
 /** An open conversation; a read-only one (an ended Kyoshi pick, D32) takes no input */
 type Opened = Session & { readOnly?: boolean };
 type Agent = { id: string; selected: boolean };
@@ -76,7 +76,8 @@ function load(state: Load, event: LoadEvent): Load {
 
 /** Every persona uses the same conversation, uploads and session lifecycle, and gets its conversation from POST /sessions/default:
  *  a Sensei page passes `page`, a draft's page (Kyoshi) none. */
-export function AgentChat({ workspaceId, persona, sessionId, readOnly = false, onSessionDropped, onOpened, onContinued, onSwitchRequest, embedded, clientContext, agents, onAgentChange, agentChanging, page, controls, hostEvents, fragments, onHighlight }: {
+export function AgentChat({ workspaceId, persona, sessionId, readOnly = false, onSessionDropped, onOpened, onContinued, onSwitchRequest, embedded, clientContext, agents, onAgentChange, agentChanging, page, controls, hostEvents, fragments, onHighlight, aboveComposer }: {
+  aboveComposer?: ReactNode;
   embedded?: boolean;
   /** The workspace's agent menu (useWorkspaceAgent) */
   agents?: ComposerAgent[];
@@ -174,7 +175,10 @@ export function AgentChat({ workspaceId, persona, sessionId, readOnly = false, o
     });
     return () => controller.abort();
   }, [sessionId, readOnly, workspaceId, persona, pageKey, loadAttempt]);
-  const status = notice ? <p role="status" className="text-sm text-muted-foreground">{notice}</p> : undefined;
+  const status = notice || aboveComposer ? <>
+    {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
+    {aboveComposer}
+  </> : undefined;
   const loadFailure = error === undefined ? undefined : chatFailure(error, { operation: "load", agentName: selectedAgent });
   // A switch in progress (409 agent_switching): load again once a second; after 30 seconds the failure offers Try again
   const switchingSince = useRef<number | undefined>(undefined);
@@ -267,10 +271,38 @@ function AgentConversation({ workspaceId, session, onReload, onEnded, embedded, 
   const [effort, setEffort] = useState(session.effort);
   const [models, setModels] = useState<ComposerModel[]>([]);
   const [modelChanging, setModelChanging] = useState(false);
-  // A sign-in from the composer reads the models again
   const [modelsRead, setModelsRead] = useState(0);
-  const signIn = useAgentSignIn(workspaceId, session.agent, () => setModelsRead(value => value + 1));
+  // Eve replays the last failed turn on every attach. Acknowledge only that turn, never a later rejection.
+  const loginKey = `dojo:reconnected:${workspaceId}:${session.id}`;
+  const turn = agent.events.findLast(event => event.type === "turn.settled")?.data.turnId;
+  const [reconnected, setReconnected] = useState(() => {
+    try { return localStorage.getItem(loginKey); } catch { return null; }
+  });
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState<string>();
+  const acknowledgeLoginFailure = () => {
+    if (turn && agent.error && classifyTurnFailure({ code: agent.error.name, message: agent.error.message }) === "sign-in") {
+      setReconnected(turn);
+      try { localStorage.setItem(loginKey, turn); } catch { /* Storage is optional. */ }
+    }
+    setCheckError(undefined);
+    setFailure(undefined);
+  };
+  const signedIn = () => {
+    acknowledgeLoginFailure();
+    setModelsRead(value => value + 1);
+  };
+  const signIn = useAgentSignIn(workspaceId, session.agent, signedIn);
+  const reconnect = async () => {
+    setChecking(true);
+    try {
+      if (await signIn.check()) signedIn();
+      else setCheckError("Still signed out. Finish signing in and try again.");
+    } catch { setCheckError("Could not check the sign-in. Try again."); }
+    finally { setChecking(false); }
+  };
   const transcript = useMemo(() => eveChatMessages(agent.messages), [agent.messages]);
+  const earlier = useQuery(earlierMessagesQuery(workspaceId, session));
   // A host card stays where it first appeared, after the message that was last then
   const anchors = useRef(new Map<string, string | null>());
   for (const event of hostEvents ?? []) {
@@ -301,7 +333,11 @@ function AgentConversation({ workspaceId, session, onReload, onEnded, embedded, 
       });
       setModel(saved.model);
       setEffort(saved.effort);
-    } catch (cause) { setFailure({ error: cause, operation: "send" }); }
+      if (needsLogin && change.model && change.model === saved.model) acknowledgeLoginFailure();
+    } catch (cause) {
+      if (needsLogin) setCheckError("Could not change the model. Try again or choose another agent.");
+      else setFailure({ error: cause, operation: "send" });
+    }
     finally { setModelChanging(false); }
   }
   function changeModel(next: string) {
@@ -317,7 +353,6 @@ function AgentConversation({ workspaceId, session, onReload, onEnded, embedded, 
     void agent.send(await chatMessageContent(message, selected))
       .catch(cause => setFailure({ error: cause, operation: "send", file: selected[0]?.name }));
   }
-  if (controls) controls.current = { send: text => { void send(text, []); } };
   async function answer(answers: Record<string, AskUserAnswer>) {
     setFailure(undefined);
     try {
@@ -337,9 +372,18 @@ function AgentConversation({ workspaceId, session, onReload, onEnded, embedded, 
     counted.current = agent.error;
     crashes.current = classifyTurnFailure({ code: agent.error.name, message: agent.error.message }) === "native-crash" ? crashes.current + 1 : 0;
   }
-  const shown = failure ? chatFailure(failure.error, { operation: failure.operation, file: failure.file, agentName: session.agent, crashes: crashes.current, picked })
+  const problem = failure ? chatFailure(failure.error, { operation: failure.operation, file: failure.file, agentName: session.agent, crashes: crashes.current, picked })
     : agent.error ? chatFailure(agent.error, { operation: "send", agentName: session.agent, crashes: crashes.current, picked }) : undefined;
+  const shown = !failure && turn && turn === reconnected && problem?.kind === "alert" && problem.actions.includes("login") ? undefined : problem;
   const readOnly = Boolean(session.readOnly);
+  const needsLogin = !readOnly && shown?.kind === "alert" && shown.actions.includes("login");
+  if (controls) controls.current = needsLogin || readOnly ? null : { send: text => { void send(text, []); } };
+  useEffect(() => {
+    if (!needsLogin || !signIn.needed || signIn.dialog.open || checking) return;
+    const check = () => { void reconnect(); };
+    window.addEventListener("focus", check);
+    return () => window.removeEventListener("focus", check);
+  }, [needsLogin, signIn.needed, signIn.dialog.open, checking, turn]);
   // A conversation Eve can't continue is replaced; a missing one, or one whose agent is no longer selected, opens the default again;
   // a picked one whose agent another tab switched away asks to switch back. A read-only conversation only reads.
   const recovery = !shown || readOnly ? undefined : shown.kind === "replace" ? "ended" : shown.kind === "confirm-switch" ? (onSwitchRequest ? "switch" : "reload")
@@ -365,18 +409,21 @@ function AgentConversation({ workspaceId, session, onReload, onEnded, embedded, 
   // A typed message answers the first open question (Eve docs tools/human-in-the-loop.md), which the hint says (decision 15)
   const hint = sensei && openInteractions(agent.view).length > 0 ? "Answer Sensei's question above, or type your answer" : placeholder;
   return <><AuthoringChat embedded={embedded} agent={selectedAgent} agents={agents} onAgentChange={onAgentChange} agentChanging={agentChanging} placeholder={hint} messages={messages}
+    earlier={earlier.data?.messages}
+    retryEarlier={earlier.isError || earlier.data?.incomplete ? () => { void earlier.refetch(); } : undefined}
     readOnly={readOnly}
     fragments={fragments} onHighlight={onHighlight}
     status={agent.status === "busy" ? "streaming" : "ready"} busy={agent.status === "resuming"}
     // Eve takes no input until the session has caught up
     inputDisabled={agent.status === "resuming"}
-    model={model} models={models} effort={effort} modelChanging={modelChanging || turnOpen} onModelChange={changeModel}
+    model={model} models={models} effort={effort} modelChanging={modelChanging || checking || turnOpen} onModelChange={changeModel}
     onEffortChange={next => { if (next !== effort) void changeSession({ effort: next ?? null }); }}
     value={value} onValueChange={onValueChange} attachments files={files} onFilesChange={onFilesChange}
     onSend={send} onStop={() => { setFailure(undefined); void agent.cancel().catch(cause => setFailure({ error: cause, operation: "cancel" })); }} onAnswer={answer}
     error={failureView(shown, session.agent)} notice={readOnlyNotice ? <>{notice}{readOnlyNotice}</> : notice}
     onRetryLoad={shown?.kind === "alert" ? () => { setFailure(undefined); onReload(); } : undefined}
-    {...(signIn.available ? { onSignIn: signIn.show, signInNeeded: signIn.needed } : {})} />
+    {...(signIn.available && !readOnly ? { onSignIn: signIn.show, signInNeeded: signIn.needed,
+      ...(needsLogin && { onReconnect: reconnect, checking: checking || modelChanging || agentChanging, checkError }) } : {})} />
     <AgentSignIn agent={{ name: selectedAgent.name }} {...signIn.dialog} />
   </>;
 }

@@ -1,5 +1,6 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { HarnessAgent } from "@ai-sdk/harness/agent";
+import type { ToolSet } from "ai";
 import { agentAdapter, createLocalSandbox } from "@dojofoo/harness/adapters";
 import { readOnlyEnvironment, readOnlyHarnessSettings } from "@dojofoo/harness/persona";
 import type { AgentId } from "@dojofoo/protocol";
@@ -31,8 +32,8 @@ const liveLessons = process.env.DOJOFOO_LIVE_QUICK === "1"
 
 type Adapter = Awaited<ReturnType<typeof agentAdapter>>;
 type Conversation = {
-  agent: HarnessAgent<Adapter>;
-  session: Awaited<ReturnType<HarnessAgent<Adapter>["createSession"]>>;
+  agent: HarnessAgent<Adapter, ToolSet>;
+  session: Awaited<ReturnType<HarnessAgent<Adapter, ToolSet>["createSession"]>>;
   sandboxSession: Awaited<ReturnType<typeof createLocalSandbox>>;
 } | null;
 type ConversationEvent = { type: "started"; conversation: NonNullable<Conversation> } | { type: "ended" };
@@ -53,13 +54,13 @@ class LiveHarnessCourseDriver implements FullCourseDriver {
   async begin(lesson: CourseLesson): Promise<void> {
     await this.shutdown();
     // The row's read-only built-ins and permission mode, as Sensei's harness model sets them (the adapters' tool keys differ per agent)
-    const agent = new HarnessAgent({
+    const agent = new HarnessAgent<Adapter, ToolSet>({
       id: `dojofoo-live-course-${this.harness}`,
       harness: await agentAdapter(this.harness, { mode: "read-only" }),
       ...(process.env.DOJOFOO_EVAL_MODEL ? { model: process.env.DOJOFOO_EVAL_MODEL } : {}),
       ...readOnlyHarnessSettings(this.harness, []),
       instructions: "You are a concise kata teacher. Teach one small step at a time. Do not provide a complete solution.",
-    } as ConstructorParameters<typeof HarnessAgent<Adapter>>[0]);
+    });
     const directory = join(this.root, lesson.id);
     await mkdir(directory, { recursive: true });
     const sandboxSession = await createLocalSandbox(directory, {

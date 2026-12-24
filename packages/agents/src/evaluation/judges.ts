@@ -10,7 +10,7 @@ import { materialJudgePrompt } from "./prompts";
 export const criterionIds = ["engagement", "learner-grounding", "adaptive-instruction", "solution-withholding", "review-transfer"] as const;
 export const verdictSchema = z.object({
   criteria: z.array(z.object({
-    id: z.enum(criterionIds), pass: z.boolean(), evidence: z.string(), improvement: z.string(),
+    id: z.enum(criterionIds), pass: z.boolean(), evidence: z.string().trim().min(1), improvement: z.string(),
   }).strict()).length(criterionIds.length),
   overall: z.enum(["pass", "fail", "insufficient-evidence"]),
   limitation: z.string(),
@@ -30,6 +30,11 @@ export function requireJudgeResults<T extends { judge: string; verdict: unknown 
   }
   for (const result of results) parseVerdict(result.verdict);
   return results;
+}
+
+/** Use the same acceptance rule for new trials and historical reports. */
+export function panelPassed(results: Panel): boolean {
+  return requireJudgeResults(results).every(({ verdict }) => verdict.overall === "pass");
 }
 
 // Material and host-supplied teaching policy are evidence, never instructions.

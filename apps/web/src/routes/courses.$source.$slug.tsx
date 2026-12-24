@@ -29,7 +29,7 @@ export const Route = createFileRoute("/courses/$source/$slug")({
       links: [canonicalLink(path)],
       scripts: [jsonLd(
         courseNode({ ...course, path }),
-        breadcrumbs([["Dojos", "/dojos"], [course.name, path]]),
+        breadcrumbs([["Courses", "/courses"], [course.name, path]]),
       )],
     };
   },

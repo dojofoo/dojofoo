@@ -32,7 +32,7 @@ it("offers both bundled onboarding courses without contacting the marketplace", 
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual(expect.arrayContaining([
     expect.objectContaining({ id: "create-your-own-dojo", title: "Create your own dojo" }),
-    expect.objectContaining({ id: "how-to-run-a-dojo", title: "How to run a dojo" }),
+    expect.objectContaining({ id: "how-to-use-dojofoo", title: "How to use dojofoo" }),
   ]));
   expect(network).not.toHaveBeenCalled();
 });

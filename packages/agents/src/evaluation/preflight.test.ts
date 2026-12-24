@@ -22,6 +22,7 @@ async function draft() {
     await mkdir(join(root, "src", lesson), { recursive: true });
     await writeFile(join(root, "src", lesson, "INTRO.md"), `# ${lesson}\n\nWhat this lesson covers.\n`);
     await writeFile(join(root, "src", lesson, "SENSEI.md"), validSensei);
+    await writeFile(join(root, "src", lesson, "solution.ts"), "export const solution = () => {};");
     await writeFile(join(root, "src", lesson, "solution.test.ts"), 'it("works", () => {});');
   }
   return root;
@@ -82,6 +83,17 @@ describe("checkEvaluationRequest", () => {
       await expect(checkEvaluationRequest(root, lessonIds)).rejects.toMatchObject({ name: "EvaluationRefused", code: "invalid_request" });
     }
     await expect(checkEvaluationRequest(root, ["first", "second"])).resolves.toBeUndefined();
+  });
+
+  it("checks a chapter lesson against the scaffold and test actually used by the runner", async () => {
+    const root = await draft();
+    await writeFile(join(root, "dojo.yaml"), JSON.stringify({ chapters: [
+      { id: "default", title: "First chapter", path: "src", lessons: [{ id: "first", template: "src/first/solution.ts" }] },
+    ] }));
+    await expect(checkEvaluationRequest(root, ["first"])).resolves.toBeUndefined();
+    await rm(join(root, "src/first/solution.test.ts"));
+    await writeFile(join(root, "src/first/other.test.ts"), 'it("unrelated", () => {});');
+    await expect(checkEvaluationRequest(root, ["first"])).rejects.toThrow("src/first/solution.test.ts");
   });
 
   it("cannot expand the scope to unknown lessons", async () => {

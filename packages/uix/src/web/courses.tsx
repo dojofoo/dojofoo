@@ -7,7 +7,7 @@ import { CourseTile } from "./course-tile";
 import { PageHead, SitePage, useSite } from "./site";
 
 /*
- * Courses: the catalog as a search, laid out as the site's "All dojos" (apps/web/src/routes/dojos.tsx) – on the page,
+ * Courses: the catalog as a search, laid out as the site's "All dojos" (apps/web/src/routes/courses.index.tsx) – on the page,
  * not in a window: the filters in a sidebar (teaching style, language, framework), the search and the sort over the
  * results, and the results as Explore draws them (each course's color card). The query reads a course's name,
  * description, repository, language, framework and tags.

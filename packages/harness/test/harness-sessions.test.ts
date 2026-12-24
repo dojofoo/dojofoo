@@ -102,6 +102,27 @@ describe("harness sessions", () => {
     await cancelled;
   });
 
+  it("a lapsed login leaves the checkpoint available for the next turn", async () => {
+    const native = fakeHarness({ builtins: { read: "Read" } });
+    const { sandbox } = await evictingSandbox();
+    const failures: ResumeFailure[] = [];
+    let signedIn = false;
+    const gated = { ...sandbox, resumeSession: async (...args: Parameters<typeof sandbox.resumeSession>) => {
+      if (!signedIn) throw new Error("OAuth access token refresh failed with status 400.");
+      return sandbox.resumeSession(...args);
+    } };
+    const { model } = experimental_createHarnessModel({ harness: native.harness, sandbox: gated },
+      { mode: "read-only", agent: "claude", eveSessionId: "eve-login", onResumeFailure: failure => { failures.push(failure); } });
+    const first = await model.doGenerate({ prompt: userPrompt("Begin.") });
+    const text = first.content.find(part => part.type === "text") as { text: string; providerMetadata?: never };
+    const resume = () => model.doGenerate({ prompt: [...userPrompt("Begin."),
+      { role: "assistant", content: [{ type: "text", text: text.text, providerOptions: text.providerMetadata }] }, ...userPrompt("Continue.")] });
+    await expect(resume()).rejects.toThrow("OAuth access token refresh failed");
+    expect(failures).toEqual([]);
+    signedIn = true;
+    expect((await resume()).content.some(part => part.type === "text")).toBe(true);
+  });
+
   it("a failed resume is reported once and rethrown without a status code", async () => {
     const native = fakeHarness();
     const { sandbox } = await evictingSandbox();

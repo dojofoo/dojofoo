@@ -11,6 +11,7 @@ import { createFx } from "@ai-sdk/harness-fx";
 import { createGrokBuild } from "@ai-sdk/harness-grok-build";
 import { createOpenCode } from "@ai-sdk/harness-opencode";
 import { createPi } from "@ai-sdk/harness-pi";
+import type { LanguageModelV4FunctionTool } from "@ai-sdk/provider";
 import { experimental_createHarnessModel, type PreventionRecord, createLocalHarnessSandbox } from "@dojofoo/harness/adapters";
 import { readOnlyAdapterSettings, readOnlyEnvironment, readOnlyToolNames, withoutBuiltinFiltering } from "@dojofoo/harness/persona";
 import { scriptedHarness } from "@dojofoo/harness/scripted-harness";
@@ -632,7 +633,7 @@ export const toolListExtras: Record<TierAAgent, Record<string, string>> = {
   pi: {},
 };
 
-export const senseiTools = [
+export const senseiTools: LanguageModelV4FunctionTool[] = [
   { type: "function" as const, name: "ask_question", description: "Ask the learner one question.",
     inputSchema: { type: "object" as const, properties: { question: { type: "string" } }, required: ["question"] } },
   { type: "function" as const, name: "dojo_context", description: "Retrieve the current course.", inputSchema: { type: "object" as const, properties: {} } },

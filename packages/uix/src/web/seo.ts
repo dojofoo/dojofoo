@@ -207,7 +207,7 @@ export const searchPages: SearchPage[] = [
     note: "Kept out of search with noindex while registration is closed",
   },
   {
-    path: "/dojos",
+    path: "/courses",
     label: "Courses / Dojos",
     title: "Find your dojo – Free coding courses with an AI sensei",
     description: "Check out our free or premium-hosted packages (dojos) with their own senseis.",

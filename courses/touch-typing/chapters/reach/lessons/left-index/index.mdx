@@ -1,0 +1,37 @@
+---
+id: left-index
+title: Left index
+order: 2
+challenges:
+  pulse: "Single and double taps"
+  upper: "Upper reach"
+  high: "Repeat the upward reach"
+  home: "Start above home"
+  lower: "Lower reach"
+  low: "Repeat the downward reach"
+  land: "Start below home"
+  recall: "Two familiar reaches"
+  centre: "Near the centre"
+  turn-0-2: "Home row · mix"
+  across: "One key up and across"
+  bottom: "One key down and across"
+  inside: "Inside column"
+  reverse: "Reverse the order"
+  settle: "Return to home"
+  readout: "Breakfast"
+---
+
+<MonkeyTypeView drill="finger" guide={true}
+  column="3"
+  readout="a fat cat ate a big fig|a big rat hid a tart"
+  readoutDe="der fisch mag tee|der biber mag saft"
+  readoutDvorak="a yak ate my hat|a kid hid my keys"
+/>
+
+<Description>
+  Return to **F** after reaching for **R** or **V**. Slide inward for **G**.
+</Description>
+
+<Description when="course.layout" is="Dvorak">
+  Return to **U** after reaching for **P** or **K**. Slide inward for **I**.
+</Description>

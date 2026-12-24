@@ -119,7 +119,7 @@ const Columns = () => (
 
 export type EvalsScreenProps = Pick<AppShellProps, "onNavigate" | "workspace" | "user" | "className">;
 
-/** The evals without the shell, e.g. as one view inside a larger screen */
+/** Sample data for the UIX gallery. Authoring supplies live data to EvalsOverview. */
 export function EvalsPanel() {
   const [version, setVersion] = useState("v12");
   const [filter, setFilter] = useState<Filter>("all");
@@ -185,12 +185,9 @@ export function EvalsPanel() {
 
   return (
     <>
-      <style href="ui-evals" precedence="default">
-        {css}
-      </style>
-      <div className="ui-ev">
-        <header className="ui-ev__head">
-          <div className="ui-ev__title">
+      <EvalsOverview model={MODEL} stats={stats} running={running} onRun={run} progress={((done ?? 0) / cases.length) * 100}
+        meta={running ? `Running ${Math.min(done + 1, cases.length)} of ${cases.length}…` : `Last run ${lastRun}`}
+        selector={
             <Dropdown
               title="Versions"
               items={[...versions].reverse().slice(0, 6).map((v) => {
@@ -210,38 +207,7 @@ export function EvalsPanel() {
                 </button>
               )}
             />
-            <span className="ui-ev__chip ui-ev__chip--model" title={MODEL}>
-              <Icon icon={CpuIcon} size={14} />
-              <span>{MODEL}</span>
-            </span>
-          </div>
-          <div className="ui-ev__actions">
-            <span className="ui-ev__meta">{running ? `Running ${Math.min(done + 1, cases.length)} of ${cases.length}…` : `Last run ${lastRun}`}</span>
-            <Button size="sm" onClick={run} loading={running} icon={running ? undefined : <Icon icon={PlayIcon} size={14} />}>
-              {running ? "Running" : "Run eval"}
-            </Button>
-          </div>
-          <span className="ui-ev__progress" data-on={running || undefined} aria-hidden="true">
-            <i style={{ width: `${((done ?? 0) / cases.length) * 100}%` }} />
-          </span>
-        </header>
-
-        <div className="ui-ev__content">
-          <div className="ui-ev__stats">
-            {stats.map((s, i) => (
-              <div key={s.label} className="ui-ev__card ui-ev__stat ui-as-rise" style={{ "--i": i } as CSSProperties}>
-                <span className="ui-ev__cap">{s.label}</span>
-                <strong>
-                  {s.value}
-                  {s.unit && <small>{s.unit}</small>}
-                </strong>
-                <span className="ui-ev__delta" data-good={s.good || undefined}>
-                  {s.delta} <span>{s.note}</span>
-                </span>
-              </div>
-            ))}
-          </div>
-
+        }>
           <KpiChart
             className="ui-ev__chart"
             title="Pass rate by version"
@@ -335,9 +301,71 @@ export function EvalsPanel() {
               </Table>
             </div>
           </section>
+      </EvalsOverview>
+      {toast}
+    </>
+  );
+}
+
+/** Shared dashboard composition. The host owns the results, selection and execution. */
+export function EvalsOverview({ selector, model, meta, onRun, running, disabled, runHint, progress, stats, notice, children }: {
+  selector: ReactNode;
+  model: string;
+  meta: ReactNode;
+  onRun: () => void;
+  running: boolean;
+  disabled?: boolean;
+  runHint?: string;
+  progress: number;
+  stats: Array<{ label: string; value: string; unit?: string; delta?: string; good?: boolean; note: string }>;
+  notice?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <style href="ui-evals" precedence="default">
+        {css}
+      </style>
+      <div className="ui-ev">
+        <header className="ui-ev__head">
+          <div className="ui-ev__title">
+            {selector}
+            <span className="ui-ev__chip ui-ev__chip--model" title={model}>
+              <Icon icon={CpuIcon} size={14} />
+              <span>{model}</span>
+            </span>
+          </div>
+          <div className="ui-ev__actions">
+            <span className="ui-ev__meta">{meta}</span>
+            <Button size="sm" onClick={onRun} disabled={disabled} title={runHint} loading={running} icon={running ? undefined : <Icon icon={PlayIcon} size={14} />}>
+              {running ? "Running" : "Run eval"}
+            </Button>
+          </div>
+          <span className="ui-ev__progress" data-on={running || undefined} aria-hidden="true">
+            <i style={{ width: `${progress}%` }} />
+          </span>
+        </header>
+
+        {notice}
+        <div className="ui-ev__content">
+          <div className="ui-ev__stats">
+            {stats.map((s, i) => (
+              <div key={s.label} className="ui-ev__card ui-ev__stat ui-as-rise" style={{ "--i": i } as CSSProperties}>
+                <span className="ui-ev__cap">{s.label}</span>
+                <strong>
+                  {s.value}
+                  {s.unit && <small>{s.unit}</small>}
+                </strong>
+                <span className="ui-ev__delta" data-good={s.good || undefined}>
+                  {s.delta} <span>{s.note}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {children}
         </div>
       </div>
-      {toast}
     </>
   );
 }
@@ -350,6 +378,7 @@ export type EvalsFinding = {
   status: "pass" | "revise" | "disputed";
   evidence: string;
   improvement?: string;
+  onInspect?: () => void;
 };
 
 export type EvalsReportPanelProps = {
@@ -361,16 +390,17 @@ export type EvalsReportPanelProps = {
   limitations: Array<{ key: string; label: string; text: string }>;
   note: string;
   actions?: ReactNode;
+  label?: string;
 };
 
 /** The Pages evaluation surface with host-owned findings; no simulated runs or metrics. */
-export function EvalsReportPanel({ title, subtitle, notice, error, findings, limitations, note, actions }: EvalsReportPanelProps) {
+export function EvalsReportPanel({ title, subtitle, notice, error, findings, limitations, note, actions, label = "Teaching evaluation report" }: EvalsReportPanelProps) {
   const [filter, setFilter] = useState("All");
   const labels = { pass: "Pass", revise: "Revise", disputed: "Disputed" };
   const shown = findings.filter(finding => filter === "All" || labels[finding.status] === filter);
   return <>
     <style href="ui-evals" precedence="default">{css}</style>
-    <section aria-label="Teaching evaluation report" className="ui-ev ui-ev--report">
+    <section aria-label={label} className="ui-ev ui-ev--report">
       <header className="ui-ev__head">
         <div className="ui-ev__report-heading"><h2 className="ui-ev__report-title">{title}</h2>
           <p className="ui-ev__report-sub">{subtitle}</p></div>
@@ -394,6 +424,7 @@ export function EvalsReportPanel({ title, subtitle, notice, error, findings, lim
                 <Pill status={finding.status === "pass" ? "pass" : finding.status === "disputed" ? "partial" : "fail"} label={finding.status === "disputed" ? "disputed (one judge)" : labels[finding.status]} />
               </div></TableCell>
               <TableCell><div className="ui-ev__evidence"><p>{finding.evidence}</p>
+                {finding.onInspect && <Button size="sm" variant="secondary" onClick={finding.onInspect}>Inspect evidence</Button>}
                 {finding.improvement ? <p><strong>Next step</strong><br />{finding.improvement}</p> : null}
               </div></TableCell>
             </TableRow>)}</TableBody>

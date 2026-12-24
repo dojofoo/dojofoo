@@ -38,3 +38,20 @@ With either set, `add` still asks for a course's security checks: that lookup is
 and it sends no `instanceId`.
 
 Reporting is best-effort: a failed or disabled request never changes the result of a command.
+
+## Optional course-review export
+
+The local slide-course eval view can record a reading journey when you select
+**Record a new run**. That evidence stays in the learner workspace. Reading and
+completing the course does not require remote export.
+
+Selecting **Export to Langfuse** sends the run, chapter and slide IDs, material
+revision, recorded timestamps, state transitions and criterion results to the
+Langfuse project configured on the local server. It excludes source text, local
+file paths, raw error messages and credentials. It does not record an agent
+conversation for a slides-only course.
+
+`DO_NOT_TRACK=1` disables this export even when Langfuse credentials are set;
+`DO_NOT_TRACK=true` is also supported. The existing opt-outs above and
+`LANGFUSE_TRACING_ENABLED=false` also disable it. Local progress and a deliberately
+recorded local review remain available with export disabled.

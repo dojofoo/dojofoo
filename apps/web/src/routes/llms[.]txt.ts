@@ -12,7 +12,10 @@ async function courseLines() {
   const origin = process.env.DOJO_API_ORIGIN ?? (process.env.NODE_ENV !== 'production' ? 'https://dojo.foo' : null);
   if (!origin) return [];
   try {
-    return (await getMarketplaceCourses(origin)).map((course) => `- [${course.name}](${SITE_URL}/courses/${course.source}/${course.slug}): ${course.description} Add it with \`npx dojofoo add ${course.source}/${course.slug}\`.`);
+    return (await getMarketplaceCourses(origin)).map((course) => {
+      const install = course.installUrl ? ` Add it with \`npx dojofoo add ${course.installUrl}\`.` : '';
+      return `- [${course.name}](${SITE_URL}/courses/${course.source}/${course.slug}): ${course.description}${install}`;
+    });
   } catch {
     return [];
   }
@@ -39,7 +42,7 @@ It sets the folder up when needed (\`npx dojofoo install\`), then opens the less
 
 ## Dojos
 
-${courses.length ? courses.join('\n') : `- [Find your dojo](${SITE_URL}/dojos): every listed course`}
+${courses.length ? courses.join('\n') : `- [Find your dojo](${SITE_URL}/courses): every listed course`}
 
 ## Docs
 

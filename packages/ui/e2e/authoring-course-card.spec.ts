@@ -2,7 +2,7 @@ import type { WebSocketRoute } from "@playwright/test";
 import type { AuthoringDraft } from "@dojofoo/agents/service";
 import { expect, test } from "./agent-chat.fixture";
 
-test("authoring keeps the live card, saves its color, groups chapters, and opens the evals window", async ({ page, mountAgentChat }) => {
+test("authoring keeps the live card, saves its color, groups chapters and respects evaluation availability", async ({ page, mountAgentChat }) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   let socket!: WebSocketRoute;
@@ -85,12 +85,15 @@ test("authoring keeps the live card, saves its color, groups chapters, and opens
   await expect(foundations.getByRole("treeitem", { name: "First lesson", exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Course navigation", exact: true })).toBeVisible();
   await expect(page.getByRole("group", { name: "Courses", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Evals", exact: true }).click();
+  const evaluations = page.getByRole("button", { name: "Evals", exact: true });
   const evals = page.getByRole("region", { name: "Evals", exact: true });
-  await expect(evals).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Breadcrumb", exact: true })).toContainText("Evals");
-  await expect(evals.getByRole("table").first()).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath("authoring-evals-preview.png"), animations: "disabled" });
+  if (process.env.VITE_DOJO_EVALS === "true") {
+    await evaluations.click();
+    await expect(evals).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Breadcrumb", exact: true })).toContainText("Evals");
+    await expect(evals.getByRole("table").first()).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("authoring-evals-preview.png"), animations: "disabled" });
+  } else await expect(evaluations).toHaveCount(0);
   await tree.getByRole("treeitem", { name: "dojo.yaml", exact: true }).getByText("dojo.yaml", { exact: true }).click();
   await expect(evals).toBeHidden();
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("# local edit");
@@ -144,7 +147,7 @@ test("official authoring exposes README/INTRO content, muted extra files, chapte
   await expect(tree).toBeHidden();
   await expect(page.getByLabel("Course card preview", { exact: true })).toBeHidden();
   await expect(page.locator(".monaco-editor[data-uri]")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Evals", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Evals", exact: true })).toHaveCount(process.env.VITE_DOJO_EVALS === "true" ? 1 : 0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: test.info().outputPath("authoring-collapsed.png"), animations: "disabled" });
   await page.reload();
@@ -176,8 +179,10 @@ test("official authoring exposes README/INTRO content, muted extra files, chapte
   await expect(branch.getByRole("treeitem", { name: "Untitled lesson", exact: true })).toBeVisible();
   await expect(page.locator(".ui-as-chat__details")).toContainText("Lesson welcome.");
   const dot = branch.getByRole("img", { name: "Preflight: not ready", exact: true });
-  await dot.hover();
-  await expect(page.getByRole("tooltip")).toContainText("Preflight: not ready");
+  if (process.env.VITE_DOJO_EVALS === "true") {
+    await dot.hover();
+    await expect(page.getByRole("tooltip")).toContainText("Preflight: not ready");
+  } else await expect(dot).toHaveCount(0);
   const original = tree.getByRole("treeitem", { name: "Default", exact: true });
   await expect(original).not.toContainText("Untitled lesson");
   await original.getByText("Default", { exact: true }).dblclick();

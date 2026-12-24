@@ -22,6 +22,7 @@ import { installStarter, starterCourseIds, uninstallCourse } from "./starters";
 import { courseInstallations, courseTitle, findInstalledCourse, type CourseInstallation } from "@dojofoo/config/course-installations";
 
 import { getInteractiveLesson } from "../interactive/service";
+import type { MdxCourse } from "@dojofoo/components/server";
 
 export type CoursePosition = { lessonId: string; lessonTitle: string; lessonIndex: number; totalLessons: number; completedLessons: number; complete: boolean; slide?: number; totalSlides?: number };
 
@@ -30,8 +31,7 @@ const DEFAULT_ACTIVE_WINDOW_MS = 5 * 60 * 1000;
 function courseLessonTitles(root: string, id: string): string[] {
   const manifest = readCourseManifest(root, id);
   if (manifest.mode === "interactive") {
-    const curriculum = JSON.parse(readFileSync(resolve(dojoDir(root, id), manifest.lessons), "utf8"));
-    return curriculum.lessons?.map((lesson: { title: string }) => lesson.title) ?? [curriculum.title];
+    return getInteractiveLesson(root, id).lessons.map(lesson => lesson.title);
   }
   return manifest.katas.map(kata => (kata.name ?? kata.template).replace(/[-_]/g, " "));
 }
@@ -148,6 +148,8 @@ export function buildControlRoutes(options: ControlRouteOptions = {}) {
                 kata: lessonId,
                 position: catalog.position,
                 appearance: catalog.appearance,
+                author: catalog.author,
+                credit: catalog.credit,
                 path: workspace.path,
                 workspaceName: basename(workspace.path),
                 sessionId,
@@ -309,10 +311,12 @@ function courseMetadata(
     const mode = courseMode(catalog);
     const lessonId = "katas" in catalog ? continuationLesson(catalog.katas, currentLesson, progress) : null;
     let position: CoursePosition | undefined;
+    let credit: MdxCourse["credit"];
     if (catalog.mode === "interactive") {
       const saved = getInteractiveLesson(root, dojo);
+      credit = saved.structure?.course.credit;
       position = { lessonId: saved.lessonId, lessonTitle: saved.lessonTitle, lessonIndex: saved.lessonIndex,
-        totalLessons: saved.lessons.length, completedLessons: saved.completedLessons, complete: saved.complete,
+        totalLessons: saved.course?.lessons ?? saved.lessons.length, completedLessons: saved.completedLessons, complete: saved.complete,
         slide: Math.min(saved.step + 1, saved.totalSteps), totalSlides: saved.totalSteps };
     } else if (lessonId && "katas" in catalog) {
       const lessonIndex = catalog.katas.findIndex(item => (item.name ?? basename(dirname(item.template))) === lessonId);
@@ -321,7 +325,7 @@ function courseMetadata(
         totalLessons: catalog.katas.length, completedLessons, complete: completedLessons === catalog.katas.length };
     }
     return {
-      mode, appearance: catalog.appearance,
+      mode, appearance: catalog.appearance, author: catalog.author, credit,
       description: catalog.description,
       language: catalog.language ?? "Other",
       framework: catalog.framework ?? null,

@@ -1,0 +1,57 @@
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, resolve } from "node:path";
+import { afterEach, expect, it, vi } from "vitest";
+import { getInteractiveLesson } from "./service";
+import { sectionRun } from "./section-service";
+import { checkEditorSection, readEditorSection, saveEditorSection } from "./section-editor";
+
+const roots: string[] = [];
+afterEach(() => { vi.unstubAllEnvs(); roots.splice(0).forEach(root => rmSync(root, { force: true, recursive: true })); });
+it("serves course and chapter introductions separately, selecting content without executing hooks", async () => {
+  const root = mkdtempSync(resolve(tmpdir(), "dojo-section-service-")); roots.push(root);
+  vi.stubEnv("DOJOFOO_HOME", resolve(root, "state"));
+  const put = (file: string, value: string) => { mkdirSync(dirname(resolve(root, file)), { recursive: true }); writeFileSync(resolve(root, file), value); };
+  put(".dojorc", JSON.stringify({ currentDojo: "tour" }));
+  const base = ".dojos/tour/";
+  put(`${base}dojo.yaml`, "name: tour\ntitle: Tour\nversion: 1.0.0\ndescription: A course\nmode: interactive\nlessons: chapters\n");
+  put(`${base}index.mdx`, "---\nid: tour\n---\n# Course introduction");
+  put(`${base}chapters/topic/index.mdx`, "---\nid: topic\n---\n# Chapter introduction");
+  put(`${base}chapters/topic/lessons/first/index.mdx`, "---\nid: first\n---\n<Slides><Navigation /></Slides>\n\n<Hook id=\"allow\" action=\"agent.allow.lesson.finish\" />");
+  put(`${base}chapters/topic/lessons/first/slides/one.mdx`, "---\nid: one\n---\n# First slide");
+  expect(getInteractiveLesson(root)).toMatchObject({ format: "mdx-course", structure: { current: { id: "tour" }, state: { hooks: {} } } });
+  const run = sectionRun(root, "tour")!;
+  await run.select("topic");
+  expect(getInteractiveLesson(root)).toMatchObject({ structure: { current: { id: "topic", kind: "chapter" } } });
+  await run.select("first");
+  expect(getInteractiveLesson(root)).toMatchObject({ lessonId: "first", structure: { slide: { id: "one" }, state: { hooks: {} } } });
+  await run.activate("one");
+  expect(getInteractiveLesson(root)).toMatchObject({ structure: { state: { grants: { first: ["lesson.finish"] } } } });
+  await run.request("lesson.finish", "agent");
+  expect(getInteractiveLesson(root)).toMatchObject({ complete: true, completedLessons: 1 });
+});
+
+it("runs the declared Node checks and completes an editor lesson only through a passing OnPass hook", async () => {
+  const root = mkdtempSync(resolve(tmpdir(), "dojo-section-editor-")); roots.push(root);
+  vi.stubEnv("DOJOFOO_HOME", resolve(root, "state"));
+  const put = (file: string, value: string) => { mkdirSync(dirname(resolve(root, file)), { recursive: true }); writeFileSync(resolve(root, file), value); };
+  put(".dojorc", JSON.stringify({ currentDojo: "exercise" }));
+  const base = ".dojos/exercise/";
+  put(`${base}dojo.yaml`, "name: exercise\nversion: 1.0.0\ndescription: An editor example\nmode: interactive\nlessons: chapters\n");
+  put(`${base}index.mdx`, "---\nid: exercise\n---\n# Exercise");
+  put(`${base}chapters/topic/index.mdx`, "---\nid: topic\n---\n# Topic");
+  const lesson = `${base}chapters/topic/lessons/double/`;
+  put(`${lesson}index.mdx`, '<!-- fixture -->\n');
+  put(`${lesson}index.mdx`, '---\nid: double\n---\n<Editor file="./kata.mjs"><Tests files={["./kata.test.mjs"]}><OnPass><Hook action="lesson.finish" /></OnPass></Tests><Navigation /></Editor>');
+  put(`${lesson}kata.mjs`, 'export const double = n => n;');
+  put(`${lesson}kata.test.mjs`, 'import {test} from "node:test"; import assert from "node:assert/strict"; import {double} from "./kata.mjs"; test("doubles its input", () => assert.equal(double(4), 8));');
+  const run = sectionRun(root, "exercise")!;
+  await run.activate("double");
+  const before = run.read().revision;
+  expect(readEditorSection(root, "exercise").code).toContain("n => n;");
+  expect((await checkEditorSection(root, "exercise")).complete).toBe(false);
+  expect(run.read().completed).not.toContain("double");
+  await saveEditorSection(root, "exercise", "export const double = n => n * 2;");
+  expect((await checkEditorSection(root, "exercise")).complete).toBe(true);
+  expect(sectionRun(root, "exercise")!.read()).toMatchObject({ revision: before, completed: expect.arrayContaining(["double", "topic", "exercise"]) });
+});

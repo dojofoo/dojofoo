@@ -15,9 +15,11 @@ import {
 } from "@dojofoo/agents/service";
 import { readAuthoringFile, saveAuthoringFile } from "@dojofoo/agents/files";
 import { readEvaluationSettings, writeEvaluationSettings } from "@dojofoo/agents/evaluation/settings";
-import { materialHash, readLessonMaterial } from "@dojofoo/agents/evaluation/material";
+import { lessonMaterial, lessonScopeHash, materialHash, readMaterial } from "@dojofoo/agents/evaluation/material";
+import { materialRubricVersion, teachingRubricVersion } from "@dojofoo/agents/evaluation/prompts";
 import type { EvaluationReceipt, EvaluationReport } from "@dojofoo/agents/evaluation/run";
-import { decidePanel } from "@dojofoo/agents/evaluation/panel";
+import { panelPassed, requireJudgeResults } from "@dojofoo/agents/evaluation/judges";
+import { remainingAttempts } from "../evaluation/allowance";
 import type { EvaluationFailureCode } from "@dojofoo/protocol";
 import { readAgentModel, resolveAgent } from "@dojofoo/config/runtime";
 
@@ -132,22 +134,27 @@ export function createAuthoringRoutes(dependencies: AuthoringRouteDependencies) 
   })
   .get("/report", async (c) => {
     const root = dependencies.resolveWorkspace(c.req.raw);
-    const report = await readReport(root, dependencies.teachingPolicy, c.req.query("lessonId"));
-    return report
-      ? c.json({ root, report })
-      : c.json({ root, report: null });
+    const id = c.req.query("lessonId");
+    const { latest } = await reportIndex(root, dependencies.teachingPolicy);
+    return c.json({ root, report: await latest(id) });
   })
-  // One status per lesson for the sidebar: preflight readiness, then the
-  // latest trial verdict for that lesson.
   .get("/reports", async (c) => {
     const root = dependencies.resolveWorkspace(c.req.raw);
-    const lessons = readAuthoringDraft(root).lessons;
-    const entries = await Promise.all(lessons.map(async lesson => {
-      const report = await readReport(root, dependencies.teachingPolicy, lesson.id).catch(() => null);
-      const status = report?.status ?? (lesson.checks.every(({ ready }) => ready) ? "ready" : "draft");
-      return [lesson.id, status] as const;
+    const draft = readAuthoringDraft(root);
+    const { latest, history } = await reportIndex(root, dependencies.teachingPolicy, draft.style);
+    const ready = draft.courseChecks.every(check => check.ready);
+    const entries = await Promise.all(draft.lessons.map(async lesson => {
+      const report = await latest(lesson.id);
+      const status = report?.status ?? (ready && lesson.checks.every(check => check.ready) ? "ready" : "draft");
+      const remaining = await remainingAttempts(root, [lesson.id]);
+      return { id: lesson.id, status, report, remaining, history: history(lesson.id) };
     }));
-    return c.json({ root, statuses: Object.fromEntries(entries) });
+    const agent = resolveAgent(root);
+    return c.json({
+      root, agent, model: readAgentModel(root, agent), enabled: (await readEvaluationSettings(root))?.enabled ?? false,
+      statuses: Object.fromEntries(entries.map(entry => [entry.id, entry.status])),
+      lessons: Object.fromEntries(entries.map(entry => [entry.id, entry])),
+    });
   })
   .post("/evals", async (c) => {
     const root = dependencies.resolveWorkspace(c.req.raw);
@@ -189,45 +196,88 @@ function errorMessage(cause: unknown): string {
 
 const orphanedAfterMs = 40 * 60_000;
 
-async function readReport(target: string, teachingPolicy: (mode: string) => string, lessonId?: string): Promise<AuthoringEvalReport | null> {
+/** Read each report once. Only the last lesson was taught, even on a continuity run. */
+async function reportIndex(target: string, teachingPolicy: (mode: string) => string, mode?: string) {
   const directory = resolve(target, ".dojo", "evaluations");
-  let entries;
-  try { entries = await readdir(directory, { withFileTypes: true }); }
-  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error; }
+  const entries = await readdir(directory, { withFileTypes: true }).catch(error => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
   const reports: EvaluationReport[] = [];
   for (const entry of entries) {
     if (!entry.isDirectory() || !entry.name.startsWith("run-")) continue;
-    // A report being rewritten, or left behind by an older build, is skipped
-    // rather than failing the whole lesson view.
-    try { reports.push(JSON.parse(await readFile(resolve(directory, entry.name, "report.json"), "utf8"))); }
-    catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT" && !(error instanceof SyntaxError)) throw error; }
-  }
-  // Predecessors supply continuity context; only the last lesson is taught.
-  const latest = reports.filter(report => !lessonId || report.lessonIds?.at(-1) === lessonId)
-    .sort((a, b) => String(b.startedAt ?? "").localeCompare(String(a.startedAt ?? "")))[0];
-  if (!latest) return null;
-  // The worker gives up after 36 minutes; a run still "running" well past that
-  // was killed (closed tab, restart) and will never finish.
-  if (latest.status === "running" && Date.now() - Date.parse(latest.startedAt) > orphanedAfterMs) {
-    return { ...latest, status: "infrastructure-failed", error: "This evaluation was interrupted before it finished. Run the lesson evaluation again." };
-  }
-  // Preserve historical evidence, but do not advertise passes from the older
-  // policy which discarded a required criterion when only one judge failed it.
-  if (latest.status === "passed" && [latest.material, latest.teaching].some(panel => decidePanel(panel ?? []).outcome !== "pass")) {
-    return { ...latest, status: "stale", error: "This result does not meet the current judge-panel acceptance rule. Run the lesson evaluation again." };
-  }
-  if (latest.status === "passed") {
-    const currentPolicyHash = createHash("sha256").update(teachingPolicy(readAuthoringDraft(target).style)).digest("hex");
-    if (latest.teachingPolicyHash !== currentPolicyHash) {
-      return { ...latest, status: "stale", error: "The teaching instructions have changed or were not recorded in this result. Run the lesson evaluation again." };
+    try {
+      const report = JSON.parse(await readFile(resolve(directory, entry.name, "report.json"), "utf8"));
+      if (report?.version === 1 && typeof report.startedAt === "string") reports.push(report);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;
     }
   }
-  // A verdict covers the exact material it judged. Edits made after the run
-  // (including by hand in the editor) make any completed result stale.
-  if (latest.status !== "running" && latest.status !== "stale" && Array.isArray(latest.lessonIds) && latest.materialHash) {
+  reports.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  const byLesson = new Map<string, EvaluationReport[]>();
+  for (const report of reports) {
+    const id = Array.isArray(report.lessonIds) && report.lessonIds.at(-1);
+    if (!id) continue;
+    const runs = byLesson.get(id) ?? [];
+    runs.push(report);
+    byLesson.set(id, runs);
+  }
+  let files: ReturnType<typeof readMaterial> | undefined;
+  let policyHash: string | undefined;
+  const policy = () => policyHash ??= createHash("sha256").update(teachingPolicy(mode ?? readAuthoringDraft(target).style)).digest("hex");
+  return {
+    latest(id?: string) {
+      const report = id ? byLesson.get(id)?.[0] : reports[0];
+      return report ? currentReport(report, policy, () => files ??= readMaterial(target)) : null;
+    },
+    // Compare material criteria on single-lesson reviews only. Earlier revisions are history, never current coverage.
+    history(id: string) {
+      return (byLesson.get(id) ?? []).flatMap(report => {
+        if (report.lessonIds.length !== 1 || !report.completedAt || !report.material || report.rubrics?.material !== materialRubricVersion) return [];
+        try {
+          const [first, second] = requireJudgeResults(report.material);
+          if (!first || !second || report.material.some(judge => judge.verdict.overall === "insufficient-evidence")) return [];
+          const met = first.verdict.criteria.filter(c => c.pass && second.verdict.criteria.some(other => other.id === c.id && other.pass));
+          return [{ at: report.startedAt, met: met.length, total: first.verdict.criteria.length }];
+        } catch { return []; }
+      }).slice(0, 12).reverse();
+    },
+  };
+}
+
+async function currentReport(latest: EvaluationReport, policy: () => string, snapshot: () => ReturnType<typeof readMaterial>): Promise<EvaluationReport> {
+  // The worker gives up after 36 minutes; a run still "running" well past that
+  // was killed (closed tab, restart) and will never finish.
+  const age = Date.now() - Date.parse(latest.startedAt);
+  if (latest.status === "running" && (!Number.isFinite(age) || age > orphanedAfterMs)) {
+    return { ...latest, status: "infrastructure-failed", error: "This evaluation was interrupted before it finished. Run the lesson evaluation again." };
+  }
+  let passingPanels = 0;
+  for (const stage of ["material", "teaching"] as const) {
+    const panel = latest[stage];
+    if (!panel) continue;
+    try { if (panelPassed(panel)) passingPanels++; }
+    catch {
+      latest = { ...latest, [stage]: undefined, status: "stale", error: "This result has incomplete judge evidence. Run a new evaluation." };
+    }
+  }
+  if (latest.status === "passed" && passingPanels !== 2) {
+    return { ...latest, status: "stale", error: "This result does not meet the current judge-panel acceptance rule. Run the lesson evaluation again." };
+  }
+  const judged = ["passed", "material-failed", "teaching-failed"].includes(latest.status);
+  if (judged && latest.rubrics && (latest.rubrics.material !== materialRubricVersion || latest.rubrics.teaching !== teachingRubricVersion)) {
+    return { ...latest, status: "stale", error: "The evaluation criteria have changed. Run a new evaluation." };
+  }
+  if ((latest.status === "passed" || (judged && latest.lessonIds?.length)) && latest.teachingPolicyHash !== policy()) {
+    return { ...latest, status: "stale", error: "The teaching instructions have changed or were not recorded in this result. Run the lesson evaluation again." };
+  }
+  if (judged && Array.isArray(latest.lessonIds)) {
     try {
-      if (materialHash(await readLessonMaterial(target, latest.lessonIds)) !== latest.materialHash) return { ...latest, status: "stale" };
-    } catch { return { ...latest, status: "stale" }; }
+      const current = lessonMaterial(await snapshot(), latest.lessonIds);
+      if (latest.materialHash && (materialHash(current) === latest.materialHash ||
+        (latest.lessonScopeHash && lessonScopeHash(current, latest.lessonIds) === latest.lessonScopeHash))) return latest;
+    } catch { /* The original lesson may have been removed or renamed. */ }
+    return { ...latest, status: "stale", error: "The saved lesson or course files no longer match this evaluation." };
   }
   return latest;
 }

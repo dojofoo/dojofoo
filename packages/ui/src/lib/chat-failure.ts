@@ -1,3 +1,5 @@
+import { isAgentSignInFailure } from "@dojofoo/protocol";
+
 /** What a conversation does with a failure (D33): every error the chat can receive ends with an action. */
 export type ChatAction = "try-again" | "choose-agent" | "login" | "reload-page" | "dashboard";
 export type ChatFailure =
@@ -38,7 +40,7 @@ export async function chatApiError(response: Response): Promise<ChatApiError> {
 export function classifyTurnFailure(error: { code?: string; message?: string }): TurnFailure {
   for (const text of [error.code, error.message]) {
     if (!text) continue;
-    if (/sign.?in|log.?in|auth|unauthori[sz]ed|credential|401|403/iu.test(text)) return "sign-in";
+    if (isAgentSignInFailure(text)) return "sign-in";
     if (/rate.?limit|quota|429|too many requests/iu.test(text)) return "rate-limit";
     if (/exited|crash|signal|ECONNRESET|EPIPE|spawn/iu.test(text)) return "native-crash";
   }
@@ -62,6 +64,10 @@ export function chatFailure(error: unknown, context: { operation?: "load" | "sen
   }
   if (name === "LaunchTokenError" || (status === 403 && code === "launch_token_invalid")) return { kind: "alert", message: "This page is out of date.", actions: ["reload-page"] };
   if (status !== undefined) {
+    if ((context.operation === "send" || context.operation === "answer") &&
+        (status === 401 || classifyTurnFailure({ code, message }) === "sign-in")) {
+      return { kind: "alert", message, actions: ["login", "try-again"] };
+    }
     if (status === 409 && code === "agent_unavailable" && context.picked) return { kind: "confirm-switch" };
     if ((status === 409 && code === "agent_unavailable") || (status === 404 && code === "session_not_found")) return { kind: "default-open" };
     if (status === 409 && code === "session_not_active") return context.operation === "cancel" ? { kind: "stopped" } : { kind: "replace" };

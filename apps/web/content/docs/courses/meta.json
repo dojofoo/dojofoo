@@ -1,0 +1,10 @@
+{
+  "title": "Course guides",
+  "root": true,
+  "pages": [
+    "index",
+    "---Languages---",
+    "effect-ts",
+    "pydantic-agents"
+  ]
+}

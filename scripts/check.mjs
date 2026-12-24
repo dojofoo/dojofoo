@@ -10,6 +10,7 @@ const tasks = [
   "pnpm --filter @dojofoo/ui test --exclude '**/*.live.test.ts'",
   "pnpm --filter @dojofoo/harness exec vitest run",
   "pnpm --filter @dojofoo/agents test --exclude '**/*.live.test.ts'",
+  "pnpm --filter @dojofoo/evals test --exclude '**/*.live.test.ts'",
   "pnpm --filter @dojofoo/uix test",
   "pnpm --filter @dojofoo/ui types:check",
   "pnpm --filter @dojofoo/uix types:check",

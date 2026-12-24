@@ -4,6 +4,7 @@
 @import "@dojofoo/uix/fonts.css";
 
 @source "../../uix/src/**/*.{ts,tsx}";
+@source "../../components/src/**/*.tsx";
 
 @font-face {
   font-family: "Iosevka";
@@ -314,69 +315,6 @@
 
 .marketplace-category:hover {
   background-color: var(--hover);
-}
-
-@property --sf-start {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 1;
-}
-
-@property --sf-end {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 1;
-}
-
-@keyframes sf-reveal-start {
-  from { --sf-start: 1; }
-  to { --sf-start: 0; }
-}
-
-@keyframes sf-reveal-end {
-  from { --sf-end: 0; }
-  to { --sf-end: 1; }
-}
-
-.scroll-fade {
-  --scroll-fade-size: 48px;
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    #000 var(--scroll-fade-size),
-    #000 calc(100% - var(--scroll-fade-size)),
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    #000 var(--scroll-fade-size),
-    #000 calc(100% - var(--scroll-fade-size)),
-    transparent 100%
-  );
-}
-
-@supports (animation-timeline: scroll()) {
-  .scroll-fade {
-    -webkit-mask-image: linear-gradient(
-      to bottom,
-      rgb(0 0 0 / var(--sf-start)) 0,
-      #000 var(--scroll-fade-size),
-      #000 calc(100% - var(--scroll-fade-size)),
-      rgb(0 0 0 / var(--sf-end)) 100%
-    );
-    mask-image: linear-gradient(
-      to bottom,
-      rgb(0 0 0 / var(--sf-start)) 0,
-      #000 var(--scroll-fade-size),
-      #000 calc(100% - var(--scroll-fade-size)),
-      rgb(0 0 0 / var(--sf-end)) 100%
-    );
-    animation: sf-reveal-start linear both, sf-reveal-end linear both;
-    animation-timeline: scroll(self), scroll(self);
-    animation-range-start: 0, calc(100% - var(--scroll-fade-size));
-    animation-range-end: var(--scroll-fade-size), 100%;
-  }
 }
 
 @layer base {

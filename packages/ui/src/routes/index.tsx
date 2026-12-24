@@ -1,4 +1,6 @@
 import type { CourseAppearance } from "@dojofoo/config";
+import type { MdxCourse } from "@dojofoo/components/server";
+import { CourseCredit } from "@/components/course-credit";
 import type { CoursePosition } from "@/server/control/routes";
 import { Link } from "@tanstack/react-router";
 import { AiMagicIcon } from "@dojofoo/uix/icons";
@@ -64,6 +66,8 @@ const CodeEditor = lazy(() => import("@dojofoo/uix/containers/code-editor").then
 export const Route = createFileRoute("/")({ component: () => <LocalDashboard>{setup => <CourseIndex setup={setup} />}</LocalDashboard> });
 
 type ActiveCourse = {
+  author?: string;
+  credit?: MdxCourse["credit"];
   appearance?: CourseAppearance;
   position?: CoursePosition;
   workspaceId: string;
@@ -205,7 +209,9 @@ function CourseIndex({ setup }: { setup: LocalSetup }) {
             <MenuButton label="Sort local dojos" value={sortBy} onChange={setSortBy}
               options={[{ value: "recent", label: "Most recent" }, { value: "oldest", label: "Oldest activity" }, { value: "name", label: "Course name" }]} />
           </>}
-          courses={visibleCourses.map(course => ({ id: course.dojo, title: course.title, color: courseColor(courseArt(course.dojo, course.appearance)), mark: course.language,
+          courses={visibleCourses.map(course => ({ id: course.dojo, title: course.title, color: courseColor(courseArt(course.dojo, course.appearance)),
+            foreground: course.appearance?.foreground, shader: course.appearance?.shader, kicker: course.credit && course.author,
+            mark: course.credit ? <CourseCredit compact credit={course.credit} workspace={course.workspaceId} course={course.dojo} /> : course.language,
             href: `/learn/${encodeURIComponent(course.runId!)}`, caption: course.position?.complete ? "Completed" : course.position ? course.position.lessonTitle : humanTitle(course.kata ?? "Not started"),
             // The card is small: a started course shows its lesson name and progress, not its lesson and slide numbers
             detail: course.position ? undefined : course.description,

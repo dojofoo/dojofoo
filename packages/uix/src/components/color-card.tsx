@@ -1,8 +1,9 @@
-import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes, MouseEventHandler, ReactNode } from "react";
+import type { ButtonHTMLAttributes, ComponentType, CSSProperties, HTMLAttributes, MouseEventHandler, ReactNode } from "react";
 import { Icon } from "./app-shell";
 import { FlipCard } from "./flip-card";
 import { Network } from "./network";
 import { Opal } from "./opal";
+import { Squares } from "./squares";
 import { Topography } from "./topography";
 import { Waves } from "./waves";
 import { Tick02Icon } from "../lib/icons";
@@ -40,9 +41,10 @@ export type CardShape = "small" | "big";
 export type ColorCardProps = {
   /** The one color it is drawn from – any CSS color */
   color: string;
-  /** What drifts over it: the contour map ("topography", or true), points joined by lines ("network"), lines across a
-      rolling sea ("waves") or rings pushed out by noise ("opal") */
-  shader?: boolean | CardShaderKind;
+  /** Explicit ink pairs with a solid card color, keeping contrast across the entire face. */
+  foreground?: string;
+  /** Use a named effect, true for topography, or supply a component receiving the card's seed and overlay class. */
+  shader?: boolean | CardShaderKind | CardShaderComponent;
   /** Another seed, another drift */
   seed?: number | string;
   /** "small": a rectangle at fixed sizes; "big": a square whose type grows with it */
@@ -65,12 +67,13 @@ export type ColorCardProps = {
   className?: string;
 } & Pick<HTMLAttributes<HTMLElement>, "onPointerEnter" | "onFocus">;
 
-export function ColorCard({ color, shader = false, seed, size = "small", header, main, footer, progress, centered = false, flip = false, children, href, onNavigate, onClick, onPointerEnter, onFocus, "aria-label": ariaLabel, className }: ColorCardProps) {
+export function ColorCard({ color, foreground, shader = false, seed, size = "small", header, main, footer, progress, centered = false, flip = false, children, href, onNavigate, onClick, onPointerEnter, onFocus, "aria-label": ariaLabel, className }: ColorCardProps) {
   const seedNumber = typeof seed === "string" ? cardSeed(seed) : seed ?? cardSeed(color);
   const classes = cn("ui-card", size === "big" && "ui-card--big", centered && "ui-card--centered", progress !== undefined && "ui-card--progress", flip && "ui-card--flip", className);
-  const style = { "--card-color": color } as CSSProperties;
+  const style = { "--card-color": color, "--card-ink": foreground } as CSSProperties;
+  const palette = foreground && "bg-none! bg-(--card-color)! text-(--card-ink)!";
   const face = (
-    <span className="ui-card__face">
+    <span className={cn("ui-card__face", palette)}>
       <style href="ui-color-card" precedence="default">{css}</style>
       {shader && <CardShader kind={shader === true ? "topography" : shader} seed={seedNumber} className="ui-card__lines" />}
       {header && <span className="ui-card__row ui-card__head">{header}</span>}
@@ -78,7 +81,7 @@ export function ColorCard({ color, shader = false, seed, size = "small", header,
       {(footer || progress !== undefined) && (
         <span className="ui-card__foot">
           {footer && <span className="ui-card__row ui-card__row--end">{footer}</span>}
-          {progress !== undefined && <span className="ui-card__bar" aria-hidden="true"><i style={{ width: `${Math.max(progress, 3)}%` }} /></span>}
+          {progress !== undefined && <span className={cn("ui-card__bar", foreground && "bg-current/20!")} aria-hidden="true"><i className={foreground ? "bg-current!" : undefined} style={{ width: `${Math.max(progress, 3)}%` }} /></span>}
         </span>
       )}
     </span>
@@ -87,7 +90,7 @@ export function ColorCard({ color, shader = false, seed, size = "small", header,
     return (
       <div className={classes} style={style}>
         <FlipCard className="ui-card__flip" frontLabel={`${ariaLabel ?? "Card"} – show details`} backLabel={`${ariaLabel ?? "Card"} – show the front`}
-          front={face} back={<span className="ui-card__face ui-card__back"><style href="ui-color-card" precedence="default">{css}</style>{children}</span>} />
+          front={face} back={<span className={cn("ui-card__face ui-card__back", foreground && "bg-(--card-ink)! text-(--card-color)! [--muted:var(--card-color)]")}><style href="ui-color-card" precedence="default">{css}</style>{children}</span>} />
       </div>
     );
   }
@@ -133,11 +136,18 @@ export function CardDetails({ title = "Details", items }: { title?: string; item
   );
 }
 
-export type CardShaderKind = "topography" | "network" | "waves" | "opal";
+export type CardShaderKind = "topography" | "network" | "waves" | "opal" | "squares";
+type ShaderProps = { seed: number; className: string };
+export type CardShaderComponent = ComponentType<ShaderProps>;
 
 /** What drifts over a card – the contour map, the network, the waves or the opal – as the cards set it: white lines,
     screened over the colors by the card's own class (ui-card__lines), each kind at its own strength */
-export function CardShader({ kind, seed, className }: { kind: CardShaderKind; seed: number; className: string }) {
+export function CardShader({ kind, seed, className }: ShaderProps & { kind: CardShaderKind | CardShaderComponent }) {
+  if (typeof kind !== "string") {
+    const Effect = kind;
+    return <Effect className={className} seed={seed} />;
+  }
+  if (kind === "squares") return <Squares className={className} seed={seed} />;
   if (kind === "network") return <Network className={className} data-kind="network" speed={0.5} scale={2.5} seed={seed} />;
   if (kind === "waves") return <Waves className={className} data-kind="waves" speed={0.6} seed={seed} />;
   if (kind === "opal") return <Opal className={className} data-kind="opal" speed={0.25} seed={seed} />;

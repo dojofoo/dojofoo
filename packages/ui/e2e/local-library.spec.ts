@@ -84,7 +84,7 @@ test("the UIX library separates installed sessions from course previews and pres
         await route.fulfill({ status: 503, json: { error: "Local server restarting" } });
       } else await route.continue();
     });
-    await page.route("**/api/local/agents", route => route.fulfill({ json: agentDefinitions.filter(agent => inventoryAvailable && ["claude", "pi", "codex", "cursor"].includes(agent.id) && (agent.id !== "pi" || piInstalled))
+    await page.route("**/api/local/agents", route => route.fulfill({ json: agentDefinitions.filter(agent => inventoryAvailable && ["claude", "pi", "codex", "cursor", "grok"].includes(agent.id) && (agent.id !== "pi" || piInstalled))
       .map(agent => ({ ...agent, found: true, executable: `/mock/${agent.command}` })) }));
     await page.goto(origin);
     const loading = page.getByRole("status", { name: "Starting Dojo", exact: true });
@@ -106,7 +106,9 @@ test("the UIX library separates installed sessions from course previews and pres
     // Found, but Dojo doesn't teach through it yet: shown, and it can't be ticked
     const cursor = agentChoices.getByRole("checkbox", { name: /^Cursor/ });
     await expect(cursor).toHaveAttribute("aria-disabled", "true");
-    await expect(cursor).toHaveAccessibleDescription("Not supported yet");
+    await expect(cursor).toHaveAccessibleDescription("Not supported");
+    await expect(cursor).not.toContainText("via ACP");
+    await expect(agentChoices.getByRole("checkbox", { name: "Grok Build" })).toHaveAccessibleDescription("via ACP");
     await cursor.click({ force: true });
     await expect(cursor).not.toBeChecked();
     await expect(agentChoices.getByRole("checkbox", { name: /^Pi/ })).toHaveCount(0);
@@ -123,7 +125,7 @@ test("the UIX library separates installed sessions from course previews and pres
     }
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Pick your first courses" })).toBeVisible();
-    for (const title of [/Create your own dojo/, /How to run a dojo/]) {
+    for (const title of [/Create your own dojo/, /How to use dojofoo/]) {
       const choice = page.getByRole("checkbox", { name: title });
       if (!await choice.isChecked()) await page.getByRole("group", { name: "Courses to install", exact: true }).getByText(title).first().click();
       await expect(choice).toBeChecked();
@@ -134,7 +136,9 @@ test("the UIX library separates installed sessions from course previews and pres
     }
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.getByRole("button", { name: "Continue", exact: true }).click();
-    await page.getByRole("button", { name: "Continue anonymously", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Continue anonymously" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Skip for now" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(page.getByRole("radio", { name: "Default", exact: true })).toBeChecked();
     await expect(page.getByRole("radio", { name: /^Auto/ })).toBeChecked();
     await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -145,98 +149,29 @@ test("the UIX library separates installed sessions from course previews and pres
     expect(setup.status()).toBe(200);
     await expect(page.getByRole("heading", { name: "Your courses", exact: true })).toBeVisible();
     const installed = await page.request.get(`${origin}/api/control/starters`).then(response => response.json());
-    expect(installed).toEqual(expect.arrayContaining(["create-your-own-dojo", "how-to-run-a-dojo"].map(courseId => expect.objectContaining({ courseId, workspaceId: courses.find(course => course.workspaceName === "alpha")!.workspaceId }))));
-    await page.getByRole("link", { name: /^How to run a dojo, / }).click();
-    await expect(page.getByRole("group", { name: "Lessons", exact: true })).toContainText("Find your place");
-    const learning = await page.request.get(`${origin}/api/control/courses/how-to-run-a-dojo`).then(response => response.json());
+    expect(installed).toEqual(expect.arrayContaining(["create-your-own-dojo", "how-to-use-dojofoo"].map(courseId => expect.objectContaining({ courseId, workspaceId: courses.find(course => course.workspaceName === "alpha")!.workspaceId }))));
+    // This journey exercises the real course renderer. The agent-chat fixture's
+    // empty preview response is only appropriate for its isolated chat mounts.
+    await page.route(`${origin}/api/teaching/preview`, route => route.continue());
+    await page.getByRole("link", { name: /^How to use dojofoo, / }).click();
+    const learning = await page.request.get(`${origin}/api/control/courses/how-to-use-dojofoo`).then(response => response.json());
     const sessionUrl = `${origin}/learn/${learning.runId}`;
     await expect(page).toHaveURL(sessionUrl);
-    await expect(page.getByRole("group", { name: "Lessons", exact: true })).toBeVisible();
-    await expect(page.getByRole("group", { name: "Dashboard", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Explore", exact: true })).toHaveCount(0);
-    await page.getByRole("navigation", { name: "Breadcrumb", exact: true }).getByRole("button", { name: "Dashboard", exact: true }).click();
-    await page.getByRole("link", { name: "Explore", exact: true }).click();
-    await expect(page.getByRole("list", { name: "Featuring", exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: "Continue How to run a dojo", exact: true }).click();
-    await expect(page).toHaveURL(sessionUrl);
-    const surface = page.getByTestId("interactive-material");
-    const iframe = surface.locator('iframe');
-    const material = page.frameLocator('iframe[title="How to run a dojo slides"]');
-    await expect(iframe).toHaveAttribute('sandbox', 'allow-scripts');
-    const bounds = await iframe.boundingBox();
-    expect(bounds!.width / bounds!.height).toBeCloseTo(16 / 9, 2);
-    await expect(material.locator('.slidev-layout').first()).toBeVisible();
-    await expect(material.getByRole("heading", { name: "Find your place", exact: true })).toBeVisible();
-    await expect(material.locator("html")).toHaveClass(/dark/);
-    const sidebarLessons = page.getByRole("group", { name: "Lessons", exact: true }).locator(".ui-as-side__text");
-    await expect(sidebarLessons).toHaveCount(6);
-    const lessonTitles = await sidebarLessons.allTextContents();
-    await expect(surface.getByRole("tablist")).toHaveCount(0);
-    await expect(material.getByRole("button", { name: "Next slide", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "How to use dojofoo", exact: true })).toBeVisible();
+    await page.getByRole("navigation", { name: "Main menu", exact: true }).getByRole("button", { name: "Course structure", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "A course has a destination", exact: true })).toBeVisible();
     const historyBeforeSlide = await page.evaluate(() => history.length);
-    await surface.getByRole("button", { name: "Next slide", exact: true }).click();
-    await expect(surface.getByRole("button", { name: "Finish lesson", exact: true })).toBeDisabled();
-    await expect(material.getByRole("textbox", { name: "Your answer", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Next slide", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "A lesson develops one part of that topic", exact: true })).toBeVisible();
     expect(await page.evaluate(() => history.length)).toBe(historyBeforeSlide);
-    await page.goBack();
-    await expect(page).toHaveURL(`${origin}/explore`);
-    await page.goForward();
-    await expect(page).toHaveURL(sessionUrl);
-    await expect(material.getByRole("textbox", { name: "Your answer", exact: true })).toBeVisible();
-    await material.getByRole("textbox", { name: "Your answer", exact: true }).fill("a different folder");
-    await expect(material.getByRole("button", { name: "Check answer", exact: true })).toBeVisible();
-    await material.getByRole("button", { name: "Check answer", exact: true }).click();
-    await expect(surface.getByRole("button", { name: "Finish lesson", exact: true })).toBeDisabled();
-    await material.getByRole("textbox", { name: "Your answer", exact: true }).fill("the course workspace");
-    await material.getByRole("button", { name: "Check answer", exact: true }).click();
-    await surface.getByRole("button", { name: "Previous slide", exact: true }).click();
-    await expect(material.getByRole("heading", { name: "Find your place", exact: true })).toBeVisible();
-    await surface.getByRole("button", { name: "Next slide", exact: true }).click();
-    await expect(material.getByRole("status").filter({ hasText: "Correct:" })).toBeVisible();
-    await surface.getByRole("button", { name: "Finish lesson", exact: true }).click();
-    await expect(material.getByRole("heading", { name: "Lesson complete", exact: true })).toBeVisible();
-    await expect(material.getByRole("button", { name: "Next lesson", exact: true })).toHaveCount(0);
-    await expect(surface.getByRole("button", { name: "Next lesson", exact: true })).toBeVisible();
-    await page.screenshot({ path: info.outputPath("course-completion-slide.png") });
     await page.reload();
-    await expect(material.getByRole("heading", { name: "Lesson complete", exact: true })).toBeVisible();
-    await surface.getByRole("button", { name: "Next lesson", exact: true }).click();
-    await expect(material.getByRole("heading", { name: "Find the material for this lesson", exact: true })).toBeVisible();
-    expect(await sidebarLessons.allTextContents()).toEqual(lessonTitles);
-    await expect(page).toHaveURL(sessionUrl);
-    await page.screenshot({ path: info.outputPath("course-lessons-slides.png") });
+    await expect(page.getByRole("heading", { name: "A lesson develops one part of that topic", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Next slide", exact: true }).click();
+    await page.getByRole("button", { name: "Finish lesson", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Material, work, and mentor", exact: true })).toBeVisible();
+    await page.screenshot({ path: info.outputPath("course-completion-slide.png"), animations: "disabled" });
     await page.getByRole("navigation", { name: "Breadcrumb", exact: true }).getByRole("button", { name: "Dashboard", exact: true }).click();
-    const savedCourse = page.getByRole("link", { name: /^How to run a dojo, / });
-    await expect(savedCourse).toContainText("Find the material for this lesson");
-    await expect(savedCourse).not.toContainText("Lesson 2 of 6");
-    await savedCourse.click();
-    await expect(page).toHaveURL(sessionUrl);
-    await expect(material.getByRole("heading", { name: "Find the material for this lesson", exact: true })).toBeVisible();
-    await iframe.evaluate(element => { element.dataset.continuity = "same-deck"; });
-    for (const [index, answer] of ["sidebar", "hint", "agent", "yes", "auto"].entries()) {
-      await surface.getByRole("button", { name: "Next slide", exact: true }).click();
-      await material.getByRole("textbox", { name: "Your answer", exact: true }).fill(answer);
-      await material.getByRole("button", { name: "Check answer", exact: true }).click();
-      await surface.getByRole("button", { name: "Finish lesson", exact: true }).click();
-      await expect(material.getByRole("heading", { name: index === 4 ? "Course complete" : "Lesson complete", exact: true })).toBeVisible();
-      if (index < 4) await surface.getByRole("button", { name: "Next lesson", exact: true }).click();
-    }
-    await expect(page).toHaveURL(sessionUrl);
-    expect(await sidebarLessons.allTextContents()).toEqual(lessonTitles);
-    await expect(iframe).toHaveAttribute("data-continuity", "same-deck");
-    await page.reload();
-    await expect(material.getByRole("heading", { name: "Course complete", exact: true })).toBeVisible();
-    await expect(material.locator("[data-slidev-no]:visible")).toHaveCount(1);
-    await expect.poll(() => material.getByRole("heading", { name: "Course complete", exact: true }).evaluate(element => {
-      const bounds = element.getBoundingClientRect();
-      return element.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2));
-    })).toBe(true);
-    await expect.poll(() => material.getByRole("heading", { name: "Course complete", exact: true }).evaluate(element =>
-      getComputedStyle(element.closest("[data-slidev-no]")!).transform)).toBe("none");
-    await expect.poll(() => material.locator("body").evaluate(() =>
-      document.getAnimations().filter(animation => animation.playState === "running").length)).toBe(0);
-    await page.screenshot({ path: info.outputPath("course-finished-slide.png") });
-    await surface.getByRole("button", { name: "Back to courses", exact: true }).click();
+    await page.unroute(`${origin}/api/teaching/preview`);
     await expect(page.getByRole("heading", { name: "Your courses", exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Explore", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Find your next course", exact: true })).toBeVisible();
@@ -320,7 +255,7 @@ test("the UIX library separates installed sessions from course previews and pres
     await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
     await expect(authoringTree).toBeHidden();
     await expect(page.getByLabel("Course card preview", { exact: true })).toBeHidden();
-    await expect(page.getByRole("button", { name: "Evals", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Evals", exact: true })).toHaveCount(process.env.VITE_DOJO_EVALS === "true" ? 1 : 0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.reload();
     await expect(page.getByRole("button", { name: "Expand sidebar", exact: true })).toBeVisible();

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "./button";
 import { MenuButton } from "./app-shell";
 import { Icon } from "./app-shell";
@@ -16,19 +16,48 @@ const descriptions: Record<ContentKind, string> = {
   code: "Adjust the editor without changing your code.",
 };
 
-export function ContentSettings({ kind = "code", onClose }: { kind?: ContentKind | "all"; onClose: () => void }) {
+/** Extension content stays in the same drawer and uses the workspace's tab navigation. */
+export type ContentSettingsTab = {
+  label: string;
+  body: ReactNode;
+  footer?: string;
+  onReset?: () => void;
+  busy?: boolean;
+};
+
+export function ContentSettings({ kind = "code", tabs = [], requestedTab, onClose }: {
+  kind?: ContentKind | "all"; tabs?: ContentSettingsTab[]; requestedTab?: string; onClose: () => void;
+}) {
   const preferences = useContentPreferences();
   const { editorSize } = useUiPreferences();
-  const [section, setSection] = useState<ContentKind>(kind === "all" ? "material" : kind);
-  useEffect(() => { setSection(kind === "all" ? "material" : kind); }, [kind]);
+  const initial = kind === "all" ? "material" : kind;
+  const panel = useRef<HTMLElement>(null);
+  const [selected, setSelected] = useState(requestedTab ?? labels[initial]);
+  useEffect(() => {
+    setSelected(requestedTab ?? labels[initial]);
+    if (!requestedTab) return;
+    const frame = requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [initial, requestedTab]);
   const sections: ContentKind[] = kind === "all" ? ["material", "video", "slides", "code"] : kind === "material" ? ["material"] : ["material", kind];
-  const reset = () => { resetContentPreferences(section); if (section === "code") setUiPreferences({ editorSize: 16.5 }); };
-  return <aside className="ui-as-brief ui-content-settings" aria-label="Settings">
+  const options = [...sections.map(key => labels[key]), ...tabs.map(tab => tab.label)];
+  const label = options.includes(selected) ? selected : labels[initial];
+  const tab = tabs.find(item => item.label === label);
+  const section = sections.find(item => labels[item] === label);
+  const reset = section ? () => {
+    resetContentPreferences(section);
+    if (section === "code") setUiPreferences({ editorSize: 16.5 });
+  } : tab?.onReset;
+  return <aside ref={panel} className="ui-as-brief ui-content-settings" aria-label="Settings" aria-busy={tab?.busy}
+    onKeyDown={event => {
+      if (event.key === "Escape" && !event.defaultPrevented) { event.stopPropagation(); onClose(); }
+    }}>
     <style href="ui-content-settings" precedence="default">{css}</style>
     <header className="ui-content-settings__header"><b>Content settings</b><button type="button" className="ui-content-settings__close" aria-label="Close settings" onClick={onClose}><Icon icon={Cancel01Icon} size={15} /></button></header>
-    <SegmentedControl kind="tabs" fill label="Content settings sections" options={sections.map(key => labels[key])} value={labels[section]} onChange={label => setSection(sections.find(key => labels[key] === label)!)} className="ui-content-settings__tabs" />
-    <div className="ui-content-settings__body scroll-fade" role="tabpanel" aria-label={labels[section]}>
-      <p className="ui-content-settings__intro">{descriptions[section]}</p>
+    <SegmentedControl kind="tabs" fill label="Content settings sections" options={options} value={label} onChange={setSelected} className="ui-content-settings__tabs" />
+    <div className="ui-content-settings__body scroll-fade" role="tabpanel" aria-label={label}>
+      {section && <p className="ui-content-settings__intro">{descriptions[section]}</p>}
+      {tab?.body}
       {section === "material" && <>
         <Choice label="Text size" value={String(preferences.material.textSize)} options={[["13", "Small"], ["15", "Default"], ["17", "Large"]]} onChange={value => setContentPreferences("material", { textSize: Number(value) })} />
         <Choice label="Reading width" value={preferences.material.width} options={[["comfortable", "Comfortable"], ["wide", "Wide"]]} onChange={value => setContentPreferences("material", { width: value as "comfortable" | "wide" })} />
@@ -55,16 +84,17 @@ export function ContentSettings({ kind = "code", onClose }: { kind?: ContentKind
         <Toggle label="Coverage markers" note="Show coverage supplied by the lesson’s tests." checked={preferences.code.coverage} onChange={coverage => setContentPreferences("code", { coverage })} />
       </>}
     </div>
-    <footer className="ui-content-settings__footer"><small>Changes apply immediately.</small><Button size="sm" variant="ghost" aria-label={`Reset ${labels[section]} defaults`} onClick={reset}>Reset defaults</Button></footer>
+    <footer className="ui-content-settings__footer"><small>{tab?.footer ?? "Changes apply immediately."}</small>
+      {reset && <Button size="sm" variant="ghost" aria-label={`Reset ${label} defaults`} onClick={tab?.busy ? undefined : reset}>Reset defaults</Button>}</footer>
   </aside>;
 }
 function Row({ label, note, children }: { label: string; note?: string; children: ReactNode }) {
   return <div className="ui-content-settings__row"><span>{label}{note && <small>{note}</small>}</span>{children}</div>;
 }
-function Toggle({ label, note, checked, onChange }: { label: string; note?: string; checked: boolean; onChange: (value: boolean) => void }) {
-  return <Row label={label} note={note}><Switch aria-label={label} checked={checked} onCheckedChange={onChange} /></Row>;
+export function Toggle({ label, note, checked, disabled, onChange }: { label: string; note?: string; checked: boolean; disabled?: boolean; onChange: (value: boolean) => void }) {
+  return <Row label={label} note={note}><Switch aria-label={label} disabled={disabled} checked={checked} onCheckedChange={onChange} /></Row>;
 }
-function Choice({ label, value, options, onChange }: { label: string; value: string; options: string[][]; onChange: (value: string) => void }) {
+export function Choice({ label, value, options, onChange }: { label: string; value: string; options: string[][]; onChange: (value: string) => void }) {
   return <Row label={label}><MenuButton label={label} value={value} options={options.map(([value, label]) => ({ value, label }))} onChange={onChange} /></Row>;
 }
 const css = `

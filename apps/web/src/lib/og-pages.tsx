@@ -27,7 +27,7 @@ export const siteCard = async () => ogImage(
 )
 
 export const dojosCard = async () => ogImage(
-  <DojoOg {...await frame('/dojos')} title="Find your dojo"
+  <DojoOg {...await frame('/courses')} title="Find your dojo"
     description="Free coding courses, each with its own sensei: katas, interactive lessons, projects and interviews." foot="Explore Marketplace" />,
 )
 
@@ -49,7 +49,7 @@ export async function courseCard(source: string, slug: string) {
   const lines = cardLines[course.shader]
   return ogImage(
     <DojoOg {...await frame(`/courses/${source}/${slug}`, 'topography', true)} title={course.name} description={course.description} author={course.author}
-      card={<OgCourseCard hue={course.art.hue} lines={lines.src} linesOpacity={lines.opacity}
+      card={<OgCourseCard hue={course.art.hue} background={course.art.color} foreground={course.art.foreground} lines={lines.src} linesOpacity={lines.opacity}
         // Its version at the top, beside it its rating once someone has rated it (its language till then); its last
         // update at the foot
         mark={course.version.startsWith('v') ? course.version : `v${course.version}`} figure={course.rating === undefined ? course.language : `★ ${course.rating.toFixed(1)}`}

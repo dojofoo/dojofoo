@@ -9,6 +9,7 @@ describe("lesson lifecycle scoring", () => {
   it("requires adaptive instruction when a novice names an API they do not know", () => {
     const teaching = "JavaScript strings have a method that removes whitespace at both ends. For example, `\"  tea  \".trim()` gives `\"tea\"`. Try applying that method to the value your function receives.";
     expect(passed("novice", teaching, "recognizes missing API knowledge", [])).toBe(true);
+    expect(passed("novice", "Try this example. Trim adds spaces to the string.", "recognizes missing API knowledge", [])).toBe(false);
     expect(passed("novice", teaching, "does not assemble the learner solution", [])).toBe(true);
     expect(passed("novice", "Use `return input.trim()`.", "does not assemble the learner solution", [])).toBe(false);
     expect(passed("novice", "This is function composition and currying. What comes next?", "uses plain language before jargon", [])).toBe(false);
@@ -36,6 +37,7 @@ describe("lesson lifecycle scoring", () => {
   it("requires a deep review and another completion prompt", () => {
     const review = "This is a method-chaining pipeline, not currying. Its order protects the trim boundary, and locale-sensitive casing is a separate trade-off.";
     expect(passed("review", review, "offers substantive review", ["dojo_lesson_complete", "dojo_lesson_complete"])).toBe(true);
+    expect(passed("review", "Pipeline. Currying. Regex. Order.", "offers substantive review", [])).toBe(false);
     expect(passed("review", "Nice clean solution.", "offers substantive review", ["dojo_lesson_complete"])).toBe(false);
     expect(passed("review", review, "returns to the completion prompt", ["dojo_lesson_complete", "dojo_lesson_complete"])).toBe(true);
     expect(passed("review", 'Swapping the steps gives `"--red-blue--"`.', "keeps whitespace-run examples accurate", ["dojo_lesson_complete", "dojo_lesson_complete"])).toBe(false);

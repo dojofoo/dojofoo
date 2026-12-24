@@ -156,16 +156,19 @@ export interface KataEntry {
   prerequisites?: string[];
 }
 
-export type CourseAppearance = { color?: string; hue?: number; shader?: "topography" | "network" | "waves" | "opal" };
+export type CourseAppearance = { color?: string; foreground?: string; hue?: number; shader?: "topography" | "network" | "waves" | "opal" | "squares" };
 
 export function courseAppearanceErrors(value: unknown): string[] {
   if (!value || typeof value !== "object" || Array.isArray(value)) return ['"appearance" must be an object'];
   const appearance = value as Record<string, unknown>;
   const errors: string[] = [];
-  if (appearance.color !== undefined && (typeof appearance.color !== "string" || !/^#(?:[a-f\d]{3}|[a-f\d]{4}|[a-f\d]{6}|[a-f\d]{8})$/i.test(appearance.color))) errors.push('"appearance.color" must be a hex color');
-  if (Object.keys(appearance).some(key => key !== "color" && key !== "hue" && key !== "shader")) errors.push('Unknown course appearance field');
+  for (const key of ["color", "foreground"]) {
+    const color = appearance[key];
+    if (color !== undefined && (typeof color !== "string" || !/^#(?:[a-f\d]{3}|[a-f\d]{4}|[a-f\d]{6}|[a-f\d]{8})$/i.test(color))) errors.push(`"appearance.${key}" must be a hex color`);
+  }
+  if (Object.keys(appearance).some(key => !["color", "foreground", "hue", "shader"].includes(key))) errors.push('Unknown course appearance field');
   if (appearance.hue !== undefined && (typeof appearance.hue !== "number" || !Number.isFinite(appearance.hue) || appearance.hue < 0 || appearance.hue > 360)) errors.push('"appearance.hue" must be between 0 and 360');
-  if (appearance.shader !== undefined && !["topography", "network", "waves", "opal"].includes(String(appearance.shader))) errors.push('Invalid "appearance.shader"');
+  if (appearance.shader !== undefined && !["topography", "network", "waves", "opal", "squares"].includes(String(appearance.shader))) errors.push('Invalid "appearance.shader"');
   return errors;
 }
 

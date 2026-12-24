@@ -14,4 +14,6 @@ export function courseHue(id: string): number {
   return Math.round((hash * 0.618033988749895 % 1) * 360);
 }
 
-export const courseArt = (id: string, appearance?: CourseAppearance): CourseArtwork => ({ color: appearance?.color, hue: appearance?.hue ?? courseHue(id), glyph: "" });
+export const courseArt = (id: string, appearance?: CourseAppearance): CourseArtwork => ({
+  color: appearance?.color, foreground: appearance?.foreground, hue: appearance?.hue ?? courseHue(id), glyph: "",
+});

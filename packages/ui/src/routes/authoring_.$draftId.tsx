@@ -1,6 +1,7 @@
+import { courseEvalsEnabled } from "@/lib/course-evals";
 import { courseChapters } from "@dojofoo/config/chapters";
 import { AuthoringCourseCard } from "@dojofoo/uix/components/authoring-course-card";
-import { EvalsPanel } from "@dojofoo/uix/components/evals";
+import { AuthoringEvaluationOverview, type DraftEvaluations } from "@/components/authoring-evaluation-overview";
 import { courseArt } from "@/lib/course-color";
 import { CourseAuthoringSidebar } from "@dojofoo/uix/components/course-authoring-sidebar";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -117,7 +118,8 @@ function AuthoringPage() {
     selectWorkspace(next);
   }, setError);
   const previewable = Boolean(activeFile && isAuthoringPreviewable(activeFile.path));
-  const evalReady = workspace && selectedLesson
+  const unsaved = Boolean(files?.some(editorFiles.dirty));
+  const evalReady = !unsaved && workspace && selectedLesson
     ? [...workspace.courseChecks, ...selectedLesson.checks].every(({ ready }) => ready)
     : false;
 
@@ -129,7 +131,7 @@ function AuthoringPage() {
   }, [selectedLessonId, scope]);
 
   useEffect(() => {
-    if (!selectedLessonId || scope !== "lesson") return;
+    if (!courseEvalsEnabled || !selectedLessonId || scope !== "lesson") return;
     const controller = new AbortController();
     const url = new URL(authoringApi("/api/authoring/report"), window.location.origin);
     url.searchParams.set("lessonId", selectedLessonId);
@@ -157,16 +159,33 @@ function AuthoringPage() {
 
   // Sidebar status per lesson; the watcher refreshes `workspace` on every
   // file or report change, so this follows Kyoshi's evaluations too.
-  const [lessonStatuses, setLessonStatuses] = useState<Record<string, string>>({});
+  const [evaluations, setEvaluations] = useState<DraftEvaluations | null>(null);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
+  const [reportEpoch, setReportEpoch] = useState(0);
+  const [runningId, setRunningId] = useState<string | null>(null);
+  const reloadReports = () => setReportEpoch(epoch => epoch + 1);
   useEffect(() => {
-    if (!workspace) return;
+    if (!courseEvalsEnabled || !workspace) return;
     const controller = new AbortController();
-    void fetch(authoringApi("/api/authoring/reports"), withAuthoringWorkspace({ signal: controller.signal }))
-      .then(response => response.ok ? response.json() as Promise<{ statuses: Record<string, string> }> : null)
-      .then(result => { if (result && !controller.signal.aborted) setLessonStatuses(result.statuses); })
-      .catch(() => {});
+    void request<DraftEvaluations>(authoringApi("/api/authoring/reports"), { signal: controller.signal })
+      .then(result => {
+        if (controller.signal.aborted) return;
+        if (!result.lessons) throw new Error("Missing lesson reports");
+        setEvaluations(result);
+        setOverviewError(null);
+        setEvaluationError(current => {
+          if (!current || current.source !== "run") return current;
+          const report = result.lessons[current.lessonId]?.report;
+          return report?.completedAt && report.status !== "stale" && report.directory !== current.previousReport ? null : current;
+        });
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setEvaluations(null);
+        setOverviewError("Could not load the draft’s evaluations.");
+      });
     return () => controller.abort();
-  }, [workspace]);
+  }, [workspace, reportEpoch, reportOpen]);
 
   const visibleReport = scope === "lesson" && selectedLessonId && evaluationReport?.lessonIds.at(-1) === selectedLessonId ? evaluationReport : null;
   const visibleEvaluationError = scope === "lesson" && evaluationError?.lessonId === selectedLessonId ? evaluationError : null;
@@ -338,14 +357,34 @@ function AuthoringPage() {
     } finally { setBusy(""); }
   }
 
-  async function runEvals() {
-    if (!selectedLessonId) return;
-    const lessonId = selectedLessonId;
+  async function allowEvaluations(enabled: boolean) {
+    const previous = evaluations;
+    setBusy("Saving evaluation settings…");
+    setEvaluations(current => current && { ...current, enabled });
+    try {
+      await request(authoringApi("/api/authoring/evaluation-settings"), {
+        method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ enabled }),
+      });
+      reloadReports();
+    } catch (cause) {
+      setEvaluations(previous);
+      setOverviewError(errorMessage(cause));
+    }
+    finally { setBusy(""); }
+  }
+
+  async function runEvals(lessonId: string, fromOverview = false) {
+    if (busy || unsaved) return;
+    const previousReport = evaluations?.lessons[lessonId]?.report?.directory ?? (reportLesson.current === lessonId ? evaluationReport?.directory : undefined);
+    setRunningId(lessonId);
     setBusy("Trialing Sensei and judging teaching…");
     setEvaluationError(null);
     try {
       const settings = await request<EvaluationSettings | null>(authoringApi("/api/authoring/evaluation-settings"));
-      if (!settings?.enabled) { setEvaluationError({ lessonId, source: "run", message: "Teaching evaluations are off for this draft.", previousReport: evaluationReport?.directory }); return; }
+      if (!settings?.enabled) {
+        if (!fromOverview && reportLesson.current === lessonId) { setEvalsView("overview"); setReportOpen(true); }
+        return;
+      }
       const result = await request<ReportResponse>(authoringApi("/api/authoring/evals"), {
         body: JSON.stringify({ lessonIds: [lessonId], callId: crypto.randomUUID() }),
         headers: { "content-type": "application/json" },
@@ -353,14 +392,16 @@ function AuthoringPage() {
       });
       // The run belongs to the lesson where it started, not the view open
       // when it finishes. Returning to that lesson reads its saved report.
+      if (result.report?.status === "infrastructure-failed" && !result.report.directory) {
+        throw new Error(result.report.error || "Evaluation could not finish.");
+      }
       if (reportLesson.current === lessonId) {
         setEvaluationReport(result.report);
-        setEvalsView("report");
-        setReportOpen(true);
+        if (!fromOverview) { setEvalsView("report"); setReportOpen(true); }
       }
     } catch (cause) {
-      setEvaluationError({ lessonId, source: "run", message: errorMessage(cause), previousReport: evaluationReport?.directory });
-    } finally { setBusy(""); }
+      setEvaluationError({ lessonId, source: "run", message: errorMessage(cause), previousReport });
+    } finally { setBusy(""); setRunningId(null); reloadReports(); }
   }
 
   const brand = <Link to="/" className="flex items-center" aria-label="Dojo dashboard"><BrandLogo className="aspect-[2567/1211] h-6 w-auto" /></Link>;
@@ -388,7 +429,8 @@ function AuthoringPage() {
   const sidebarChapters = courseChapters(workspace).map(chapter => ({ ...chapter,
     files: workspace.chapters?.find(entry => entry.id === chapter.id)?.files ?? [],
     lessons: workspace.lessons.filter(lesson => (lesson.chapter?.id ?? "default") === chapter.id).map(lesson => {
-      const verdict = lessonStatuses[lesson.id];
+      if (!courseEvalsEnabled) return lesson;
+      const verdict = evaluations?.statuses[lesson.id];
       const status = authoringEvaluationStatus(verdict);
       return { ...lesson, status: <Tooltip content={status.label} side="right"><span role="img" tabIndex={0} aria-label={status.label} className="flex size-4 shrink-0 items-center justify-center text-[var(--brand)]">
         {verdict === "passed" ? <Icon icon={DoneIcon} size={13} /> : verdict?.endsWith("failed") ? <Icon icon={Cancel01Icon} size={13} /> : <i className="size-1.5 rounded-full bg-current opacity-60" />}
@@ -411,13 +453,29 @@ function AuthoringPage() {
       }); }} />} />;
   const selectedChapter = workspace.chapters?.find(chapter => chapter.files?.some(file => file.path === activeFilePath));
   const activeResource = reportOpen ? "authoring:evals" : `file:${activeFilePath}`;
-  const evaluationAction = scope === "lesson" && selectedLessonId ? <UIXButton size="sm" variant="ghost" disabled={Boolean(busy) || !evalReady} onClick={() => void runEvals()} title={evalReady ? "Evaluate selected lesson with configured models and two judges (uses model quota)" : "Complete the authoring checklist first"} type="button">Evaluate lesson</UIXButton> : null;
+  const evaluationAction = courseEvalsEnabled && scope === "lesson" && selectedLessonId ? <UIXButton size="sm" variant="ghost"
+    disabled={Boolean(busy) || !evalReady || evaluations?.lessons[selectedLessonId]?.remaining === 0 || Object.values(evaluations?.statuses ?? {}).includes("running")}
+    onClick={() => void runEvals(selectedLessonId)} title={unsaved ? "Save your edits first" : evalReady ? "Evaluate selected lesson with configured models and two judges (uses model quota)" : "Complete the authoring checklist first"} type="button">Evaluate lesson</UIXButton> : null;
   return <div className="h-dvh overflow-hidden">
     <AgentChatWorkspace {...shell} navigationTransition={false} contentKind="code" active={activeResource}
-      evals={evalsView === "report" && visibleReport ? <AuthoringEvaluationReport report={visibleReport} actions={evaluationAction} /> : <EvalsPanel />}
-      evalsOpen={reportOpen} onEvalsOpenChange={open => { if (open) setEvalsView(visibleReport ? "report" : "overview"); setReportOpen(open); }}
-      navigation={[{ id: "authoring-views", items: [{ id: "authoring:evals", label: "Evals", icon: EvalsIcon }] }, { id: "authoring-files", items: [], before: sidebar }]}
-      onNavigate={id => { if (id === "authoring:evals") { setEvalsView("overview"); setReportOpen(true); } }}
+      evals={!courseEvalsEnabled ? undefined : evalsView === "report" && visibleReport ? <AuthoringEvaluationReport report={visibleReport} actions={<>
+        <UIXButton size="sm" variant="secondary" onClick={() => setEvalsView("overview")}>Overview</UIXButton>{evaluationAction}</>} /> :
+        <AuthoringEvaluationOverview draft={workspace} data={evaluations} busy={Boolean(busy)} unsaved={unsaved}
+          initialId={runningId ?? selectedLessonId} runningId={runningId} loadError={overviewError}
+          runError={evaluationError?.source === "run" ? evaluationError : null} onReload={reloadReports}
+          onEnabled={enabled => void allowEvaluations(enabled)} onRun={id => void runEvals(id, true)}
+          onAdd={() => { setReportOpen(false); void addLesson(workspace.chapters?.[0]?.id); }}
+          onEdit={lesson => {
+            const file = lesson.files.find(file => file.path === lesson.senseiPath) ?? lesson.files[0];
+            if (file) selectLessonFile(lesson, file.path);
+            else selectRootFile("dojo.yaml");
+          }} />}
+      evalsOpen={courseEvalsEnabled && reportOpen} onEvalsOpenChange={open => { if (open) setEvalsView(visibleReport ? "report" : "overview"); setReportOpen(open); }}
+      navigation={[
+        ...(courseEvalsEnabled ? [{ id: "authoring-views", items: [{ id: "authoring:evals", label: "Evals", icon: EvalsIcon }] }] : []),
+        { id: "authoring-files", items: [], before: sidebar },
+      ]}
+      onNavigate={id => { if (courseEvalsEnabled && id === "authoring:evals") { setEvalsView("overview"); setReportOpen(true); } }}
       crumbs={[
         dashboardCrumb,
         { label: workspace.name || "Untitled dojo", onClick: () => selectRootFile(workspace.rootFiles[0]?.path ?? "dojo.yaml") },

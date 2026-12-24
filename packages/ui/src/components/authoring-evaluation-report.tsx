@@ -21,12 +21,20 @@ export function AuthoringEvaluationReport({ report, actions }: { report: Evaluat
       result.verdict.criteria.forEach((criterion, criterionIndex) => findings.push({
         key: `${stage}:${index}:${criterionIndex}`, criterion: criterion.id, judge: result.judge,
         stage: stage === "material" ? "Material" : "Teaching",
-        status: criterion.pass ? "pass" : report.decisions?.[stage]?.disputed.some(({ id }) => id === criterion.id) ? "disputed" : "revise",
-        evidence: criterion.evidence, improvement: criterion.improvement,
+        status: criterion.pass ? "pass" : report.decisions?.[stage]?.disputed?.some(({ id }) => id === criterion.id) ? "disputed" : "revise",
+        evidence: criterion.evidence || "No evidence was recorded.", improvement: /^none( needed)?\.?$/iu.test(criterion.improvement) ? undefined : criterion.improvement,
       }));
     }
   }
-  return <EvalsReportPanel title={statuses[report.status]} subtitle={[report.lessonIds.at(-1), report.stage].filter(Boolean).join(" · ")}
-    notice={report.lessonIds.length > 1 ? `Completed before this trial: ${report.lessonIds.slice(0, -1).join(" · ")}. These lessons were not re-evaluated.` : undefined}
+  const context = [
+    report.lessonIds.length > 1 && report.priorLessons !== "teach" && `Completed before this trial: ${report.lessonIds.slice(0, -1).join(" · ")}. These lessons were not re-evaluated.`,
+    "The simulation supplies the code edits. Independent learning remains unassessed.",
+  ];
+  const timestamp = Date.parse(report.startedAt);
+  return <EvalsReportPanel title={statuses[report.status]} subtitle={[report.lessonIds.at(-1), report.stage,
+    report.runtime?.agent, report.runtime?.model, Number.isFinite(timestamp) && new Date(timestamp).toLocaleString(),
+    report.materialHash && `Snapshot ${report.materialHash.slice(0, 8)}`,
+  ].filter(Boolean).join(" · ")}
+    notice={context.filter(Boolean).join(" ")}
     error={report.error} findings={findings} limitations={limitations} actions={actions} note="Simulation evidence, not a guarantee of learning outcomes." />;
 }

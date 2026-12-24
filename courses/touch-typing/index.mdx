@@ -1,0 +1,101 @@
+---
+id: touch-typing
+title: Touch typing
+intro: true
+practice:
+  view: MonkeyTypeView
+  modifiers:
+    rollover:
+      label: Rollover
+      note: Hold each boxed key until you press the next one. You can lift between keys that use the same finger and pause at Space.
+    noGuide:
+      label: Hide Guide
+      note: Hide the keyboard across all lessons and deliberate practice. Ctrl+G toggles it.
+  settingsTabs:
+    Keyboard:
+      course.layout: Layout
+      course.pace: Pace dots
+      course.wordCheck: Word checks
+  skill: typing-practice
+  authoring: true
+  map:
+    asset: assets/hands.svg
+    title: Finger progress
+    caption: Based on usual finger positions. Thumbs share Space, so they stay neutral.
+    checkpoints: [home, outer, mix, numbers, precision]
+  patterns: [isolate, build, contrast, flow, passage]
+  notify: review
+  history: sequences-v1
+  index: sequences.json
+  analysis: measurements.js
+  coaching:
+    metric: wpm
+    quality: accuracy
+    minimum: 97
+    threshold: 25
+    group: pairs
+    recovery: true
+    stalls: true
+    encouragement: true
+  settings:
+    course.layout: [QWERTY, Dvorak, "QWERTZ (DE)"]
+    course.pace: [true, false]
+    course.wordCheck: [off, auto, bw, tc, xt, av, cu, ug, qu, th, er]
+credit:
+  name: Monkeytype
+  url: https://monkeytype.com/
+  icon: assets/icon.png
+  figure: assets/monkey.svg#idle
+  placement: top
+  frames:
+    left: assets/monkey.svg#left
+    right: assets/monkey.svg#right
+    both: assets/monkey.svg#both
+---
+<Course.Overview>
+  <Course.Header src="assets/alpine-lake.png" alt="Morning light on snowy peaks reflected in a quiet alpine lake" />
+
+  <Course.Features>
+    <Course.Feature title="Find your way home">
+      Feel the raised marks under your index fingers. Use them to find the home row after each reach.
+    </Course.Feature>
+    <Course.Feature title="Type by feel">
+      Short stretches without the guide help you keep your eyes on the words as you type.
+    </Course.Feature>
+    <Course.Feature title="Practise your way">
+      Ask Sensei for a tip or a short drill built around the movements that slow you down.
+    </Course.Feature>
+  </Course.Features>
+
+  <Course.Description>
+    ## Welcome to touch typing
+
+    We’ll start with just two keys under your index fingers. As you learn your way around the keyboard, you’ll recognise familiar movements in new words. Take *ship*. The same four keystrokes start *shipyard* and finish *friendship*.
+
+    From there, we’ll build up to everyday messages with capitals, punctuation and numbers. We’ll finish by typing whole paragraphs, first in lowercase and then with capitals. You can dip into the optional pair library at any time.
+  </Course.Description>
+
+  <Course.Curriculum />
+
+  <Course.FAQ>
+    <Course.Question title="How do I change my keyboard layout?">
+      Open **Settings → Keyboard** to change your layout, pace dots or word checks. Press **Esc** while typing to open this tab. Under **Difficulty**, turn on **Hide Guide** to practise without the keyboard. Press **Ctrl+G** to toggle it.
+    </Course.Question>
+    <Course.Question title="Why do some lines use three-letter codes?">
+      A group like `obw` gives you two moves to practise, `ob` and `bw`. Read one group ahead. Later lines change the first or last letter so you learn to reach the same keys in different words.
+
+      In a form, press **Tab** for ⇥ and **Enter** for ↵.
+    </Course.Question>
+    <Course.Question title="Can I practise a particular movement?">
+      Open **Letter and digit pairs** anytime to try a pair both ways, like `th` and `ht`. To practise overlapping keys, turn on **Rollover** in **Settings → Difficulty**. A gray box marks a key to hold. Press the next letter, then lift the first key as the highlight moves. When the same finger moves to another key, you can lift first. You can roll through Space or pause between groups.
+
+      Turn on word checks in **Settings → Keyboard** to revisit tricky pairs in words. For example, `bw` can come back in *subway*.
+    </Course.Question>
+    <Course.Question title="When will Sensei step in?">
+      After selected chapters, Sensei can show how your fingers are progressing. Choose a finger in the map to ask for a short practice set. You decide whether to start. Ask for “quiet mode” during a lesson to turn automatic feedback off.
+    </Course.Question>
+  </Course.FAQ>
+
+  <Course.Link href="https://monkeytype.com/" title="Monkeytype" note="Try a free typing test on Monkeytype" />
+  <Course.Footer />
+</Course.Overview>

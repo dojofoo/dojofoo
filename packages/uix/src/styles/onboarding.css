@@ -89,15 +89,6 @@
   padding: 6px 6px 2px 16px;
 }
 .ui-ob-foot__actions { display: flex; gap: 8px; }
-.ui-ob-skip {
-  font-size: 13px;
-  color: var(--muted);
-  text-decoration: underline;
-  text-decoration-color: transparent;
-  text-underline-offset: 3px;
-  transition: color 140ms ease, text-decoration-color 140ms ease;
-}
-.ui-ob-skip:hover { color: var(--ink); text-decoration-color: var(--line-strong); }
 
 /* Fields */
 .ui-ob-fields { display: grid; gap: 20px; }

@@ -97,7 +97,7 @@ function LocalOnboarding({ setup, onFinish }: { setup: LocalSetup; onFinish: (se
       {error && <p role="alert">{error}</p>}
       <AgentSetup step={step} done={done} courses={courses} onNext={next}
         onBack={() => setStep(previous => Math.max(0, previous - 1))}
-        onSkip={() => setStep(previous => Math.min(previous + 1, setupSteps.length - 1))} onFinish={finish}
+        onFinish={finish}
         local={{ workspace: setup.workspace, agents: agents ?? [], user: setup.user, busy, loadingAgents: agents === null }} />
     </AppShell>
     <DashboardPalette open={paletteOpen} onOpenChange={setPaletteOpen} />

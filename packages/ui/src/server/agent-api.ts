@@ -21,7 +21,7 @@ import { discardWindow, guardedLesson, openWindow, verifyRecords, verifyWindow }
 import { dropHeld } from "./agent-session/report-state";
 import { startupVerified } from "./startup";
 import { authoringWatchers } from "./authoring-watch";
-import { forgetHost, hostPortUrl, registerHost, runningHost } from "./host-port";
+import { deliverPractice, forgetHost, hostPortUrl, registerHost, runningHost } from "./host-port";
 import { presence as pageHub } from "./agent-session/presence";
 import { pageKeyOf, type PageKey } from "./agent-session/notify";
 import { trialUsageCeiling } from "./evaluation/limits";
@@ -483,7 +483,11 @@ export function createLocalAgentRuntime(options: {
     root, persona: workspacePersona, selected,
     connect: (workspaceId, target) => runtime.connect(workspaceId, target),
   });
-  runtime.sessions.openDefault = openDefault;
+  runtime.sessions.openDefault = async (workspaceId, request) => {
+    const result = await openDefault(workspaceId, request);
+    if (request.course && !request.lesson) void deliverPractice(root(workspaceId), workspaceId, request.course);
+    return result;
+  };
   pages().onLeave(leavePage);
   authoringWatchers.onLeft(leaveDraft);
   return runtime;

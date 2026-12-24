@@ -1,6 +1,6 @@
 /** A learner finished a lesson (`lesson.completed`) or a whole course (`course.completed`) on this page. */
 export type LessonEvent = {
-  type: "lesson.completed" | "course.completed";
+  type: "lesson.completed" | "chapter.completed" | "course.completed";
   workspace: string;
   course: string;
   lesson: string;

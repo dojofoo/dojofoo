@@ -8,6 +8,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { criterionIds } from "@dojofoo/agents/evaluation/judges";
 import { ensureCourseContent } from "@dojofoo/config";
 import { parse as parseYaml } from "yaml";
 import { tmpdir } from "node:os";
@@ -17,6 +18,9 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { listDojoRuns, listWorkspaces } from "@dojofoo/config/local-state";
 import { createAuthoringRoutes } from "./routes";
 
+const passingPanel = () => ["a", "b"].map(judge => ({ judge, verdict: {
+  overall: "pass", limitation: "Simulation", criteria: criterionIds.map(id => ({ id, pass: true, evidence: "SENSEI.md line 2", improvement: "" })),
+} }));
 const context = { root: "", stateHome: "" };
 /** The folder a trial's workspace id is registered for */
 const trialPath = (workspaceId: string) => listWorkspaces({ stateHome: context.stateHome }).find(workspace => workspace.id === workspaceId)!.path;
@@ -232,15 +236,19 @@ describe("authoring routes", () => {
     writeFileSync(resolve(context.root, "dojo.yaml"), "katas:\n  - name: first\n    template: src/first/solution.ts\n");
     mkdirSync(resolve(context.root, "src/first"), { recursive: true });
     writeFileSync(resolve(context.root, "src/first/SENSEI.md"), "# First\n");
-    const { materialHash, readLessonMaterial } = await import("@dojofoo/agents/evaluation/material");
+    ensureCourseContent(context.root, parseYaml(readFileSync(resolve(context.root, "dojo.yaml"), "utf8")));
+    const { materialHash, lessonScopeHash, readLessonMaterial } = await import("@dojofoo/agents/evaluation/material");
     const directory = resolve(context.root, ".dojo/evaluations/run-passed");
     mkdirSync(directory, { recursive: true });
-    const panel = ["a", "b"].map(judge => ({ judge, verdict: { overall: "pass", criteria: [{ id: "engagement", pass: true }] } }));
+    const panel = passingPanel();
     const report = { version: 1, startedAt: "2026-10-08T10:00:00Z", status: "passed", lessonIds: ["first"], material: panel, teaching: panel,
       teachingPolicyHash: createHash("sha256").update("Teach katas").digest("hex"),
-      materialHash: materialHash(await readLessonMaterial(context.root, ["first"])) };
+      materialHash: materialHash(await readLessonMaterial(context.root, ["first"])),
+      lessonScopeHash: lessonScopeHash(await readLessonMaterial(context.root, ["first"]), ["first"]) };
     writeFileSync(resolve(directory, "report.json"), JSON.stringify(report));
     const read = async () => (await (await authoringRoutes.request("/report")).json()).report.status;
+    expect(await read()).toBe("passed");
+    expect((await authoringRoutes.request("/chapters", { method: "POST", body: JSON.stringify({ title: "Later" }) })).status).toBe(201);
     expect(await read()).toBe("passed");
     writeFileSync(resolve(context.root, "src/first/SENSEI.md"), "# First, edited\n");
     expect(await read()).toBe("stale");
@@ -257,7 +265,7 @@ describe("authoring routes", () => {
   it("invalidates changed or unrecorded teaching policy without rewriting the saved verdict", async () => {
     const directory = resolve(context.root, ".dojo/evaluations/run-policy");
     mkdirSync(directory, { recursive: true });
-    const panel = ["a", "b"].map(judge => ({ judge, verdict: { overall: "pass", criteria: [{ id: "engagement", pass: true }] } }));
+    const panel = passingPanel();
     const report = { version: 1, startedAt: "2026-10-08T10:00:00Z", status: "passed", material: panel, teaching: panel,
       teachingPolicyHash: createHash("sha256").update("Teach katas").digest("hex") };
     const path = resolve(directory, "report.json");
@@ -277,13 +285,28 @@ describe("authoring routes", () => {
   });
 
   it("does not reuse a historical pass that discarded one judge's failure", async () => {
+    authorLesson();
+    const lessonIds = ["001-draw-a-boundary"];
+    const { materialHash, readLessonMaterial } = await import("@dojofoo/agents/evaluation/material");
     const directory = resolve(context.root, ".dojo/evaluations/run-split");
     mkdirSync(directory, { recursive: true });
-    const material = ["a", "b"].map(judge => ({ judge, verdict: { overall: "pass", criteria: [{ id: "engagement", pass: true }] } }));
-    const teaching = material.map((judge, index) => index ? judge : { ...judge, verdict: { overall: "fail", criteria: [{ id: "engagement", pass: false }] } });
-    const report = { version: 1, startedAt: "2026-10-08T10:00:00Z", status: "passed", lessonIds: ["first"], material, teaching };
-    writeFileSync(resolve(directory, "report.json"), JSON.stringify(report));
-    const response = await authoringRoutes.request("/report?lessonId=first");
+    const material = passingPanel();
+    const teaching = passingPanel();
+    const report = { version: 1, startedAt: "2026-10-08T10:00:00Z", status: "passed", lessonIds, material, teaching,
+      teachingPolicyHash: createHash("sha256").update("Teach katas").digest("hex"),
+      materialHash: materialHash(await readLessonMaterial(context.root, lessonIds)) };
+    const read = async () => {
+      writeFileSync(resolve(directory, "report.json"), JSON.stringify(report));
+      return (await (await authoringRoutes.request("/reports")).json()).lessons[lessonIds[0]];
+    };
+    expect(await read()).toMatchObject({ status: "passed", remaining: 3, report: { status: "passed" } });
+    teaching[0].verdict.criteria[0].evidence = "  ";
+    expect((await read()).status).toBe("stale");
+    teaching[0].verdict.criteria[0].evidence = "An unexplained term";
+    teaching[0].verdict.overall = "fail";
+    teaching[0].verdict.criteria[0].pass = false;
+    expect((await read()).status).toBe("stale");
+    const response = await authoringRoutes.request("/report?lessonId=001-draw-a-boundary");
     expect((await response.json()).report.status).toBe("stale");
     expect(JSON.parse(readFileSync(resolve(directory, "report.json"), "utf8")).status).toBe("passed");
   });

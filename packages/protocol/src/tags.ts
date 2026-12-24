@@ -1,5 +1,5 @@
 /** Hidden turns the UI server or a persona sends; the chat never shows them. */
-export const dojoTags = { begin: "[dojo:begin]", check: "[dojo:check]", beginAuthoring: "[dojo:begin-authoring]" } as const;
+export const dojoTags = { begin: "[dojo:begin]", check: "[dojo:check]", practice: "[dojo:practice]", beginAuthoring: "[dojo:begin-authoring]" } as const;
 export type DojoTag = (typeof dojoTags)[keyof typeof dojoTags];
 
 export function tagged(tag: DojoTag, text: string): string {

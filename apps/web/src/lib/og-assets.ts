@@ -10,6 +10,7 @@ import topography from '../../public/og-cards/topography.jpg?inline'
 import network from '../../public/og-cards/network.jpg?inline'
 import waves from '../../public/og-cards/waves.jpg?inline'
 import opal from '../../public/og-cards/opal.jpg?inline'
+import squares from '../../public/og-cards/squares.jpg?inline'
 import logoWordmark from '../../../../assets/brand/dojofoo-dark.svg?raw'
 import iosevka from '@fontsource/iosevka/files/iosevka-latin-400-normal.woff2?inline'
 import inter from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?inline'
@@ -24,6 +25,7 @@ export const cardLines = {
   network: { src: network, opacity: 0.45 },
   waves: { src: waves, opacity: 0.4 },
   opal: { src: opal, opacity: 0.6 },
+  squares: { src: squares, opacity: 0.55 },
 } as const
 
 /** Wide "DOJO.FOO" wordmark — the single brand mark. */

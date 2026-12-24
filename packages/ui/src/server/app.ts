@@ -1,3 +1,4 @@
+import { courseEvalsEnabled } from "../lib/course-evals";
 import { Hono } from "hono";
 import { resolve } from "node:path";
 import { localRoutes } from "./local";
@@ -88,6 +89,7 @@ function buildApp() {
   app.route("/api/control", controlRoutes);
   app.route("/api/interactive", interactiveRoutes);
   app.route("/api/workspaces/:workspaceId/courses/:courseId/interactive", interactiveRoutes);
+  if (!courseEvalsEnabled) app.all("/api/authoring/:action{evals|evaluation-settings|report|reports}", c => c.notFound());
   app.route("/api/authoring", authoringRoutes);
   app.route("/api/teaching", teachingRoutes);
   // Persona hosts call back here with their per-start secret; browsers never do

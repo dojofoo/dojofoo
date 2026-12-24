@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { parse } from "yaml";
+import { chapterCurriculum } from "@dojofoo/config";
 import { HarnessAgent, createLocalHarnessSandbox, agentAdapter } from "@dojofoo/harness/adapters";
 import { readLessonMaterial, readMaterial } from "@dojofoo/agents/evaluation/material";
 import { kyoshiInstructions } from "@dojofoo/agents/eve/instructions";
@@ -29,8 +30,11 @@ it.runIf(process.env.DOJOFOO_EVAL_CONTINUATION === "1" || handoffOnly)(handoffOn
   const prior = [...recorded].reverse().find(turn => turn.prompt && turn.material?.["dojo.yaml"] === previous["dojo.yaml"]);
   const handover = prior?.events?.filter(event => event.type === "content.completed" && event.data?.phase === "reply").at(-1)?.data?.value;
   if (!handover) throw new Error("The snapshot needs its recorded authoring handover for a faithful continuation replay");
-  const manifest = parse(previous["dojo.yaml"]!);
-  const lessonIds: string[] = manifest.katas.map((entry: { name: string }) => entry.name);
+  function lessons(source: string): Array<{ name: string; template: string }> {
+    const manifest = parse(source);
+    return manifest.chapters ? chapterCurriculum(manifest).katas as Array<{ name: string; template: string }> : manifest.katas;
+  }
+  const lessonIds = lessons(previous["dojo.yaml"]!).map(entry => entry.name);
   const root = await mkdtemp(join(tmpdir(), "dojo-continuation-eval-"));
   await restoreMaterial(root, previous);
   const harnessRoot = await prepareKyoshiHarness(root);
@@ -64,7 +68,7 @@ it.runIf(process.env.DOJOFOO_EVAL_CONTINUATION === "1" || handoffOnly)(handoffOn
     return;
   }
   expect(preservesAcceptedMaterial(previous, accepted, lessonIds), `Accepted files changed; ${root}`).toBe(true);
-  const next = parse(current["dojo.yaml"]!).katas;
+  const next = lessons(current["dojo.yaml"]!);
   expect(next).toHaveLength(lessonIds.length + 1);
   const added = next.filter((entry: { name: string }) => !lessonIds.includes(entry.name));
   expect(added).toHaveLength(1);

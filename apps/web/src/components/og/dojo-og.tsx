@@ -53,9 +53,11 @@ export function DojoOg({ title, description, author, foot, logo, ground, groundC
 }
 
 /** A course's color card (packages/uix ColorCard + CourseCard), drawn for Takumi at `size`, hovered */
-export function OgCourseCard({ hue, lines, linesOpacity = 0.55, mark, figure, kicker, title, label, value, tag, size = 420 }: {
+export function OgCourseCard({ hue, background, foreground, lines, linesOpacity = 0.55, mark, figure, kicker, title, label, value, tag, size = 420 }: {
   /** The course's hue: its color is oklch(0.58 0.2 hue), as courseColor draws it */
   hue: number;
+  background?: string;
+  foreground?: string;
   /** Its shader's lines, white on black (public/og-cards) */
   lines: string;
   linesOpacity?: number;
@@ -86,8 +88,9 @@ export function OgCourseCard({ hue, lines, linesOpacity = 0.55, mark, figure, ki
       <div style={{ position: "absolute", top: 5, left: 3, width: size, height: size, borderRadius: radius, backgroundColor: edge }} />
       <div style={{
         position: "relative", display: "flex", flexDirection: "column", width: size, height: size, padding: 8 * u, overflow: "hidden",
-        borderRadius: radius, color: "#ffffff", fontFamily: "Inter",
-        backgroundImage: `radial-gradient(120% 90% at 0% 0%, ${light}, transparent 60%), linear-gradient(140deg, ${color}, ${deep})`,
+        borderRadius: radius, color: foreground ?? "#ffffff", fontFamily: "Inter",
+        backgroundColor: background,
+        backgroundImage: background ? undefined : `radial-gradient(120% 90% at 0% 0%, ${light}, transparent 60%), linear-gradient(140deg, ${color}, ${deep})`,
       }}>
         <img alt="" src={lines} width={size} height={size} style={{ position: "absolute", top: 0, left: 0, width: size, height: size, mixBlendMode: "screen", opacity: linesOpacity }} />
         {/* The light from the top left: a sheen across the face, its rims lit there and in shade at the bottom right */}

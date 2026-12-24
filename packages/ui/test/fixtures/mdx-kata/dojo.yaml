@@ -1,0 +1,7 @@
+mode: interactive
+name: mdx-kata-example
+title: MDX editor example
+version: 0.1.0
+description: Isolated acceptance example for native editor, checks, and OnPass.
+lessons: chapters
+marketplace: false

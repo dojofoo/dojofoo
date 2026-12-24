@@ -24,7 +24,7 @@ cpSync(templateSource, templateDestination, {
 });
 
 // Ship editable starter content for deliberate offline installation.
-for (const id of ["create-your-own-dojo", "how-to-run-a-dojo"]) {
+for (const id of ["create-your-own-dojo", "how-to-use-dojofoo"]) {
   const starterDestination = resolve(packageRoot, "dist/starters", id);
   rmSync(starterDestination, { recursive: true, force: true });
   cpSync(resolve(packageRoot, "../../courses", id), starterDestination, { recursive: true });
