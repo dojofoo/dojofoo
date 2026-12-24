@@ -1,10 +1,8 @@
 # Courses
 
-[Touch typing](./touch-typing/README.md) is listed at [its course page](https://dojo.foo/courses/dojofoo/touch-typing).
-The API and website share [the public course list](./catalog.ts). Each entry must
-opt in with `marketplace: true`. The web build checks the lesson count and packages
-only the files listed under `publication.files` in the course manifest. No learner
-workspace or database is a publication source.
+Public courses such as [Touch typing](https://github.com/dojofoo/touch-typing)
+live in their own repositories. Follow [Publish a course](../apps/web/content/authoring/publish.mdx)
+to register a course through its root manifest.
 
 ## Draft starter courses
 

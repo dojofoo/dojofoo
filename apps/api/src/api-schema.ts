@@ -63,7 +63,13 @@ export const apiRoutes = {
   },
   marketplace: {
     detail: details("getMarketplace", "Get the marketplace", "Read the complete marketplace catalog, including profiles, lifecycle metrics and trending rank."),
-    response: t.Object({ data: t.Array(t.Object({ ...listing.properties, ...profile.properties, metrics, trendingRank: t.Integer() })) }, { additionalProperties: false }),
+    response: t.Object({ data: t.Array(t.Object({
+      ...listing.properties, ...profile.properties, metrics, trendingRank: t.Integer(),
+      appearance: t.Optional(t.Object({
+        color: t.Optional(t.String()), foreground: t.Optional(t.String()), hue: t.Optional(t.Number()),
+        shader: t.Optional(t.String()), icon: t.Optional(t.String()),
+      })),
+    })) }, { additionalProperties: false }),
   },
   list: {
     detail: { ...details("listCourses", "List courses", "Browse courses by lifetime installs, installs over the last seven days, or the change in installs since yesterday. Page numbers start at zero."), parameters: [

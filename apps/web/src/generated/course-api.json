@@ -515,6 +515,26 @@
                                       "type": "integer"
                                     }
                                   ]
+                                },
+                                "appearance": {
+                                  "type": "object",
+                                  "properties": {
+                                    "color": {
+                                      "type": "string"
+                                    },
+                                    "foreground": {
+                                      "type": "string"
+                                    },
+                                    "hue": {
+                                      "type": "number"
+                                    },
+                                    "shader": {
+                                      "type": "string"
+                                    },
+                                    "icon": {
+                                      "type": "string"
+                                    }
+                                  }
                                 }
                               }
                             }

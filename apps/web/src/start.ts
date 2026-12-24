@@ -3,7 +3,6 @@ import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/r
 import { isMarkdownPreferred } from 'fumadocs-core/negotiation';
 import { getMarketplaceCourses } from './lib/courses';
 import { SITE_URL } from './lib/site';
-import { publishedCourses } from '../../../courses/catalog';
 
 // Start's own default, which a start instance replaces: server functions only answer this site
 const csrfMiddleware = createCsrfMiddleware({ filter: (ctx) => ctx.handlerType === 'serverFn' });
@@ -20,10 +19,14 @@ const legacyDojos = createMiddleware().server(async ({ next, request }) => {
   if (path === '/dojos') return moved('/courses');
   if (path === '/dojos/og.webp') return moved('/courses/og.webp');
   if (path === '/dojos.md') return moved('/docs/courses.md');
-  const hosted = publishedCourses.find(course => path === '/dojos/' + course.slug || path === '/dojos/' + course.id);
-  if (hosted) return moved('/courses/' + hosted.id);
   const match = /^\/dojos\/(pydantic-agents|effect-ts)(\.md|\/og\.webp)?$/.exec(path);
-  if (!match) return next();
+  if (!match) {
+    const course = /^\/dojos\/(?:([a-zA-Z0-9_-]+)\/)?([a-zA-Z0-9_-]+)$/.exec(path);
+    if (!course) return next();
+    const id = (course[1] ?? 'dojofoo') + '/' + course[2];
+    const catalog = await getMarketplaceCourses(process.env.DOJO_API_ORIGIN ?? SITE_URL).catch(() => []);
+    return catalog.some(item => item.id === id) ? moved('/courses/' + id) : next();
+  }
   const guide = '/docs/courses/' + match[1];
   if (match[2]) return moved(guide + match[2]);
   if (isMarkdownPreferred(request)) return moved(guide + '.md');

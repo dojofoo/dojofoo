@@ -5,7 +5,10 @@ description: Push it to GitHub – learners add it by its repository, and the ma
 
 ## Share it
 
-Push the course to a public GitHub repository. Anyone can then install it:
+Push the course to a public GitHub repository with one manifest at its root.
+Use `dojo.yaml`, `dojo.yml` or `dojo.json`. The registrar uses the repository
+name as the course address. It doesn't discover courses in subfolders.
+Anyone can then install it:
 
 ```sh
 npx dojofoo add owner/repository
@@ -18,6 +21,11 @@ There's nothing to submit. The first time anyone installs a public GitHub course
 starts in trial – installable by its repository, not listed yet – and is listed once it's
 reviewed and its [security checks](/docs/marketplace#security-checks) pass. Its page then
 shows installs and how far learners get.
+
+The CLI can register the repository during its version check, even when usage
+telemetry is off. Check the [audit record](/docs/api/get-course-audit) to see
+the current review status. A maintainer enables the listing after review.
+Publishing a course update does not require releasing the Dojo website.
 
 The checks run again on every version. Code that runs on install – a `postinstall` script, mise
 hooks – earns a warning, and learners are asked before installing; a script piped from the
