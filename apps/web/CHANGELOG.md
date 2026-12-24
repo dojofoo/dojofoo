@@ -1,5 +1,16 @@
 # @dojofoo/web
 
+## 0.1.3
+
+### Patch Changes
+
+- abf0742: Move the course catalog to `/courses` and redirect old dojo links to published course overviews. Keep the Pydantic and Effect guides available under `/docs/courses` while their listings are unavailable.
+  
+  Read the course catalog from the marketplace API at request time. Registered interactive courses can show their authored artwork, shader and lesson count.
+- Updated dependencies [abf0742]
+  - @dojofoo/uix@0.2.9
+  - @dojofoo/ui@0.2.10
+
 ## 0.1.2
 
 ### Patch Changes
