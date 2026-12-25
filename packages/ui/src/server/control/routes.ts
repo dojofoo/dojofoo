@@ -17,7 +17,7 @@ import { parse as parseYaml } from "yaml";
 import { closeDraftRuntime, createDraft, isManagedDraft, newestKyoshiSession, workspaceKind } from "./drafts";
 import { requestOrigin } from "../request-origin";
 import { senseiSessionInstructions } from "@dojofoo/agents/sensei/instructions";
-import { contract } from "../../../../agents/agents/sensei/contracts";
+import { readPrompt } from "@dojofoo/agents/prompts";
 import { formatKataContext } from "@dojofoo/protocol";
 import { interactiveContext, kataMaterial } from "../host-port";
 import { authorizeLaunchRequest, launchToken } from "../launch-token";
@@ -242,7 +242,7 @@ export function buildControlRoutes(options: ControlRouteOptions = {}) {
         : await kataMaterial(course.root, course.id, selected ?? installedCourseDescriptor(course, stateOptions()).kata ?? "");
       const instructions = senseiSessionInstructions({
         mode, guidance: lesson.guidance ?? "", lesson: lesson.kind === "kata" ? lesson.lesson : undefined,
-      }, name => name === "NATIVE.md" ? "" : contract(name));
+      }, name => name === "NATIVE.md" ? "" : readPrompt(`sensei/contracts/${name}`));
       c.header("Cache-Control", "no-store");
       return c.json({ instructions, context: lesson.kind === "kata" ? formatKataContext(lesson) : lesson });
     })
