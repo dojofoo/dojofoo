@@ -1,4 +1,4 @@
-# Dojo.foo Courses for Pi Roam
+# Dojo.foo Courses
 
 Learn a course with Sensei or write one with Kyoshi in [Pi Roam](https://pi.dev/roam).
 Open the same course in standalone Dojo to pick up where you left off. Both apps use
