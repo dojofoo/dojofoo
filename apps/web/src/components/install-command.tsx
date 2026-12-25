@@ -21,9 +21,9 @@ export function InstallCommand({ setup = false }: { setup?: boolean }) {
     window.setTimeout(() => setPromptCopied(false), 2000);
   };
   return <div className="not-prose grid min-w-0 gap-3">
-    <SegmentedControl kind="tabs" size="compact" label="Package runner"
+    <SegmentedControl kind="tabs" fill label="Package runner"
       options={Object.keys(runners)} value={runner} onChange={setRunner} />
-    <CommandCopy key={command} command={command} />
+    <CommandCopy key={command} command={command} className="[&_code]:bg-transparent! [&_code]:px-0!" />
     {setup && <div className="flex items-center justify-between gap-3 text-sm text-[var(--muted)]">
       <span>Or have your agent install it</span>
       <Button variant="ghost" size="sm" aria-live="polite" onClick={() => void copyPrompt()}>{promptCopied ? 'Copied' : 'Copy Prompt'}</Button>
