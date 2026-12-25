@@ -69,6 +69,10 @@ on the same machine using `127.0.0.1`. Sign in to a model provider in Roam to ch
 Use the course menu to check for updates or remove a course. Both actions affect
 the shared installation. The paired Roam and Dojo logo returns to Roam Home.
 
+Use **Dashboard** above the lesson to return to the library. Browser Back follows
+Roam history. If you opened Courses from Roam Home, Back returns to Home and
+Forward reopens the library. Select **Continue** to resume your course.
+
 ## Ask Sensei
 
 Open a lesson and type in the chat on the right. Roam keeps a private conversation
@@ -141,6 +145,10 @@ pnpm --filter @dojofoo/roam-plugin build
 pnpm --filter @dojofoo/roam-plugin check
 pi-roam apply
 ```
+
+If `pi-roam plugin list` shows **needs install** after a manifest change, run
+`pnpm install --frozen-lockfile` from the repository root, rebuild the plugin and
+run `pi-roam restart`. This reconnects all clients on that Pi.
 
 Run these checks from the repository root after building both packages.
 
