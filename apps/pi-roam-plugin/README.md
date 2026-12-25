@@ -71,7 +71,7 @@ the shared installation. The paired Roam and Dojo logo returns to Roam Home.
 
 Use **Dashboard** above the lesson to return to the library. Browser Back follows
 Roam history. If you opened Courses from Roam Home, Back returns to Home and
-Forward reopens the library. Select **Continue** to resume your course.
+Forward reopens the library. Select your course card to resume.
 
 ## Ask Sensei
 
