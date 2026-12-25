@@ -2,14 +2,7 @@ import { useState } from 'react';
 import { Button } from '@dojofoo/uix/components/button';
 import { SegmentedControl } from '@dojofoo/uix/components/segmented-control';
 import { CommandCopy } from '@dojofoo/uix/web/site';
-import { AGENT_PROMPT } from './install-prompt';
-
-const runners: Record<string, string> = {
-  npx: 'npx dojofoo',
-  pnpm: 'pnpm dlx dojofoo',
-  Bun: 'bunx dojofoo',
-  Yarn: 'yarn dlx -p npm npx dojofoo',
-};
+import { AGENT_PROMPT, runners } from './install-prompt';
 
 export function InstallCommand({ setup = false }: { setup?: boolean }) {
   const [runner, setRunner] = useState('npx');

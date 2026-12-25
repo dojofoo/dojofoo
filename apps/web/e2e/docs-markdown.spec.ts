@@ -7,6 +7,12 @@ test("serves each docs page's Markdown at its address + .md, linked from the pag
   expect(usage.headers()["content-type"]).toContain("text/markdown");
   expect(usage.headers()["link"]).toBe('</llms.txt>; rel="describedby"');
   expect(await usage.text()).toContain("# Usage");
+  const quickstart = await (await request.get("/docs/quickstart.md")).text();
+  const installation = await (await request.get("/docs/installation.md")).text();
+  for (const command of ["npx dojofoo", "pnpm dlx dojofoo", "bunx dojofoo", "yarn dlx -p npm npx dojofoo"]) {
+    expect(quickstart).toContain("`" + command + "`");
+    expect(installation).toContain("`" + command + " install`");
+  }
   expect((await request.get("/docs/no-such-page.md")).status()).toBe(404);
   // The page names its Markdown and the llms.txt that covers it
   const page = await head(request, "/docs/quickstart");

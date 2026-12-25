@@ -72,7 +72,7 @@ const loader = createServerFn({ method: 'GET' })
   .handler(async ({ data: slugs }) => {
     // Lazy import severs the static client→server dep edge so that
     // .source/server.ts (which uses node:path) never lands in the browser bundle.
-    const { source } = await import('@/lib/source')
+    const { source, docsMarkdown } = await import('@/lib/source')
     const page = source.getPage(slugs)
     if (!page) throw notFound()
     const { renderToStaticMarkup } = await import('react-dom/server')
@@ -89,7 +89,7 @@ const loader = createServerFn({ method: 'GET' })
       trail: [...page.slugs.map((_, index) => source.getPage(page.slugs.slice(0, index))).filter(parent => parent !== undefined).map(parent => [parent.data.title, parent.url] as const), [page.data.title, page.url] as const],
       description: page.data.description,
       ogUrl: SITE_URL + page.url,
-      sections: (await import('@/lib/uix-docs.server')).getUIXDocsSections(page.path, await page.data.getText('processed')),
+      sections: (await import('@/lib/uix-docs.server')).getUIXDocsSections(page.path, await docsMarkdown(page)),
       apiPreloaded: api?.preloaded,
     }
   })

@@ -1,4 +1,5 @@
 import { type InferPageType, llms, loader, type LoaderPlugin } from 'fumadocs-core/source';
+import { runners } from '../components/install-prompt';
 import { docs } from 'collections/server';
 import { createElement, Fragment } from 'react';
 
@@ -36,8 +37,16 @@ export const source = loader({
   plugins: [apiRoutes],
 });
 
+export async function docsMarkdown(page: InferPageType<typeof source>) {
+  const text = await page.data.getText('processed');
+  return text.replace(/<InstallCommand( setup)? \/>/g, (_, setup) =>
+    Object.entries(runners).map(([name, command]) =>
+      `- ${name}: \`${command}${setup ? ' install' : ''}\``
+    ).join('\n'));
+}
+
 export async function getLLMText(page: InferPageType<typeof source>) {
-  const processed = await page.data.getText('processed');
+  const processed = await docsMarkdown(page);
 
   return `# ${page.data.title}
 
