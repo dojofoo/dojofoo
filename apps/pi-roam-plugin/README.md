@@ -137,7 +137,7 @@ still shows the account initial.
 ## Development
 
 After editing, rebuild and check the plugin, then run `pi-roam apply`.
-The workspace targets the Pi Roam 1.11 SDK. The plugin ID is `dojo.foo` and
+The workspace targets the Pi Roam 1.12 SDK. The plugin ID is `dojo.foo` and
 the app ID is `dojo.foo.app`. See the [Pi Roam plugin documentation](https://docs.earendil.com/pi/latest/roam#plugins).
 
 ```sh
