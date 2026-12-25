@@ -1,15 +1,15 @@
+# Dojo.foo Courses
+
+Learn a course with Sensei or write one with Kyoshi in [Pi Roam](https://pi.dev/roam).
+Open the same course in standalone Dojo to pick up where you left off. Both apps use
+the same local Dojo server for installed courses, drafts and progress.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/brand-dark.png" />
     <img src="docs/brand-light.png" alt="Pi Roam + Dojo.foo" width="144" />
   </picture>
 </p>
-
-# Dojo.foo Courses
-
-Learn a course with Sensei or write one with Kyoshi in [Pi Roam](https://pi.dev/roam).
-Open the same course in standalone Dojo to pick up where you left off. Both apps use
-the same local Dojo server for installed courses, drafts and progress.
 
 ## Install from a local checkout
 
