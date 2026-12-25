@@ -177,14 +177,14 @@ try {
     if (sessions.pagination?.total !== 0) throw new Error("Opening a starter unexpectedly created an agent session.");
     console.log(`Starter ${courseId}: installed, first material and Sensei context available, no agent session.`);
   }
-  execFileSync(process.execPath, ["--test", resolve(cliRoot, "../../apps/pi-roam-plugin/test/smoke.mjs")], {
-    env: { ...process.env, DOJOFOO_HOME: resolve(scratch, "ui-home"), DOJO_SMOKE_URL: base },
-    stdio: "inherit", timeout: 45_000,
-  });
   const setup = await fetch(`http://127.0.0.1:${port}/api/local/setup`).then(response => response.json());
   if (setup.completed !== false || setup.workspace !== realpathSync(projectRoot) || setup.user.name !== "Anonymous") {
     throw new Error("Dojo CLI did not expose first-run setup for its launch workspace.");
   }
+  execFileSync(process.execPath, ["--test", resolve(cliRoot, "../../apps/pi-roam-plugin/test/smoke.mjs")], {
+    env: { ...process.env, DOJOFOO_HOME: resolve(scratch, "ui-home"), DOJO_SMOKE_URL: base },
+    stdio: "inherit", timeout: 45_000,
+  });
   if (output.trim() !== `Go to http://localhost:${port}`) {
     throw new Error(`Unexpected CLI startup output: ${output}`);
   }
