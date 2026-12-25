@@ -33,6 +33,7 @@
   },
   "devDependencies": {
     "@base-ui/react": "^1.9.0",
+    "@dojofoo/ui": "workspace:*",
     "@dojofoo/uix": "workspace:*",
     "@earendil-works/pi-roam": "1.11.0",
     "@mingcute/react": "3.1.0",
