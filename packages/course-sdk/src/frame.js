@@ -4,6 +4,12 @@ window.addEventListener("message", async function connect(event) {
   window.removeEventListener("message", connect)
   const port = event.ports[0]
   const { theme, entry, props, preferences } = event.data
+  if (typeof event.data.css === "string") {
+    const link = document.createElement("link")
+    link.rel = "stylesheet"
+    link.href = "data:text/css;charset=utf-8," + encodeURIComponent(event.data.css)
+    document.head.append(link)
+  }
   let primary, onAction, enabled = false, spaceToAdvance = false
   let action = event.data.action
   let reportId = 0, onComparison

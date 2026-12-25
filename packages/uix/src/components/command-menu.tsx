@@ -1,3 +1,4 @@
+import "../styles/command-menu.css";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 /*
@@ -6,8 +7,14 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Keyb
  * everyday commands use simple icons. Typing filters every group and offers to ask the assistant about it.
  * ↑ ↓ move row by row, Tab jumps section by section, ↵ runs, ⌘1–⌘5 run a suggestion straight away,
  * Esc clears the search or closes, ⌘K (Ctrl K on Windows) focuses the field from anywhere.
- * The styles are injected below, so no extra files are needed.
  */
+
+export function CommandSearchIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-3.5-3.5" />
+  </svg>;
+}
 
 export type Command = {
   id: string;
@@ -445,16 +452,10 @@ export function CommandMenu({
   return (
     <div className={["ui-cm", className].filter(Boolean).join(" ")}>
       {/* React 19 hoists this into <head> once, no matter how many instances render */}
-      <style href="ui-command-menu" precedence="default">
-        {css}
-      </style>
 
       <div className="ui-cm__card">
         <label className="ui-cm__search">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
+          <CommandSearchIcon />
           <input
             ref={input}
             value={query}
@@ -560,141 +561,3 @@ export function CommandMenu({
     </div>
   );
 }
-
-/* ---------- Styles ---------- */
-
-const css = /* css */ `
-.ui-cm {
-  --ui-cm-tray: #f0f0f0;
-  --ui-cm-card: #ffffff;
-  --ui-cm-line: #ececec;
-  --ui-cm-ink: #171717;
-  --ui-cm-text: #404040;
-  --ui-cm-muted: #8f8f8f;
-  --ui-cm-faint: #b5b5b5;
-  --ui-cm-active: #f0f0f1;
-  --ui-cm-tile: #ffffff;
-  --ui-cm-tile-ring: rgba(0, 0, 0, 0.09);
-  --ui-cm-kbd: #ffffff;
-  --ui-cm-mark: rgba(47, 107, 255, 0.14);
-  --ui-cm-ok: #1f8a4c;
-  --ui-cm-accent: #2f6bff;
-  --ui-cm-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  box-sizing: border-box;
-  container-type: inline-size;
-  display: grid;
-  width: 100%;
-  max-width: 600px;
-  padding: 4px;
-  border-radius: calc(20px * var(--squircle-factor, 1));
-  background: var(--ui-cm-tray);
-  font-family: var(--ui-font, "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
-  font-size: 13.5px;
-  color: var(--ui-cm-text);
-  -webkit-font-smoothing: antialiased;
-}
-.ui-cm *, .ui-cm *::before, .ui-cm *::after { box-sizing: border-box; }
-:where(.ui-cm) button { margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
-:where(.ui-cm) svg { display: block; flex: none; }
-
-/* The white card: search and results */
-.ui-cm__card { overflow: hidden; border-radius: calc(16px * var(--squircle-factor, 1)); background: var(--ui-cm-card); box-shadow: var(--shadow-4); }
-.ui-cm__search { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 16px; border-bottom: 1px solid var(--ui-cm-line); cursor: text; }
-.ui-cm__search > svg { width: 18px; height: 18px; fill: none; stroke: var(--ui-cm-muted); stroke-width: 1.8; stroke-linecap: round; }
-.ui-cm__search input { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; font: inherit; font-size: 15px; color: var(--ui-cm-ink); outline: none; }
-.ui-cm__search input::placeholder { color: var(--ui-cm-faint); }
-.ui-cm__search input:focus-visible { outline: none; }
-.ui-cm__enter { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ui-cm-faint); }
-.ui-cm__enter svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-
-.ui-cm__list { position: relative; max-height: 340px; padding: 4px 6px 8px; overflow-y: auto; transition: height 320ms var(--ui-cm-ease); }
-.ui-cm__empty { margin: 0; padding: 24px 10px; text-align: center; color: var(--ui-cm-muted); }
-.ui-cm__group { display: flex; flex-direction: column; }
-.ui-cm__label { padding: 10px 10px 4px; font-size: 12px; font-weight: 500; color: var(--ui-cm-faint); }
-.ui-cm__pill {
-  position: absolute;
-  top: 0;
-  left: 6px;
-  right: 6px;
-  border-radius: calc(10px * var(--squircle-factor, 1));
-  background: var(--ui-cm-active);
-  transition: transform 220ms var(--ui-cm-ease), height 220ms var(--ui-cm-ease);
-}
-.ui-cm__item { position: relative; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px; border-radius: calc(10px * var(--squircle-factor, 1)); text-align: left; }
-.ui-cm__logo {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 26px;
-  height: 26px;
-  border-radius: calc(7px * var(--squircle-factor, 1));
-  background: var(--ui-cm-tile);
-  box-shadow: var(--shadow-2);
-  color: var(--ui-cm-ink);
-}
-.ui-cm__logo svg { width: 14px; height: 14px; }
-.ui-cm__icon { display: grid; place-items: center; flex: none; width: 26px; height: 26px; color: var(--ui-cm-muted); }
-.ui-cm__glyph { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.ui-cm__item[aria-selected="true"] .ui-cm__icon { color: var(--ui-cm-ink); }
-.ui-cm__text { display: flex; flex: 1; align-items: baseline; gap: 8px; min-width: 0; }
-.ui-cm__name { overflow: hidden; color: var(--ui-cm-ink); white-space: nowrap; text-overflow: ellipsis; }
-.ui-cm__hint { overflow: hidden; color: var(--ui-cm-muted); white-space: nowrap; text-overflow: ellipsis; }
-.ui-cm mark { border-radius: calc(3px * var(--squircle-factor, 1)); background: var(--ui-cm-mark); color: inherit; }
-.ui-cm__keys { display: inline-flex; flex: none; gap: 3px; opacity: 0.85; }
-.ui-cm kbd {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  border-radius: calc(5px * var(--squircle-factor, 1));
-  background: var(--ui-cm-kbd);
-  box-shadow: var(--shadow-2);
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--ui-cm-muted);
-}
-.ui-cm__item[aria-selected="true"] .ui-cm__keys { opacity: 1; }
-/* A short flash on the row that just ran */
-.ui-cm__item[data-ran] { animation: ui-cm-ran 600ms var(--ui-cm-ease); }
-@keyframes ui-cm-ran { 30% { transform: scale(0.985); } }
-
-/* The tray below the card */
-.ui-cm__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 38px; padding: 0 12px; font-size: 12.5px; color: var(--ui-cm-muted); }
-.ui-cm__foot > span { display: inline-flex; align-items: center; gap: 6px; }
-.ui-cm__foot .ui-cm__keys { opacity: 1; }
-.ui-cm__done { color: var(--ui-cm-ink); animation: ui-cm-in 260ms var(--ui-cm-ease); }
-.ui-cm__done svg { width: 14px; height: 14px; fill: none; stroke: var(--ui-cm-ok); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-@keyframes ui-cm-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-
-/* Narrow screens keep result context below the name and hide keyboard-only chrome. */
-@container (max-width: 480px) {
-  .ui-cm__item .ui-cm__keys, .ui-cm__foot > .ui-cm__foot-right, .ui-cm__foot > .ui-cm__tip, .ui-cm__enter { display: none; }
-  .ui-cm__text { flex-direction: column; align-items: stretch; gap: 0; }
-  .ui-cm__hint { font-size: 12px; line-height: 16px; }
-  .ui-cm__item { height: 44px; }
-  .ui-cm__list { max-height: 360px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ui-cm *, .ui-cm *::before, .ui-cm *::after { animation: none !important; transition: none !important; }
-}
-
-/* Dark mode: follows a .dark class or data-theme="dark" on any ancestor, e.g. <html> */
-:where(.dark, [data-theme="dark"]) .ui-cm {
-  --ui-cm-tray: #111113;
-  --ui-cm-card: #19191b;
-  --ui-cm-line: #2a2a2e;
-  --ui-cm-ink: #ededed;
-  --ui-cm-text: #c8c8cc;
-  --ui-cm-muted: #8b8b92;
-  --ui-cm-faint: #5c5c63;
-  --ui-cm-active: #26262a;
-  --ui-cm-tile: #26262a;
-  --ui-cm-tile-ring: rgba(255, 255, 255, 0.1);
-  --ui-cm-kbd: #232326;
-  --ui-cm-mark: rgba(109, 139, 255, 0.24);
-  --ui-cm-ok: #3ec27a;
-  --ui-cm-accent: #6d8bff;
-}
-`;

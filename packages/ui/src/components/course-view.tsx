@@ -1,10 +1,12 @@
+import { courseHost, courseRequest } from "@/components/course-host";
 import { type CSSProperties, useContext, useEffect, useRef, useState } from "react";
 import { WorkspaceSettings } from "@dojofoo/uix/containers/learning-workspace";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { spring } from "@dojofoo/uix/lib/springs";
 import { compile } from "tailwindcss";
 import base from "tailwindcss/index.css?raw";
-import { bootstrap, components } from "@dojofoo/course-sdk/runtime";
+import { activityDocument } from "@/lib/activity-document";
+import { components } from "@dojofoo/course-sdk/runtime";
 import { Button } from "@dojofoo/uix/components/button";
 import type { CourseSection, CourseComponent } from "@dojofoo/components/server";
 import type { InteractiveSnapshot } from "@/server/interactive/service";
@@ -37,16 +39,8 @@ async function prepare(source: string, digest: string) {
   const candidates = new Set(tokens.filter(token => token.length <= 96));
   if (candidates.size > 4096) throw new Error("Too many view utilities");
   const css = utilities.build([...candidates]);
-  const imports = { "@dojofoo/course-sdk/components": url("text/javascript", components) };
-  const nonce = crypto.randomUUID();
-  const document = `<!doctype html><html><head>
-    <meta charset="utf-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src data: 'nonce-${nonce}'; style-src data:; base-uri 'none'; form-action 'none'">
-    <link rel="stylesheet" href="${url("text/css", css)}">
-    <script type="importmap" nonce="${nonce}">${JSON.stringify({ imports })}</script>
-    <script type="module" src="${url("text/javascript", bootstrap)}"></script>
-    </head><body class="text-(--text)"><main></main></body></html>`;
-  return { document, entry: url("text/javascript", source) };
+  const document = courseHost ? undefined : activityDocument(css);
+  return { document, css: courseHost ? css : undefined, entry: url("text/javascript", source) };
 }
 
 function theme(frame: HTMLIFrameElement) {
@@ -133,7 +127,7 @@ function Activity({ view, props, structure, workspace, course, busy, onFinish, o
 
   useEffect(() => {
     const controller = new AbortController();
-    if (!frame) void fetch(src, { signal: controller.signal }).then(async response => {
+    if (!frame) void courseRequest(src, { signal: controller.signal }).then(async response => {
       if (!response.ok) throw new Error("Missing view");
       const content = await prepare(await response.text(), view.digest);
       if (!controller.signal.aborted) {
@@ -252,7 +246,7 @@ function Activity({ view, props, structure, workspace, course, busy, onFinish, o
       setSaving(true);
       queue = queue.then(async () => {
         const endpoint = `/api/workspaces/${encodeURIComponent(workspace)}/courses/${encodeURIComponent(course)}/interactive`;
-        const response = await fetch(endpoint + (observation ? "/observations" : attempt ? "/attempts" : "/preferences"), {
+        const response = await courseRequest(endpoint + (observation ? "/observations" : attempt ? "/attempts" : "/preferences"), {
           method: attempt || observation ? "POST" : "PUT", headers: { "content-type": "application/json" }, body });
         if (attempt && response.ok) {
           const { baselines, personalBest, ...update } = await response.json();
@@ -278,7 +272,7 @@ function Activity({ view, props, structure, workspace, course, busy, onFinish, o
       port1.close();
     };
     // Opaque sandbox, transfer a capability only to this frame's trusted bootstrap.
-    element.contentWindow.postMessage({ entry: frame.entry, props, theme: theme(element), action, challenge,
+    element.contentWindow.postMessage({ entry: frame.entry, css: frame.css, props, theme: theme(element), action, challenge,
       preferences: structure.preferences ?? { lesson: {}, course: {} } }, "*", [port2]);
   }
 
@@ -288,7 +282,7 @@ function Activity({ view, props, structure, workspace, course, busy, onFinish, o
     }}>
     <div className={`relative flex min-h-0 flex-1 flex-col justify-center gap-2 motion-safe:transition-[filter,opacity] ${blurred ? "blur-sm opacity-40" : ""}`}>
       {phase === "failed" ? <p role="alert">This activity could not load. Reopen the lesson to retry.</p> :
-        frame && <iframe ref={activity} title={lesson.title} sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={frame.document}
+        frame && <iframe ref={activity} title={lesson.title} sandbox="allow-scripts" referrerPolicy="no-referrer" src={courseHost?.activity} srcDoc={frame.document}
           onLoad={event => connect(event.currentTarget)} className="min-h-0 w-full flex-1 border-0" />}
       {phase === "loading" && <p className="sr-only" role="status">Opening activity…</p>}
       {phase === "active" && structure.course.credit && figure !== null &&

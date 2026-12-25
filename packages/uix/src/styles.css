@@ -16,6 +16,7 @@
 @import "./styles/onboarding.css";
 @import "dither-plugin";
 
+@import "./styles/primitive-utilities.css";
 @import "./styles/primitives.css";
 
 @plugin "@toolwind/corner-shape";

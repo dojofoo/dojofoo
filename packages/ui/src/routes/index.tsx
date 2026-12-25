@@ -1,8 +1,8 @@
+import { courseRequest, CourseBrand, courseHost, mentorCommands } from "@/components/course-host";
 import type { CourseAppearance } from "@dojofoo/config";
 import type { MdxCourse } from "@dojofoo/components/server";
 import { CourseCredit } from "@/components/course-credit";
 import type { CoursePosition } from "@/server/control/routes";
-import { Link } from "@tanstack/react-router";
 import { AiMagicIcon } from "@dojofoo/uix/icons";
 import { StreamedChatMessage } from "@/components/chat/streamed-message";
 export { StreamedChatMessage, evaluationSummary } from "@/components/chat/streamed-message";
@@ -11,14 +11,13 @@ import { AgentChatWorkspace } from "@dojofoo/uix/containers/learning-workspace";
 import { Composer } from "@dojofoo/uix/containers/assistant-home";
 import { LessonBrief } from "@dojofoo/uix/components/lesson-brief";
 import { lessonResources } from "@/lib/lesson-resources";
-import { BrandLogo } from "@dojofoo/uix/components/brand-logo";
 import { WorkspaceSkeleton } from "@dojofoo/uix/components/workspace-skeleton";
 import { CourseCard, courseColor } from "@dojofoo/uix/components/course-card";
 import { Button as UIXButton } from "@dojofoo/uix/components/button";
-import { Editor, EditorTabs } from "@dojofoo/uix/containers/editor";
+import { Editor } from "@dojofoo/uix/containers/editor";
 import { LearningLibrary } from "@dojofoo/uix/containers/learning-library";
 import { DashboardPalette } from "@/components/dashboard-palette";
-import { ArrowDown01Icon, BackIcon, Cancel01Icon, DoneIcon } from "@dojofoo/uix/icons";
+import { ArrowDown01Icon, BackIcon } from "@dojofoo/uix/icons";
 import { LocalDashboard, type LocalSetup } from "@/components/local-onboarding";
 import { ClientOnly, createFileRoute, useBlocker, useNavigate, type ShouldBlockFn } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -30,7 +29,7 @@ import {
   Undo as Undo2,
 } from "@mynaui/icons-react";
 import { CourseContent } from "@/components/course-content";
-import { LessonTestResults } from "@/components/lesson-test-results";
+import { LessonTabs, LessonTestResults } from "@/components/lesson-test-results";
 import { failureLines } from "@/lib/lesson-test-results";
 import { TerminalOutput } from "@dojofoo/uix/components/terminal-output";
 import { ChatTranscript } from "@/components/chat/assistant-response";
@@ -51,14 +50,15 @@ import { ConversationHistory, type HistoryPick } from "@/components/conversation
 import { courseArt } from "@/lib/course-color";
 import { dashboardNavigation, dashboardNavigationKey } from "@/lib/dashboard-navigation";
 import { httpError } from "@/lib/http-error";
-import { runQuery } from "@/lib/learn-queries";
+import { launchFetch } from "@/lib/launch-token";
+import { lessonQuery, runQuery } from "@/lib/learn-queries";
 import type { LessonSnapshot, TestReport } from "@/server/lesson/service";
 import { emitLessonEvent } from "@/lib/lesson-events";
 import type { JsonRpcRequest } from "@/server/session/protocol";
 import type { AnchoredChatEvent } from "@/lib/chat-timeline";
 import type { CheckReportState, GuardViolation } from "@dojofoo/protocol";
 import { AgentChat } from "@/components/agent-chat";
-import { usePageSocket } from "@/hooks/use-page-socket";
+import { usePageSocket, type PageSocketMessage } from "@/hooks/use-page-socket";
 import { type CodeHighlight } from "@/lib/code-highlight";
 
 const CodeEditor = lazy(() => import("@dojofoo/uix/containers/code-editor").then(({ CodeEditor }) => ({ default: CodeEditor })));
@@ -66,6 +66,7 @@ const CodeEditor = lazy(() => import("@dojofoo/uix/containers/code-editor").then
 export const Route = createFileRoute("/")({ component: () => <LocalDashboard>{setup => <CourseIndex setup={setup} />}</LocalDashboard> });
 
 type ActiveCourse = {
+  canUpdate?: boolean;
   author?: string;
   credit?: MdxCourse["credit"];
   appearance?: CourseAppearance;
@@ -145,8 +146,9 @@ function CourseIndex({ setup }: { setup: LocalSetup }) {
   const [error, setError] = useState<string | null>(null);
   const [language, setLanguage] = useState("all");
   const [sortBy, setSortBy] = useState("recent");
-  useEffect(() => {
-    fetch("/api/control/courses")
+  const [updating, setUpdating] = useState<string>();
+  const [notice, setNotice] = useState("");
+  const loadCourses = () => courseRequest("/api/control/courses")
       .then(async (response) => {
         if (!response.ok) throw new Error(`Could not load active courses (${response.status})`);
         return response.json() as Promise<ActiveCourse[]>;
@@ -154,9 +156,23 @@ function CourseIndex({ setup }: { setup: LocalSetup }) {
       .then(setCourses)
       .catch((cause: Error) => setError(cause.message))
       .finally(() => setCoursesLoading(false));
-  }, []);
+  useEffect(() => { void loadCourses(); }, []);
+
+  async function updateCourse(course: ActiveCourse) {
+    if (updating) return;
+    setUpdating(course.dojo);
+    setNotice("Checking " + course.title + " for updates…");
+    try {
+      const response = await launchFetch("/api/control/courses/" + encodeURIComponent(course.dojo) + "/update", { method: "POST" });
+      if (!response.ok) throw await httpError(response);
+      await loadCourses();
+      setNotice(course.title + " is up to date.");
+    } catch (cause) {
+      setNotice(cause instanceof Error ? cause.message : "Course update failed.");
+    } finally { setUpdating(undefined); }
+  }
   useEffect(() => {
-    fetch("/api/control/authoring")
+    courseRequest("/api/control/authoring")
       .then((response) => response.ok ? response.json() as Promise<AuthoringDraft[]> : [])
       .then(setDrafts)
       .catch(() => setDrafts([]));
@@ -174,7 +190,7 @@ function CourseIndex({ setup }: { setup: LocalSetup }) {
     setCreatingCourse(true);
     setAuthoringError(undefined);
     try {
-      const response = await fetch("/api/control/authoring", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "New course" }) });
+      const response = await courseRequest("/api/control/authoring", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "New course" }) });
       if (!response.ok) throw await httpError(response);
       const draft = await response.json() as AuthoringDraft;
       setDrafts(previous => [draft, ...previous.filter(item => item.workspaceId !== draft.workspaceId)]);
@@ -185,7 +201,7 @@ function CourseIndex({ setup }: { setup: LocalSetup }) {
 
   async function deleteCourse(id: string, authoring = false) {
     try {
-      const response = await fetch(`/api/control/${authoring ? "authoring" : "courses"}/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const response = await courseRequest(`/api/control/${authoring ? "authoring" : "courses"}/${encodeURIComponent(id)}`, { method: "DELETE" });
       if (!response.ok) throw await httpError(response);
       if (authoring) setDrafts(previous => previous.filter(draft => draft.workspaceId !== id));
       else setCourses(previous => previous.filter(course => course.dojo !== id));
@@ -197,13 +213,14 @@ function CourseIndex({ setup }: { setup: LocalSetup }) {
 
   return (
     <div style={{ height: "100dvh" }}>
-      <AppShell {...account} workspace="Dojo" sidebarWidth="18rem" brand={<Link to="/" className="flex items-center" aria-label="Dojofoo courses"><BrandLogo className="aspect-[2567/1211] h-6 w-auto" /></Link>}
-        user={setup.user} navigation={navigation} navigationKey={dashboardNavigationKey} active="courses"
+      <AppShell {...account} workspace="Dojo" sidebarWidth="18rem" brand={<CourseBrand />}
+        user={courseHost ? account.user : setup.user} navigation={navigation} navigationKey={dashboardNavigationKey} active="courses"
         showNews={false} showOnboarding={false}
         onSearch={() => setPaletteOpen(true)} onNavigate={id => { if (id === "explore") explore(); }}>
         <LearningLibrary loading={coursesLoading} error={error ?? undefined} onExplore={explore}
           onNewCourse={() => { void createCourse(); }} newCoursePending={creatingCourse} authoringError={authoringError}
           controls={<>
+            {notice && <span role="status" className="text-sm text-(--muted)">{notice}</span>}
             <MenuButton label="Language" value={language} onChange={setLanguage}
               options={[{ value: "all", label: "All languages" }, ...languages.map(value => ({ value, label: value }))]} />
             <MenuButton label="Sort local dojos" value={sortBy} onChange={setSortBy}
@@ -216,7 +233,8 @@ function CourseIndex({ setup }: { setup: LocalSetup }) {
             // The card is small: a started course shows its lesson name and progress, not its lesson and slide numbers
             detail: course.position ? undefined : course.description,
             progress: course.position ? Math.round(course.position.completedLessons / course.position.totalLessons * 100) : undefined,
-            onOpen: () => openCourse(course.dojo), onDelete: () => { void deleteCourse(course.dojo); } }))}
+            onUpdate: course.canUpdate && !updating ? () => { void updateCourse(course); } : undefined,
+            onOpen: () => openCourse(course.dojo), onDelete: updating === course.dojo ? undefined : () => { void deleteCourse(course.dojo); } }))}
           drafts={drafts.map(draft => ({ id: draft.workspaceId, title: draft.name, color: courseColor(courseArt(draft.workspaceId, draft.appearance)), mark: draft.mode,
             caption: "Draft", detail: draft.description || "Open authoring", href: `/authoring/${encodeURIComponent(draft.workspaceId)}`, onDelete: () => { void deleteCourse(draft.workspaceId, true); } }))} />
         {toast}
@@ -237,7 +255,7 @@ function CourseIndex({ setup }: { setup: LocalSetup }) {
 export function LessonLoading({ account, toast, error }: Pick<ReturnType<typeof useAccountMenu>, "account" | "toast"> & { error?: string | null }) {
   const navigate = useNavigate();
   return (
-    <div style={{ height: "100dvh" }}><AgentChatWorkspace {...account} workspace="Dojo" sidebarWidth="18rem" brand={<Link to="/" className="flex items-center" aria-label="Dojo dashboard"><BrandLogo className="aspect-[2567/1211] h-6 w-auto" /></Link>}
+    <div style={{ height: "100dvh" }}><AgentChatWorkspace {...account} workspace="Dojo" sidebarWidth="18rem" brand={<CourseBrand />}
       navigation={[{ id: "lessons", heading: "Lessons", items: [], before: !error && <WorkspaceSkeleton label="Loading lessons" rows={4} /> }]}
       showNews={false} showOnboarding={false} askAssistant={false}
       crumbs={[{ label: "Dashboard", icon: <UIXIcon icon={BackIcon} size={14} />, onClick: () => { void navigate({ to: "/" }); } }]}
@@ -287,12 +305,12 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
     setSession(id);
     void navigate({ to: "/learn/$runId/{-$lessonId}", params: { runId, lessonId: selectedLessonId || undefined }, search: { session: id } });
   };
-  const workspaceAgent = useWorkspaceAgent({ workspaceId, persona: "sensei", onSwitched: (agentId, pick) => {
+  const workspaceAgent = useWorkspaceAgent({ workspaceId: courseHost ? undefined : workspaceId, persona: "sensei", onSwitched: (agentId, pick) => {
     send({ type: "cleared" });
     setAgentEpoch(epoch => epoch + 1);
     if (pick) openPick(pick.id);
     // The lesson's agent is read again; its files and unsaved edits stay as they are
-    if (lessonUrl.current) void fetch(`${lessonUrl.current}?prepare=false`).then(response => response.ok ? response.json() as Promise<LessonSnapshot> : undefined)
+    if (lessonUrl.current) void courseRequest(`${lessonUrl.current}?prepare=false`).then(response => response.ok ? response.json() as Promise<LessonSnapshot> : undefined)
       .then(next => { if (next) setLesson(current => current ? { ...current, harness: next.harness } : current); }, () => {});
   } });
   const undoEditor = useRef<(() => boolean) | null>(null);
@@ -342,7 +360,7 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
   }, []);
 
   useEffect(() => {
-    fetch("/api/control/courses")
+    courseRequest("/api/control/courses")
       .then(async (response) => {
         if (!response.ok) throw new Error(`Could not load active courses (${response.status})`);
         return response.json() as Promise<ActiveCourse[]>;
@@ -379,7 +397,7 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
     }
     setLesson(null);
     const controller = new AbortController();
-    fetch(`${apiBase}?prepare=false`, { signal: controller.signal })
+    courseRequest(`${apiBase}?prepare=false`, { signal: controller.signal })
       .then(async (response) => ({ response, body: (await response.json()) as LessonSnapshot | { error: string } | null }))
       .then(({ response, body }) => {
         if (!response.ok) throw new Error(body && "error" in body ? body.error : `Could not load the dojo (${response.status})`);
@@ -401,14 +419,14 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
   const restoredFile = useCallback(async () => {
     const current = lessonRef.current;
     if (!apiBase || !current) return;
-    const response = await fetch(`${apiBase}/files/${encodeURIComponent(current.fileId)}`).then(assertResponse);
+    const response = await courseRequest(`${apiBase}/files/${encodeURIComponent(current.fileId)}`).then(assertResponse);
     const file = await response.json() as { attributes: { content: string } };
     setLesson(previous => previous ? { ...previous, code: file.attributes.content, result: null } : previous);
     setCode(file.attributes.content);
   }, [apiBase]);
 
   // The lesson page's socket (D19): its presence, the Check, the check cards, guard notices, replacements and navigation
-  const socket = usePageSocket({ workspace: workspaceId, course: dojoId, lesson: selectedLessonId }, message => {
+  function onPageMessage(message: PageSocketMessage) {
     const params = (message.params ?? {}) as Partial<LessonCheckEvent> & { test?: TestReport["tests"][number]; observationId?: string; state?: CheckReportState;
       to?: string; lessonId?: string; courseId?: string; checkId?: string | number };
     if (message.method === "lesson.check.started") {
@@ -422,7 +440,13 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
         emitLessonEvent({ type: "lesson.completed", workspace: workspaceId, course: before.dojo, lesson: before.kata, mode: "kata" });
         if (before.lessons.every(item => item.name === before.kata || item.state === "completed")) emitLessonEvent({ type: "course.completed", workspace: workspaceId, course: before.dojo, lesson: before.kata, mode: "kata" });
       }
-      setLesson((current) => current ? { ...current, result: observation.report } : current);
+      setLesson(current => {
+        if (!current) return current;
+        const result = observation.report;
+        if (!result.complete || current.state === "completed") return { ...current, result };
+        const lessons = current.lessons.map(item => item.name === current.kata ? { ...item, state: "completed" } : item);
+        return { ...current, result, state: "completed", lessons };
+      });
       send({ type: "completed", checkId: params.checkId, observation });
     } else if (message.method === "lesson.check.failed") {
       // The own check's error answer follows and says why
@@ -441,7 +465,8 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
       send({ type: "ended", id: message.id });
       if (message.error?.message) setError(message.error.message);
     }
-  }, () => {
+  }
+  const socket = usePageSocket({ workspace: workspaceId, course: dojoId, lesson: selectedLessonId }, onPageMessage, () => {
     // A check the socket closed under can't answer; the learner can press Check again
     if (check.status !== "own") return;
     send({ type: "ended", id: check.id });
@@ -456,12 +481,21 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
     try {
       if (!apiBase || !lesson) throw new Error("No lesson is available");
       setWriting(code);
-      await fetch(`${apiBase}/files/${encodeURIComponent(lesson.fileId)}`, {
+      await courseRequest(`${apiBase}/files/${encodeURIComponent(lesson.fileId)}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: code }),
       }).then(assertResponse);
       setLesson(current => current ? { ...current, code } : current);
+      if (courseHost) {
+        // Hosted lessons have a different conversation. Use the same check and observation without contacting a local agent.
+        send({ type: "started", checkId: id });
+        const response = await courseRequest(apiBase + "/checks?report=manual", { method: "POST" }).then(assertResponse);
+        const { data } = await response.json() as { data: { meta: LessonCheckEvent } };
+        if (lessonUrl.current !== apiBase) return;
+        onPageMessage({ method: "lesson.check.completed", params: { checkId: id, observation: data.meta.observation } });
+        return;
+      }
       const current = socket.current;
       if (!current || current.readyState !== WebSocket.OPEN) throw new Error("The lesson connection is not ready yet");
       current.send(JSON.stringify({
@@ -484,7 +518,7 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
       if (!apiBase || !lesson) throw new Error("No lesson is available");
       // The learner chose to discard the editor's text
       setWriting(code);
-      await fetch(`${apiBase}/files/${encodeURIComponent(lesson.fileId)}`, {
+      await courseRequest(`${apiBase}/files/${encodeURIComponent(lesson.fileId)}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: lesson.starterCode }),
@@ -516,9 +550,9 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
   /** "Make this my current course" (D30): the CLI's current course becomes this one, then the page reads its snapshot again */
   async function makeCurrentCourse() {
     if (!workspaceId || !dojoId) return;
-    const response = await fetch(`/api/workspaces/${encodeURIComponent(workspaceId)}/courses/${encodeURIComponent(dojoId)}/current`, { method: "POST" });
+    const response = await courseRequest(`/api/workspaces/${encodeURIComponent(workspaceId)}/courses/${encodeURIComponent(dojoId)}/current`, { method: "POST" });
     if (!response.ok) throw await httpError(response);
-    const next = await fetch(`${apiBase}?prepare=false`).then(answer => answer.ok ? answer.json() as Promise<LessonSnapshot> : undefined);
+    const next = await courseRequest(`${apiBase}?prepare=false`).then(answer => answer.ok ? answer.json() as Promise<LessonSnapshot> : undefined);
     // The editor keeps its text: only the snapshot is read again
     if (next) setLesson(next);
   }
@@ -528,7 +562,7 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
     if (!apiBase) return;
     setBusy("Opening the next lesson…");
     try {
-      const response = await fetch(`${apiBase}/progressions`, { method: "POST" });
+      const response = await courseRequest(`${apiBase}/progressions`, { method: "POST" });
       const body = await response.json() as LessonSnapshot | { error: string };
       if (!response.ok || "error" in body) throw new Error("error" in body ? body.error : `Could not open the next lesson (${response.status})`);
       setBusy("");
@@ -540,23 +574,32 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
   }
 
   const save = useCallback(async (nextCode = code) => {
-    if (!lesson?.isCurrent || nextCode === lesson.code) return;
+    if (!lesson?.isCurrent) return false;
+    if (nextCode === lesson.code) return true;
     setWriting(nextCode);
     try {
       if (!apiBase) throw new Error("No lesson is available");
-      await fetch(`${apiBase}/files/${encodeURIComponent(lesson.fileId)}`, {
+      await courseRequest(`${apiBase}/files/${encodeURIComponent(lesson.fileId)}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: nextCode }),
       }).then(assertResponse);
-      setLesson(current => current ? { ...current, code: nextCode } : current);
+      if (lessonUrl.current !== apiBase) return false;
+      setLesson(current => current ? { ...current, code: nextCode, result: null } : current);
       setError(null);
+      return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
+      return false;
     } finally {
       setWriting(current => current === nextCode ? null : current);
     }
   }, [apiBase, code, lesson]);
+
+  const checked = useCallback(() => {
+    if (workspaceId && dojoId && selectedLessonId)
+      void queryClient.invalidateQueries({ queryKey: lessonQuery(workspaceId, dojoId, selectedLessonId).queryKey });
+  }, [workspaceId, dojoId, selectedLessonId, queryClient]);
 
   useEffect(() => {
     const onSave = (event: KeyboardEvent) => {
@@ -602,29 +645,27 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
       children: rows.filter(row => (lesson.lessons.find(item => row.id === `lesson:${item.name}`)?.chapter?.id ?? "default") === chapter.id).map((row, index) => ({ ...row, marker: String(index + 1).padStart(2, "0") })),
     }));
   }
-  return <div style={{ height: "100dvh" }}><AgentChatWorkspace {...account} brand={<Link to="/" className="flex items-center" aria-label="Dojo dashboard"><BrandLogo className="aspect-[2567/1211] h-6 w-auto" /></Link>}
+  return <div style={{ height: "100dvh" }}><AgentChatWorkspace {...account} brand={<CourseBrand />}
     workspace="Dojo" showNews={false} showOnboarding={false} sidebarWidth="18rem"
     navigation={navigation} navigationKey={`${workspaceId}:${lesson.dojo}`} active={`lesson:${lesson.kata}`} navigationTransition={false}
     onNavigate={id => { if (id.startsWith("lesson:")) void viewLesson(id.slice(7)); }}
     crumbs={[{ label: "Dashboard", icon: <UIXIcon icon={BackIcon} size={14} />, onClick: () => { void navigate({ to: "/" }); } }, { label: lesson.course?.name ?? humanTitle(lesson.dojo) }, { label: lesson.title }]}
     commands={[
+      ...mentorCommands(),
       { id: "lessons", label: "Lessons", commands: lesson.lessons.filter(item => item.state === "completed" || item.isCurrent).map(item => ({ id: `lesson:${item.name}`, label: item.title })) },
       { id: "files", label: "Lesson workspace", commands: [{ id: "view:code", label: lesson.filePath }, { id: "view:tests", label: "Test results" }] },
     ]}
-    askAssistant onCommand={(id, query) => {
-      if (id === "view:code") setActiveWorkspaceTab("code");
+    askAssistant={!courseHost} onCommand={(id, query) => {
+      if (id === "host:inspect") courseHost?.inspect();
+      else if (id === "view:code") setActiveWorkspaceTab("code");
       else if (id === "view:tests") setActiveWorkspaceTab("tests");
       else if (id.startsWith("lesson:")) void viewLesson(id.slice(7));
       else if (id === "ask" && query?.trim()) chat.current?.send(query.trim());
     }}
     editor={<div className="h-full w-full" data-testid="lesson-workspace">
               <Editor className="h-full" flush tabs={
-                <EditorTabs mode="learning" label="Lesson workspace" active={activeWorkspaceTab}
-                  onSelect={(path) => { if (path === "code" || path === "tests") setActiveWorkspaceTab(path); }}
-                  tabs={[
-                    { path: "code", label: <span className="font-mono">{fileName(lesson.filePath)}</span>, dirty, panelId: "code-panel" },
-                    { path: "tests", panelId: "tests-panel", label: <><TestStateIcon report={lesson.result} /><span>Tests</span><span className="text-xs text-muted-foreground">{testPercentage(lesson.result)}</span></> },
-                  ]} />} actions={lesson.isCurrent || busy ? <>
+                <LessonTabs file={fileName(lesson.filePath)} dirty={dirty} report={lesson.result}
+                  active={activeWorkspaceTab} onSelect={setActiveWorkspaceTab} />} actions={lesson.isCurrent || busy ? <>
                 {busy && <span className="ml-auto self-center px-3 text-xs text-muted-foreground">{busy}</span>}
                 {lesson.isCurrent && (
                   <div aria-label="Lesson actions" className={`${busy ? "" : "ml-auto"} flex shrink-0 items-center gap-1 px-1`} role="toolbar">
@@ -721,7 +762,7 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
                         onSave={(value) => void save(value)}
                         onUndoReady={(undo) => { undoEditor.current = undo; }}
                         readOnly={!lesson.isCurrent}
-                        lessonApiBase={apiBase}
+                        lessonApiBase={apiBase} request={courseRequest}
                       />
                     </Suspense>
                   </ClientOnly>
@@ -741,10 +782,12 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
       {error && <p role="alert" className="mt-4 text-sm text-[var(--destructive)]">{error}</p>}
     </div>}
     header={<span className="ui-as-chat__route ui-as-chat__speaker"><span className="ui-as-chat__dot" aria-hidden="true" /><b>Sensei</b>
-      <ConversationHistory workspaceId={workspaceId} persona="sensei" page={{ course: lesson.dojo, lesson: lesson.kata }} current={opened?.id} agents={workspaceAgent.list}
-        onPick={pick => { if (pick.agent !== workspaceAgent.selected) workspaceAgent.request(pick.agent, { id: pick.id, readOnly: false }); else openPick(pick.id); }} />
+      {!courseHost && <ConversationHistory workspaceId={workspaceId} persona="sensei" page={{ course: lesson.dojo, lesson: lesson.kata }} current={opened?.id} agents={workspaceAgent.list}
+        onPick={pick => { if (pick.agent !== workspaceAgent.selected) workspaceAgent.request(pick.agent, { id: pick.id, readOnly: false }); else openPick(pick.id); }} />}
       <span className="ui-as-chat__speaker-note">Teaches this lesson</span></span>}
-    conversation={<div data-testid="chat-pane" className="contents" data-host-event-count={hostEvents.length}>
+    conversation={courseHost ? <courseHost.Mentor key={runId + lesson.kata} run={runId} lesson={lesson.kata}
+      kata={{ beforeSend: dirty ? save : undefined, checked, passed: !dirty && !!lesson.result?.complete,
+        next: nextLessonAvailable && !busy ? openNextLesson : undefined }} /> : <div data-testid="chat-pane" className="contents" data-host-event-count={hostEvents.length}>
       <AgentChat key={`${workspaceId}:${lesson.dojo}:${lesson.kata}:${agentEpoch}`} embedded workspaceId={workspaceId} persona="sensei"
         page={{ course: lesson.dojo, lesson: lesson.kata }} sessionId={session}
         onSessionDropped={() => { void navigate({ to: "/learn/$runId/{-$lessonId}", params: { runId, lessonId: lesson.kata }, search: {}, replace: true }); }} onOpened={setOpened}
@@ -786,18 +829,6 @@ function middleEllipsis(value: string, visibleCharacters = 22): string {
   return `${value.slice(0, startLength)}…${value.slice(-endLength)}`;
 }
 
-function TestStateIcon({ report }: { report: TestReport | null }) {
-  const glyph = report?.failed ? Cancel01Icon : report?.passed ? DoneIcon : undefined;
-  return <span role="img" aria-label={report ? `${report.passed} of ${report.total} tests passed` : "Tests not run"}
-    className="inline-flex size-3.5 items-center justify-center text-[var(--brand)]">
-    {glyph ? <UIXIcon icon={glyph} size={14} /> : <span className="size-1 rounded-full bg-current" />}
-  </span>;
-}
-
-function testPercentage(report: TestReport | null): string {
-  if (!report || report.total === 0) return "—";
-  return `${Math.round((report.passed / report.total) * 100)}%`;
-}
 
 function LessonMaterial({ lesson, workspaceId }: { lesson: LessonSnapshot; workspaceId: string }) {
   const basePath = lesson.briefingBasePath ?? null;

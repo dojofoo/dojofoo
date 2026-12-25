@@ -1,10 +1,11 @@
+import { CourseBrand, courseHost, courseRequest, mentorCommands } from "@/components/course-host";
 import { courseEvalsEnabled } from "@/lib/course-evals";
 import { courseChapters } from "@dojofoo/config/chapters";
 import { AuthoringCourseCard } from "@dojofoo/uix/components/authoring-course-card";
 import { AuthoringEvaluationOverview, type DraftEvaluations } from "@/components/authoring-evaluation-overview";
 import { courseArt } from "@/lib/course-color";
 import { CourseAuthoringSidebar } from "@dojofoo/uix/components/course-authoring-sidebar";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { Eye, Code } from "@mynaui/icons-react";
 import type { EvaluationReport as AuthoringEvalReport } from "@dojofoo/agents/evaluation/run";
 import { httpError } from "@/lib/http-error";
@@ -30,7 +31,6 @@ import { useAccountMenu } from "@/hooks/use-account-menu";
 import { Button as UIXButton } from "@dojofoo/uix/components/button";
 import { AgentChatWorkspace } from "@dojofoo/uix/containers/learning-workspace";
 import { Icon } from "@dojofoo/uix/components/app-shell";
-import { BrandLogo } from "@dojofoo/uix/components/brand-logo";
 import { WorkspaceSkeleton } from "@dojofoo/uix/components/workspace-skeleton";
 import { Editor, EditorTabs } from "@dojofoo/uix/containers/editor";
 import { LessonBrief } from "@dojofoo/uix/components/lesson-brief";
@@ -40,6 +40,11 @@ const CodeEditor = lazy(() => import("@dojofoo/uix/containers/code-editor").then
 
 type ReportResponse = { report: AuthoringEvalReport | null; root: string };
 type AuthoringFile = { content: string; label: string; path: string };
+
+function draftFiles(draft: AuthoringDraft) {
+  const files = [...draft.rootFiles, ...(draft.chapters ?? []).flatMap(chapter => chapter.files ?? []), ...draft.lessons.flatMap(lesson => lesson.files)];
+  return [...new Map(files.map(file => [file.path, file])).values()];
+}
 
 /** A draft's authoring page, addressed by the draft's workspace id (D30); `?session=` is only a history pick's */
 export const Route = createFileRoute("/authoring_/$draftId")({
@@ -60,6 +65,17 @@ function AuthoringPage() {
   const { account, toast } = useAccountMenu();
   const search = Route.useSearch();
   const { draftId } = Route.useParams();
+  // The host keeps its own address bar. Use the router's selected draft in both environments.
+  function authoringApi(path: string) {
+    const url = new URL(path, "http://localhost");
+    url.searchParams.set("workspace", draftId);
+    return url.pathname + url.search;
+  }
+  async function request<T>(path: string, init?: RequestInit): Promise<T> {
+    const response = await courseRequest(authoringApi(path), init);
+    if (!response.ok) throw await httpError(response);
+    return response.json() as Promise<T>;
+  }
   const [workspace, setWorkspace] = useState<AuthoringDraft | null>(null);
   // The conversation the chat asks for: the URL's (a link or a live history pick), or an ended one read-only, which the URL never names (D32)
   const [chatView, setChatView] = useState<{ session?: string; readOnly: boolean }>({ ...(search.session ? { session: search.session } : {}), readOnly: false });
@@ -71,7 +87,7 @@ function AuthoringPage() {
   };
   // A switch remounts the conversation, which finds none on the new agent and starts one there; a pick's switch opens the pick in the same update
   const [agentEpoch, setAgentEpoch] = useState(0);
-  const workspaceAgent = useWorkspaceAgent({ workspaceId: draftId, persona: "kyoshi", onSwitched: (_agentId, pick) => {
+  const workspaceAgent = useWorkspaceAgent({ workspaceId: courseHost ? undefined : draftId, persona: "kyoshi", onSwitched: (_agentId, pick) => {
     setAgentEpoch(epoch => epoch + 1);
     show(pick ? { session: pick.id, readOnly: pick.readOnly } : { readOnly: false }, !pick);
   } });
@@ -98,7 +114,7 @@ function AuthoringPage() {
   useEffect(() => { void bootstrap(); }, []);
 
   const selectedLesson = workspace?.lessons.find(({ id }) => id === selectedLessonId) ?? null;
-  const files = useMemo(() => workspace ? [...new Map([...workspace.rootFiles, ...(workspace.chapters ?? []).flatMap(chapter => chapter.files ?? []), ...workspace.lessons.flatMap((lesson) => lesson.files)].map((file) => [file.path, file])).values()] : undefined, [workspace]);
+  const files = useMemo(() => workspace ? draftFiles(workspace) : undefined, [workspace]);
   const editorFiles = useAuthoringFiles(files);
   const { activeFile, draft, setDraft, open: setActiveFilePath } = editorFiles;
   const activeFilePath = activeFile?.path ?? "";
@@ -106,8 +122,8 @@ function AuthoringPage() {
   const currentFiles = useRef({ files, dirty: editorFiles.dirty });
   currentFiles.current = { files, dirty: editorFiles.dirty };
   useAuthoringWatch(authoringApi("/api/authoring/changes"), async () => {
-    const next = await request<AuthoringDraft>(authoringApi("/api/authoring/draft"));
-    const nextFiles = [...next.rootFiles, ...(next.chapters ?? []).flatMap(chapter => chapter.files ?? []), ...next.lessons.flatMap(lesson => lesson.files)];
+    const next = await request<AuthoringDraft>("/api/authoring/draft");
+    const nextFiles = draftFiles(next);
     const conflicts = currentFiles.current.files?.filter(file => currentFiles.current.dirty(file)
       && nextFiles.find(candidate => candidate.path === file.path)?.content !== file.content);
     if (conflicts?.length) {
@@ -135,7 +151,7 @@ function AuthoringPage() {
     const controller = new AbortController();
     const url = new URL(authoringApi("/api/authoring/report"), window.location.origin);
     url.searchParams.set("lessonId", selectedLessonId);
-    void fetch(url, { signal: controller.signal }).then(async response => {
+    void courseRequest(url.pathname + url.search, { signal: controller.signal }).then(async response => {
       if (!response.ok) throw new Error("Could not load this lesson's evaluation result. Refresh to try again.");
       const result = await response.json() as ReportResponse;
       if (!controller.signal.aborted) {
@@ -167,7 +183,7 @@ function AuthoringPage() {
   useEffect(() => {
     if (!courseEvalsEnabled || !workspace) return;
     const controller = new AbortController();
-    void request<DraftEvaluations>(authoringApi("/api/authoring/reports"), { signal: controller.signal })
+    void request<DraftEvaluations>("/api/authoring/reports", { signal: controller.signal })
       .then(result => {
         if (controller.signal.aborted) return;
         if (!result.lessons) throw new Error("Missing lesson reports");
@@ -235,7 +251,7 @@ function AuthoringPage() {
   async function bootstrap() {
     setBusy("Loading your dojo…");
     setError(null);
-    try { selectWorkspace(await request<AuthoringDraft>(authoringApi("/api/authoring/draft"))); }
+    try { selectWorkspace(await request<AuthoringDraft>("/api/authoring/draft")); }
     catch (cause) { setError(errorMessage(cause)); }
     finally { setBusy(""); }
   }
@@ -321,12 +337,21 @@ function AuthoringPage() {
     setBusy("Saving file…");
     setFileErrors(current => { const next = { ...current }; delete next[path]; return next; });
     try {
-      selectWorkspace(await request<AuthoringDraft>(authoringFileUrl(path), {
+      const url = authoringFileUrl(path);
+      // Hosted editors receive no filesystem notifications while focused.
+      if (courseHost) {
+        const saved = await request<{ content: string }>(url);
+        if (saved.content !== editorFiles.base(path) && saved.content !== content) {
+          throw new Error("This file changed elsewhere. Your edits are still here. Copy them before reopening the draft to merge the changes.");
+        }
+      }
+      const next = await request<AuthoringDraft>(url, {
         body: JSON.stringify({ content }),
         headers: { "content-type": "application/json" },
         method: "PUT",
-      }));
-      editorFiles.saved(path, content);
+      });
+      selectWorkspace(next);
+      editorFiles.saved(path, content, draftFiles(next).find(file => file.path === path)?.content);
     } catch (cause) {
       setFileErrors(current => ({ ...current, [path]: errorMessage(cause) }));
     } finally { setBusy(""); }
@@ -347,10 +372,10 @@ function AuthoringPage() {
     setBusy("Preparing a learner trial…");
     try {
       const trial = await request<{ courseId: string; lessonId: string; workspaceId: string; runId: string }>(
-        authoringApi(`/api/authoring/lessons/${encodeURIComponent(lessonId)}/trials`),
+        `/api/authoring/lessons/${encodeURIComponent(lessonId)}/trials`,
         { method: "POST" }
       );
-      if (!tab.closed) tab.location.replace(`/learn/${encodeURIComponent(trial.runId)}/${encodeURIComponent(trial.lessonId)}`);
+      if (!tab.closed) tab.location.replace(courseHost ? courseHost.trial(trial.runId, trial.lessonId) : `/learn/${encodeURIComponent(trial.runId)}/${encodeURIComponent(trial.lessonId)}`);
     } catch (cause) {
       tab.close();
       setTrialError({ lessonId, message: errorMessage(cause) });
@@ -362,7 +387,7 @@ function AuthoringPage() {
     setBusy("Saving evaluation settings…");
     setEvaluations(current => current && { ...current, enabled });
     try {
-      await request(authoringApi("/api/authoring/evaluation-settings"), {
+      await request("/api/authoring/evaluation-settings", {
         method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ enabled }),
       });
       reloadReports();
@@ -380,12 +405,12 @@ function AuthoringPage() {
     setBusy("Trialing Sensei and judging teaching…");
     setEvaluationError(null);
     try {
-      const settings = await request<EvaluationSettings | null>(authoringApi("/api/authoring/evaluation-settings"));
+      const settings = await request<EvaluationSettings | null>("/api/authoring/evaluation-settings");
       if (!settings?.enabled) {
         if (!fromOverview && reportLesson.current === lessonId) { setEvalsView("overview"); setReportOpen(true); }
         return;
       }
-      const result = await request<ReportResponse>(authoringApi("/api/authoring/evals"), {
+      const result = await request<ReportResponse>("/api/authoring/evals", {
         body: JSON.stringify({ lessonIds: [lessonId], callId: crypto.randomUUID() }),
         headers: { "content-type": "application/json" },
         method: "POST",
@@ -404,16 +429,26 @@ function AuthoringPage() {
     } finally { setBusy(""); setRunningId(null); reloadReports(); }
   }
 
-  const brand = <Link to="/" className="flex items-center" aria-label="Dojo dashboard"><BrandLogo className="aspect-[2567/1211] h-6 w-auto" /></Link>;
+  const brand = <CourseBrand />;
   const shell = { ...account, brand, workspace: "Dojo", sidebarWidth: "18rem", showNews: false, showOnboarding: false };
-  const conversation = <><AgentChat key={`${draftId}:${agentEpoch}`} embedded workspaceId={draftId} persona="kyoshi" sessionId={chatView.session} readOnly={chatView.readOnly}
+  function review(path: string, before: string, after: string) {
+    const file = files?.find(entry => entry.path === path);
+    if (!file || editorFiles.dirty(file) || (before ? file.content.split(before).length !== 2 : file.content !== ""))
+      return "This file has changed. Save or refresh before asking Kyoshi for a new suggestion.";
+    setView("editor");
+    setReportOpen(false);
+    setActiveFilePath(path);
+    setDraft(file.content.replace(before, () => after), path);
+    return "";
+  }
+  const conversation = courseHost ? workspace && <courseHost.Mentor run={"draft:" + draftId} lesson="" review={review} /> : <><AgentChat key={`${draftId}:${agentEpoch}`} embedded workspaceId={draftId} persona="kyoshi" sessionId={chatView.session} readOnly={chatView.readOnly}
     onOpened={setOpened} onContinued={() => setChatView({ readOnly: false })}
     onSwitchRequest={agentId => { if (opened) workspaceAgent.request(agentId, { id: opened.id, readOnly: false }); }}
     agents={workspaceAgent.agents} onAgentChange={workspaceAgent.request} agentChanging={workspaceAgent.switching}
     clientContext={{ view: { scope, ...(scope === "lesson" && selectedLessonId ? { lessonId: selectedLessonId } : {}),
       ...(activeFilePath ? { file: activeFilePath, unsavedChanges: dirty } : {}),
     } }} onSessionDropped={() => show({ readOnly: false }, true)} />{workspaceAgent.notice}{workspaceAgent.dialog}</>;
-  const history = <ConversationHistory workspaceId={draftId} persona="kyoshi" current={opened?.id} agents={workspaceAgent.list} onPick={pickConversation} />;
+  const history = courseHost ? null : <ConversationHistory workspaceId={draftId} persona="kyoshi" current={opened?.id} agents={workspaceAgent.list} onPick={pickConversation} />;
   if (!workspace) return <div className="h-dvh overflow-hidden"><AgentChatWorkspace {...shell} navigation={[
     { id: "files", heading: "Course", items: [], before: !error && <WorkspaceSkeleton label="Loading course files" rows={4} /> },
   ]} crumbs={[dashboardCrumb, { label: "Authoring" }]} askAssistant={false}
@@ -449,7 +484,7 @@ function AuthoringPage() {
       art: courseArt(workspace.root, workspace.appearance), shader: workspace.appearance?.shader }}
       disabled={Boolean(busy) || manifestDirty} hint={manifestDirty ? "Save your manifest edits before changing the card color." : undefined}
       onColorChange={color => { void perform("Saving card color…", async () => {
-        selectWorkspace(await request<AuthoringDraft>(authoringApi("/api/authoring/course"), { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ appearance: { color } }) }));
+        selectWorkspace(await request<AuthoringDraft>("/api/authoring/course", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ appearance: { color } }) }));
       }); }} />} />;
   const selectedChapter = workspace.chapters?.find(chapter => chapter.files?.some(file => file.path === activeFilePath));
   const activeResource = reportOpen ? "authoring:evals" : `file:${activeFilePath}`;
@@ -482,12 +517,13 @@ function AuthoringPage() {
         ...(scope === "lesson" && selectedLesson ? [{ label: selectedLesson.title }] : []),
       ]}
       askAssistant={false}
-      commands={[{ id: "files", label: "Files", commands: (files ?? []).map(file => ({
+      commands={[...mentorCommands("Kyoshi"), { id: "files", label: "Files", commands: (files ?? []).map(file => ({
         id: `open:${file.path}`, label: file.label, hint: fileLessons.get(file.path)?.title ?? workspace.name,
         icon: <Icon icon={File01Icon} size={16} />, keywords: file.path,
       })) }]}
       onCommand={id => {
-        if (id.startsWith("open:")) {
+        if (id === "host:inspect") courseHost?.inspect();
+        else if (id.startsWith("open:")) {
           const path = id.slice(5);
           const lesson = fileLessons.get(path);
           if (lesson) selectLessonFile(lesson, path);
@@ -498,8 +534,9 @@ function AuthoringPage() {
         <EditorTabs mode="authoring" label="Authoring workspace" active={activeFilePath}
           tabs={editorFiles.tabs.paths.flatMap((path) => { const file = files?.find((entry) => entry.path === path); return file ? [{ path, label: file.label, dirty: editorFiles.dirty(file) }] : []; })}
           onSelect={setActiveFilePath} onClose={editorFiles.close} onMove={editorFiles.move} />
-      } actions={busy || previewable ? <div role="toolbar" aria-label="Authoring file actions" className="ml-auto flex min-w-0 items-center gap-2">
+      } actions={busy || previewable || (courseHost && dirty) ? <div role="toolbar" aria-label="Authoring file actions" className="ml-auto flex min-w-0 items-center gap-2">
         {busy ? <span role="status" className="min-w-0 break-words px-2 text-xs text-[var(--fluid-muted)]">{busy}</span> : null}
+        {courseHost && dirty && activeFile && <UIXButton size="sm" disabled={!!busy} onClick={() => void saveActiveFile(activeFile.path, draft)}>Save</UIXButton>}
         {previewable ? <ViewToggle label={view === "preview" ? "Switch to code" : "Switch to preview"}
           onClick={() => setView(view === "preview" ? "editor" : "preview")}>
           {view === "preview" ? <EditorFileIcon /> : <PreviewFileIcon />}
@@ -518,6 +555,7 @@ function AuthoringPage() {
                           filePath={activeFile.path}
                           language={authoringEditorLanguage(activeFile.path)}
                           lessonApiBase=""
+                          request={courseRequest}
                           documentationUrl={authoringApi("/api/authoring/language/hover")}
                           onChange={setDraft}
                           onSave={content => { if (activeFile && dirty && !busy) void saveActiveFile(activeFile.path, content); }}
@@ -600,35 +638,6 @@ function EditorFileIcon() {
   return (
     <Code aria-hidden="true" className="size-4" />
   );
-}
-
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, withAuthoringWorkspace(init));
-  if (!response.ok) throw await httpError(response);
-  return response.json() as Promise<T>;
-}
-
-/** The draft the page's path names (`/authoring/$draftId`): every authoring request and the watch socket are for it */
-function draftIdFromPath(): string | undefined {
-  const match = /^\/authoring\/([^/?#]+)/u.exec(window.location.pathname);
-  return match ? decodeURIComponent(match[1]!) : undefined;
-}
-
-function withAuthoringWorkspace(init: RequestInit = {}): RequestInit {
-  const workspaceId = draftIdFromPath();
-  if (!workspaceId) return init;
-  const headers = new Headers(init.headers);
-  headers.set("x-dojofoo-workspace", workspaceId);
-  return { ...init, headers };
-}
-
-function authoringApi(path: string): string {
-  if (typeof window === "undefined") return path;
-  const workspaceId = draftIdFromPath();
-  if (!workspaceId) return path;
-  const url = new URL(path, window.location.origin);
-  url.searchParams.set("workspace", workspaceId);
-  return `${url.pathname}${url.search}${url.hash}`;
 }
 
 function errorMessage(cause: unknown): string { return cause instanceof Error ? cause.message : String(cause); }

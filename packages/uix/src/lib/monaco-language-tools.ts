@@ -16,12 +16,12 @@ export function diagnosticMarkers(monaco: API, model: Model, diagnostics: TypeSc
 }
 
 /** Keep installed project types on the server; scope every provider to its model. */
-export function attachLanguageTools(monaco: API, model: Model, filePath: string, apiBase: string) {
+export function attachLanguageTools(monaco: API, model: Model, filePath: string, apiBase: string, fetcher: (url: string, init?: RequestInit) => Promise<Response> = fetch) {
   let disposed = false;
   let controller: AbortController | undefined;
   let timer: ReturnType<typeof setTimeout>;
   const request = async (method: string, signal: AbortSignal, extra = {}) => {
-    const response = await fetch(`${apiBase}/files/solution/${method}`, {
+    const response = await fetcher(`${apiBase}/files/solution/${method}`, {
       method: "POST", headers: { "content-type": "application/json" }, signal,
       body: JSON.stringify({ code: model.getValue(), filePath, ...extra }),
     });

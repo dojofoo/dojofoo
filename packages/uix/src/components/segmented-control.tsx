@@ -1,3 +1,4 @@
+import "../styles/segmented-control.css";
 import { useLayoutEffect, useRef, useState } from "react";
 import { animate, motion, useMotionTemplate, useMotionValue } from "motion/react";
 import { useReducedMotion } from "../hooks/use-reduced-motion";
@@ -173,7 +174,6 @@ export function SegmentedControl({
           ))}
         </motion.div>
       </div>
-      <style href="ui-seg" precedence="default">{css}</style>
     </div>
   );
 }
@@ -183,57 +183,7 @@ function Label({ text }: { text: string }) {
   return <span className="ui-seg__label" data-text={text}><span>{text}</span></span>;
 }
 
-const css = /* css */ `
-.ui-seg {
-  --seg-pad: 4px;
-  --seg-item: 28px;
-  --seg-r: calc(6px * var(--squircle-factor, 1));
-  --seg-px: 12px;
-  --seg-fs: var(--fs-body, 13px);
-  position: relative;
-  display: inline-flex;
-  max-width: 100%;
-  padding: var(--seg-pad);
-  border-radius: calc(var(--seg-r) + var(--seg-pad));
-  background: var(--fluid-hover);
-}
-.ui-seg[data-size="compact"] { --seg-pad: 3px; --seg-item: 26px; --seg-px: 10px; --seg-fs: var(--fs-caption, 12px); }
-@media (pointer: coarse) {
-  .ui-seg[data-size="compact"] { --seg-pad: 4px; --seg-item: 28px; --seg-px: 12px; --seg-fs: var(--fs-body, 13px); }
-}
-/* Fill: equal columns – across the given width, or, given none, each as wide as the longest label */
-.ui-seg[data-fill], .ui-seg[data-fill] .ui-seg__copy { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
-.ui-seg[data-fill] { width: 100%; }
-.ui-seg:has(:focus-visible) { outline: 1px solid var(--focus-ring); outline-offset: 2px; }
-.ui-seg__item {
-  all: unset; corner-shape: inherit;
-  box-sizing: border-box;
-  display: flex;
-  flex: 0 1 auto;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  height: var(--seg-item);
-  padding: 0 var(--seg-px);
-  border-radius: var(--seg-r);
-  color: var(--fluid-muted);
-  font-size: var(--seg-fs);
-  line-height: 1;
-  font-variation-settings: "wght" 400, "opsz" 14;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color var(--motion-fast, 100ms) ease-out;
-}
-.ui-seg > .ui-seg__item:hover { color: var(--fluid-foreground); }
-.ui-seg__label { display: grid; min-width: 0; }
-.ui-seg__label > span, .ui-seg__label::after { grid-area: 1 / 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ui-seg__label::after { content: attr(data-text); height: 0; font-variation-settings: "wght" 550, "opsz" 18; visibility: hidden; }
-/* The pill and, over it, a copy of the row in the selected style, clipped to the pill */
-.ui-seg__overlay { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
-.ui-seg__pill { position: absolute; border-radius: var(--seg-r); background: var(--pill-surface); box-shadow: var(--shadow-3); }
-.ui-seg__copy { position: absolute; inset: 0; display: flex; padding: var(--seg-pad); color: var(--fluid-foreground); }
-.ui-seg__copy > .ui-seg__item { color: inherit; font-variation-settings: "wght" 550, "opsz" 18; cursor: default; }
-`;
+
 
 const RANGES = ["Day", "Week", "Month", "Year"] as const;
 

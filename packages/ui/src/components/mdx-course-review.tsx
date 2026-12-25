@@ -1,3 +1,4 @@
+import { courseRequest } from "./course-host";
 import { useState } from "react";
 import { EvalsReportPanel } from "@dojofoo/uix/components/evals";
 import { Button } from "@dojofoo/uix/components/button";
@@ -12,7 +13,7 @@ export function MdxCourseReview({ snapshot, workspaceId, onRefresh }: { snapshot
   async function exportRun() {
     setExportState({ status: "pending" });
     try {
-      const response = await fetch(`/api/workspaces/${encodeURIComponent(workspaceId)}/courses/${encodeURIComponent(snapshot.dojo)}/interactive/review/export`, { method: "POST" });
+      const response = await courseRequest(`/api/workspaces/${encodeURIComponent(workspaceId)}/courses/${encodeURIComponent(snapshot.dojo)}/interactive/review/export`, { method: "POST" });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
       setExportState(result.status === "disabled" ? { status: "disabled" } : { status: "exported", url: result.url });

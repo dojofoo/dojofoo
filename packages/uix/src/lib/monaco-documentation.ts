@@ -42,7 +42,7 @@ function codeBlock(source: string, language = "typescript") {
   return `${fence}${language}\n${source}\n${fence}`;
 }
 
-export function attachDocumentation(monaco: typeof Monaco, model: Monaco.editor.ITextModel, filePath: string, url: string) {
+export function attachDocumentation(monaco: typeof Monaco, model: Monaco.editor.ITextModel, filePath: string, url: string, fetcher: (url: string, init?: RequestInit) => Promise<Response> = fetch) {
   let disposed = false;
   const activatedLanguages = new Set([model.getLanguageId()]);
   const pending = new Set<AbortController>();
@@ -54,7 +54,7 @@ export function attachDocumentation(monaco: typeof Monaco, model: Monaco.editor.
       const cancellation = token.onCancellationRequested(() => controller.abort());
       const version = model.getVersionId();
       try {
-        const response = await fetch(url, {
+        const response = await fetcher(url, {
           method: "POST", headers: { "content-type": "application/json" }, signal: controller.signal,
           body: JSON.stringify({ code: model.getValue(), filePath, position: model.getOffsetAt(position) }),
         });

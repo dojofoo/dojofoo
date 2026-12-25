@@ -21,6 +21,7 @@ export type LearningLibraryEntry = {
   onOpen?: () => void;
   onPrepare?: () => void;
   onDelete?: () => void;
+  onUpdate?: () => void;
 };
 
 export type LearningLibraryProps = {
@@ -48,7 +49,10 @@ export function LearningLibrary({ courses, drafts = [], controls, loading, error
       {entry.progress !== undefined && <CardFigure>{entry.progress}%</CardFigure>}
     </> : undefined} progress={entry.progress} />
     {entry.onDelete && <div className="absolute top-3 right-3" onClick={event => event.stopPropagation()}>
-      <Dropdown align="end" items={[{ label: "Delete", onSelect: entry.onDelete }]}
+      <Dropdown align="end" items={[
+        ...(entry.onUpdate ? [{ label: "Update", onSelect: entry.onUpdate }] : []),
+        { label: "Delete", onSelect: entry.onDelete },
+      ]}
         trigger={({ open, toggle }) => <button type="button" className={entry.foreground ? "ui-as-icon-btn text-(--card-ink)!" : "ui-as-icon-btn text-white!"}
           style={{ "--card-ink": entry.foreground } as React.CSSProperties} aria-label={`Actions for ${entry.title}`} aria-expanded={open} onClick={toggle}><Icon icon={MoreHorizontalIcon} size={16} /></button>} />
     </div>}

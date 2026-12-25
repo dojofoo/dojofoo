@@ -1,3 +1,4 @@
+import { CourseBrand } from "@/components/course-host";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Dice5 as Dices } from "@mynaui/icons-react";
 import { useMemo, useState } from "react";
@@ -11,7 +12,6 @@ import {
   type AvatarDefinition,
   type AvatarTrait,
 } from "@dojofoo/avatar";
-import { BrandLogo } from "@dojofoo/uix/components/brand-logo";
 import { Button } from "@dojofoo/uix/components/button";
 import { AppShell, Icon, MenuButton } from "@dojofoo/uix/components/app-shell";
 import { MoonIcon, SunIcon } from "@dojofoo/uix/icons";
@@ -55,7 +55,7 @@ function AvatarStudio() {
 
   return (
     <div className="h-dvh overflow-hidden"><AppShell {...account} workspace="Dojo" sidebarWidth="18rem" showNews={false} showOnboarding={false}
-      brand={<Link aria-label="Dojo dashboard" className="flex items-center" to="/"><BrandLogo className="aspect-[2567/1211] h-6 w-auto" /></Link>}
+      brand={<CourseBrand />}
       navigation={dashboardNavigation()} navigationKey={dashboardNavigationKey} active={[]}
       onNavigate={id => { void navigate({ to: id === "explore" ? "/explore" : "/" }); }}>
       <div className="px-6 pt-5 md:px-10 flex items-center justify-between gap-4">

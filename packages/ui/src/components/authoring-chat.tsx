@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { UIMessage } from "@tanstack/ai-react";
 import type { AskUserAnswer } from "@dojofoo/ui/ask-user-questions";
 import { ChatContainer, ChatContainerContent, ChatContainerFooter } from "@dojofoo/ui/chat-container";
-import { Composer, type ComposerAgent, type ComposerModel } from "@dojofoo/uix/containers/assistant-home";
+import { Composer, workspaceComposerOptions, type ComposerAgent, type ComposerModel } from "@dojofoo/uix/containers/assistant-home";
 import { AiBrain01Icon } from "@dojofoo/uix/icons";
 import { ConversationContent } from "@dojofoo/uix/containers/learning-workspace";
 import { Button } from "@dojofoo/uix/components/button";
@@ -94,14 +94,14 @@ export function AuthoringChat({ messages, earlier, retryEarlier, status, busy, i
       </> : error ? <FailureActions failure={error} active={active} agents={agents} onAgentChange={onAgentChange} onRetryLoad={onRetryLoad} onSignIn={onSignIn} /> : null)}
     </div>;
   const composer = <>{!login && notice}<div data-testid={login ? "sign-in-composer" : "authoring-chat-composer"}>
-      <Composer key={login ? "login" : "message"} tray={false} dictation={false} plugins={false}
+      <Composer key={login ? "login" : "message"} {...workspaceComposerOptions}
         attachments={login ? false : attachments || "unavailable"} files={login ? [] : files} onFilesChange={login ? undefined : onFilesChange}
         models={models ?? []} model={model} modelChanging={modelChanging} onModelChange={onModelChange} effort={effort} onEffortChange={onEffortChange}
         onSignIn={onSignIn} signInNeeded={!login && signInNeeded} agent={agent ?? { name: "Coding agent", icon: AiBrain01Icon }}
         agents={agents} onAgentChange={onAgentChange} agentChanging={agentChanging}
         label={login ? "Sign-in command" : undefined} submitDisabled={Boolean(login && (command.trim() !== "/login" || checking || modelChanging || agentChanging))}
         // A message sent while the agent works joins its turn, so the composer stays open
-        disabled={inputDisabled || readOnly} busy={active} onStop={onStop} queueing
+        disabled={inputDisabled || readOnly} busy={active} onStop={onStop}
         history={login ? [] : messages.filter(({ role }) => role === "user").map(entry => entry.parts.flatMap(part => part.type === "text" ? [part.content] : []).join(""))}
         onSend={(text, selected) => {
           if (text.trim() === "/login") {

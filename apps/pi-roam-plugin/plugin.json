@@ -1,0 +1,9 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "dojo.foo",
+  "version": "0.1.0",
+  "title": "Dojo.foo Courses",
+  "description": "Learn with a private Dojo chat. Inspect its tools, context and the permissions available to the plugin window.",
+  "icon": "build",
+  "requires": ["pi.home", "pi.commands", "pi.coding", "pi.transcript", "pi.harness", "pi.sessions", "pi.providers", "pi.preferences"]
+}

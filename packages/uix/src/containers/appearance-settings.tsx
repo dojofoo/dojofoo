@@ -2,7 +2,7 @@ import { Switch } from "../components/switch";
 import { useState } from "react";
 import { ColorSchemeChoices } from "./agent-chat";
 import { CodeEditor, Editor, EditorTabs } from "./editor";
-import { setPageMode, setUiPreferences, uiThemes, usePageMode, useUiPreferences } from "../lib/ui-preferences";
+import { useSetPageMode, setUiPreferences, uiThemes, usePageMode, useUiPreferences } from "../lib/ui-preferences";
 
 const files = {
   "merge.ts": `type Settings = { theme: string; fontSize?: number };
@@ -27,6 +27,7 @@ export function AppearanceSettings({ showMode = true }: { showMode?: boolean }) 
   const [file, setFile] = useState<keyof typeof files>("merge.ts");
   const preferences = useUiPreferences();
   const mode = usePageMode();
+  const setPageMode = useSetPageMode();
   return <>
     <style href="ui-appearance-settings" precedence="default">{css}</style>
     {showMode && <div className="ui-setup__mode ui-appearance-mode">

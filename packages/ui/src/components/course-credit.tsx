@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { courseHost } from "./course-host";
 import type { MdxCourse } from "@dojofoo/components/server";
 import { courseAssetUrl } from "@/lib/course-asset-url";
 
@@ -5,16 +7,18 @@ export function CourseCredit({ credit, workspace, course, compact, figure, figur
   credit: NonNullable<MdxCourse["credit"]>; workspace: string; course: string; compact?: boolean; figure?: string; figureOnly?: boolean;
 }) {
   const asset = (path: string) => courseAssetUrl(path, null, workspace, course);
-  if (compact) return <img alt={`Inspired by ${credit.name}`} className={credit.icon ? "size-8! rounded-lg" : "h-4 w-auto"} src={asset(credit.icon ?? credit.logo!)} />;
   const selected = figure ?? credit.figure ?? "";
   const [file, symbol] = selected.split("#");
   // Changing an external <use> href can leave a blank frame while the browser resolves it.
   const poses = symbol && [...new Set([credit.figure, ...Object.values(credit.frames ?? {}), selected])];
+  const sprite = !compact && file && symbol ? asset(file) : undefined;
+  const href = useCourseFigure(sprite);
+  if (compact) return <img alt={`Inspired by ${credit.name}`} className={credit.icon ? "size-8! rounded-lg" : "h-4 w-auto"} src={asset(credit.icon ?? credit.logo!)} />;
   const size = figureOnly ? "h-28 w-auto" : "h-[var(--figure-height,clamp(2.5rem,7dvh,4.5rem))] w-auto";
   const picture = file && (poses ?
     <svg aria-hidden="true" className={`${size} pointer-events-none aspect-video text-(--brand)`}>
-      {poses.map(pose => pose?.startsWith(`${file}#`) &&
-        <use key={pose} href={`${asset(file)}${pose.slice(file.length)}`} className={pose === selected ? "opacity-100" : "opacity-0"} />)}
+      {poses.map(pose => href && pose?.startsWith(`${file}#`) &&
+        <use key={pose} href={`${href}${pose.slice(file.length)}`} className={pose === selected ? "opacity-100" : "opacity-0"} />)}
     </svg> : <img alt="" className={size} src={asset(file)} />);
   if (figureOnly) return picture || null;
   return <div className="flex shrink-0 justify-center">
@@ -28,4 +32,15 @@ export function CourseCredit({ credit, workspace, course, compact, figure, figur
       </span>}
     </a>
   </div>;
+}
+
+export function useCourseFigure(sprite?: string) {
+  const [signed, setSigned] = useState<string>();
+  useEffect(() => {
+    if (!courseHost || !sprite) return;
+    let active = true;
+    void courseHost.figure(new URL(sprite).search.slice(1)).then(url => { if (active) setSigned(url); });
+    return () => { active = false; };
+  }, [sprite]);
+  return courseHost ? signed : sprite;
 }

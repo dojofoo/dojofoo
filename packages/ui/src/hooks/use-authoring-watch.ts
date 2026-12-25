@@ -1,3 +1,4 @@
+import { courseHost } from "../lib/course-host";
 import { useEffect, useRef } from "react";
 
 /** The refresh loop: a change while a refresh runs queues one more, which runs after it */
@@ -39,6 +40,11 @@ export function useAuthoringWatch(url: string, refresh: () => Promise<void>, onE
       socket.onclose = () => {
         if (state !== "disposed") retry = setTimeout(connect, 1000);
       };
+    }
+    if (courseHost) {
+      const refreshOnFocus = () => void invalidate();
+      window.addEventListener("focus", refreshOnFocus);
+      return () => { send("disposed"); window.removeEventListener("focus", refreshOnFocus); };
     }
     connect();
     return () => { send("disposed"); clearTimeout(retry); socket.close(); };

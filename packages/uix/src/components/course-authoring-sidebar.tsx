@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { BeardedFileIcon } from "./bearded-file-icon";
-import { Dropdown, Icon } from "./app-shell";
+import { Dropdown, Icon, useDismissSidebar } from "./app-shell";
 import { FileTree, type FileNode } from "./creance/file-tree/FileTree";
 import { MoreHorizontalIcon } from "../lib/icons";
 
@@ -27,6 +27,7 @@ export type CourseAuthoringSidebarProps = {
 /** The authoring-only file tree. Learning continues to use the chapter/lesson navigation. */
 export function CourseAuthoringSidebar({ courseFiles, chapters, selectedFile, showAllFiles, disabled, card, courseMenu,
   onToggleFiles, onSelectFile, onAddChapter, onAddLesson, onRenameChapter, onRenameLesson }: CourseAuthoringSidebarProps) {
+  const dismissSidebar = useDismissSidebar();
   const fileNodes = (files: AuthoringSidebarFile[], base = ""): FileNode[] => {
     const nodes: FileNode[] = [];
     const ordered = files.filter(file => showAllFiles || file.courseFile !== false).toSorted((a, b) => {
@@ -68,7 +69,11 @@ export function CourseAuthoringSidebar({ courseFiles, chapters, selectedFile, sh
     </div>
     <FileTree nodes={nodes} label="Course files and chapters" selected={selectedFile ? `file:${selectedFile}` : null}
       defaultExpanded={["chapters", ...chapters.map(chapter => `chapter:${chapter.id}`), ...(chapters[0]?.lessons[0] ? [`lesson:${chapters[0].lessons[0].id}`] : [])]}
-      onSelect={node => { if (node.id.startsWith("file:")) onSelectFile(node.id.slice(5)); }}
+      onSelect={node => {
+        if (!node.id.startsWith("file:")) return;
+        onSelectFile(node.id.slice(5));
+        dismissSidebar();
+      }}
       canRename={node => !disabled && (node.id.startsWith("chapter:") || node.id.startsWith("lesson:"))}
       onRename={(node, title) => node.id.startsWith("chapter:") ? onRenameChapter(node.id.slice(8), title) : onRenameLesson(node.id.slice(7), title)}
       renderActions={(node, actions) => {

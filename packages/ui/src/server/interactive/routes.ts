@@ -1,7 +1,8 @@
+import { activityDocument } from "../../lib/activity-document";
 import { courseEvalsEnabled } from "../../lib/course-evals";
 import { Hono } from "hono";
 import type { Context } from "hono";
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, openAsBlob, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, extname, relative, resolve } from "node:path";
 import { dojoDir, readDojoRc } from "@dojofoo/config";
 import { observeWorkspacePath } from "@dojofoo/config/local-state";
@@ -31,8 +32,18 @@ export const interactiveRoutes = new Hono()
     }
     await next();
   })
+  // An isolated document for hosts whose CSP cannot be inherited by srcdoc.
+  .get("/activity", c => {
+    c.header("Content-Security-Policy", "sandbox allow-scripts");
+    c.header("Cache-Control", "no-store");
+    return c.html(activityDocument());
+  })
   .get("/", async (c) => {
     return c.json(await preparedSnapshot(c));
+  })
+  .get("/practice-map", async c => {
+    const run = sectionRun(root(c), course(c));
+    return c.json(await run?.practiceMap() ?? null);
   })
   .put("/sections/:sectionId", async c => {
     try {
@@ -203,7 +214,7 @@ export const interactiveRoutes = new Hono()
     if (typeof body.answer !== "string" || !body.answer.trim()) return c.json({ error: "An answer is required." }, 400);
     return c.json(answerInteractiveQuestion(root(c), body.answer, course(c)));
   })
-  .get("/asset", (c) => {
+  .get("/asset", async (c) => {
     const workspaceId = c.req.query("workspace");
     const projectRoot = c.req.param("workspaceId") ? root(c) : workspaceId ? resolveWorkspaceId(workspaceId) : root(c);
     const requested = c.req.query("path");
@@ -227,6 +238,19 @@ export const interactiveRoutes = new Hono()
     if (extname(path).toLocaleLowerCase() === ".html") {
       headers["cache-control"] = "private, no-cache";
       headers["content-security-policy"] = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src 'none'; connect-src 'none'";
+    }
+    if (headers["content-type"]?.startsWith("video/")) {
+      const video = await openAsBlob(path);
+      headers["accept-ranges"] = "bytes";
+      const range = /^bytes=(\d*)-(\d*)$/i.exec(c.req.header("range") ?? "");
+      if (range && (range[1] || range[2])) {
+        const start = range[1] ? Number(range[1]) : Math.max(0, video.size - Number(range[2]));
+        const end = range[1] && range[2] ? Math.min(Number(range[2]), video.size - 1) : video.size - 1;
+        if (start > end) return new Response(null, { status: 416, headers: { "content-range": `bytes */${video.size}` } });
+        headers["content-range"] = `bytes ${start}-${end}/${video.size}`;
+        return new Response(video.slice(start, end + 1), { status: 206, headers });
+      }
+      return new Response(video, { headers });
     }
     return new Response(readFileSync(path), {
       headers,

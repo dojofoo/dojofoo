@@ -14,6 +14,7 @@ export type CodeEditorProps = {
   code: string; coverage: boolean; lineHits?: Record<string, number>; failedLines?: number[];
   filePath: string; language: EditorLanguage; lessonApiBase: string; readOnly: boolean;
   documentationUrl?: string;
+  request?: (url: string, init?: RequestInit) => Promise<Response>;
   onChange: (code: string) => void;
   onUndoReady?: (undoEditor: () => boolean) => void;
   onSave?: (code: string) => void;
@@ -52,7 +53,7 @@ function FileEditor(props: CodeEditorProps) {
   const files = useRef(new Map<string, { model: Monaco.editor.ITextModel; view: Monaco.editor.ICodeEditorViewState | null }>());
   const detachFile = useRef<(() => void) | undefined>(undefined);
   const tokenizeVisibleRef = useRef<(() => void) | undefined>(undefined);
-  const { code, filePath, language, lessonApiBase, readOnly, coverage, lineHits, failedLines, highlight, documentationUrl } = props;
+  const { code, filePath, language, lessonApiBase, readOnly, coverage, lineHits, failedLines, highlight, documentationUrl, request } = props;
 
   useEffect(() => {
     if (!instance) return;
@@ -184,17 +185,17 @@ function FileEditor(props: CodeEditorProps) {
     editor.updateOptions({ readOnly });
     if (file.view) editor.restoreViewState(file.view);
     const detach = language === "typescript" && lessonApiBase && !readOnly
-      ? attachLanguageTools(monaco, model, filePath, lessonApiBase) : undefined;
+      ? attachLanguageTools(monaco, model, filePath, lessonApiBase, request) : undefined;
     const hoverUrl = documentationUrl ?? (lessonApiBase ? `${lessonApiBase}/files/solution/hover` : undefined);
     const detachDocs = hoverUrl && (language === "typescript" || language === "javascript")
-      ? attachDocumentation(monaco, model, filePath, hoverUrl) : undefined;
+      ? attachDocumentation(monaco, model, filePath, hoverUrl, request) : undefined;
     const active = file;
     detachFile.current = () => {
       active.view = editor.saveViewState();
       detachDocs?.(); detach?.();
     };
     return () => { detachFile.current?.(); detachFile.current = undefined; };
-  }, [instance, filePath, language, lessonApiBase, readOnly, documentationUrl]);
+  }, [instance, filePath, language, lessonApiBase, readOnly, documentationUrl, request]);
 
   useEffect(() => {
     instance?.editor.updateOptions({ wordWrap: display.wrap ? "on" : "off", lineNumbers: display.lineNumbers ? "on" : "off", guides: { indentation: display.indentationGuides } });

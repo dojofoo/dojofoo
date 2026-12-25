@@ -181,6 +181,22 @@ describe("kata host-port methods", () => {
   const kataRoots: string[] = [];
   const cleanups: Array<() => void> = [];
   afterEach(() => { for (const cleanup of cleanups.splice(0)) cleanup(); vi.restoreAllMocks(); removeRoots(kataRoots); });
+  it("binds hosted kata instructions to the requested lesson without changing the learner's current kata", async () => {
+    const { root } = kata();
+    const before = readFileSync(resolve(root, ".dojorc"), "utf8");
+    const { runId } = await (await app.request("/api/control/courses/starter")).json();
+    const { token } = await (await app.request("/api/control/launch-token")).json();
+    const headers = { "x-dojofoo-launch-token": token };
+    for (const id of ["001-first", "002-second"]) {
+      const result = await app.request(`/api/control/learning-sessions/${runId}/sensei?lesson=${id}`, { headers });
+      expect(result.status).toBe(200);
+      const data = await result.json();
+      expect(data.instructions).toContain("# " + id);
+      expect(data.instructions).toContain("Teach carefully.");
+    }
+    expect(readFileSync(resolve(root, ".dojorc"), "utf8")).toBe(before);
+  });
+
   function kata() {
     const workspace = kataWorkspace(kataRoots, { baseUrl: "http://127.0.0.1:9" });
     cleanups.push(workspace.cleanup);

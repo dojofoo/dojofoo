@@ -43,6 +43,7 @@
   "scripts": {
     "build": "pnpm --filter @dojofoo/ui build && tsup && node scripts/bundle-ui.mjs",
     "test": "vitest run",
+    "test:smoke": "node scripts/test-packed-ui.mjs --smoke",
     "test:package": "node scripts/test-packed-ui.mjs",
     "test:watch": "vitest",
     "types:check": "tsc --noEmit",

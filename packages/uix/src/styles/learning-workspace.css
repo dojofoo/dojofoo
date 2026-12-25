@@ -1,4 +1,3 @@
-export const learningWorkspaceCss = /* css */ `
 /* Agent chat: thread and composer on the left, the brief as a panel on the right */
 .ui-as-chat { position: relative; display: flex; height: 100%; min-height: 0; }
 /* The window's shadow, drawn again over everything in it: its inner parts on the window itself would sit under the
@@ -347,4 +346,3 @@ export const learningWorkspaceCss = /* css */ `
   .ui-as-chat__main[data-surface="page"] .ui-tc__sections { gap: 10px; padding: 8px; }
   .ui-as-chat__main[data-surface="page"] .ui-tc__code { padding: 8px 10px; }
 }
-`;

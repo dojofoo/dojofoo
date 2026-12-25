@@ -1,3 +1,4 @@
+import { useCourseFigure } from "./course-credit";
 import { useState } from "react";
 import { Button } from "@dojofoo/uix/components/button";
 import type { MdxCourse } from "@dojofoo/components/server";
@@ -14,6 +15,7 @@ export function PracticeMap({ map, details, asset, onClose, onAsk, onRevisit }: 
   map: Measurements; details: NonNullable<NonNullable<MdxCourse["practice"]>["map"]>; asset: string;
   onClose(): void; onAsk?(text: string): void; onRevisit?(lesson: string, challenge: string): void;
 }) {
+  const figure = useCourseFigure(asset);
   const [selected, select] = useState(map.priority);
   const region = map.regions.find(row => row.target === selected) ??
     map.regions.find(row => row.comparison?.relative === "below") ?? map.regions[0];
@@ -31,7 +33,7 @@ export function PracticeMap({ map, details, asset, onClose, onAsk, onRevisit }: 
       <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
     </div>
     <svg role="group" aria-label="Select a practice region" className="mx-auto block aspect-[5/3] w-full max-w-80 fill-current">
-      <use href={asset + "#base"} className="text-(--muted) opacity-25" />
+      <use href={figure && figure + "#base"} className="text-(--muted) opacity-25" />
       {map.regions.map(row => {
         const name = label(row.target);
         const description = [meaning[relative(row)], row.comparison?.detail].filter(Boolean).join(". ");
@@ -45,9 +47,9 @@ export function PracticeMap({ map, details, asset, onClose, onAsk, onRevisit }: 
             }
           }}>
           <title>{name} · {description}</title>
-          <use href={asset + "#" + row.target} strokeWidth="8"
+          <use href={figure && figure + "#" + row.target} strokeWidth="8"
             className={tones[relative(row)] + " group-aria-pressed:stroke-(--text) group-hover:stroke-(--text) group-focus-visible:stroke-(--text)"} />
-          {row.comparison?.trend && <use href={asset + "#" + row.target + "-" + row.comparison.trend}
+          {row.comparison?.trend && <use href={figure && figure + "#" + row.target + "-" + row.comparison.trend}
             className="pointer-events-none text-(--panel)" />}
         </g>;
       })}

@@ -1,3 +1,4 @@
+import "../styles/command-palette.css";
 import { useEffect, useRef, useState } from "react";
 import { CommandMenu, type CommandGroup, type CommandMenuProps } from "./command-menu";
 import { exitFallbackMs, spring } from "../lib/springs";
@@ -62,9 +63,6 @@ export function CommandPalette({ open, onOpenChange, groups, onRun, placeholder,
       // A click on the backdrop lands on the dialog itself
       onClick={(e) => e.target === e.currentTarget && onOpenChange(false)}
     >
-      <style href="ui-command-palette" precedence="default">
-        {css}
-      </style>
       {mounted && (
         <CommandMenu
           groups={groups}
@@ -82,74 +80,3 @@ export function CommandPalette({ open, onOpenChange, groups, onRun, placeholder,
     </dialog>
   );
 }
-
-const css = /* css */ `
-.ui-as-palette {
-  width: min(600px, calc(100vw - 32px));
-  max-width: none;
-  max-height: none;
-  margin: 14vh auto auto;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  border-radius: calc(12px * var(--squircle-factor, 1));
-  background: var(--surface-5);
-  box-shadow: var(--shadow-5);
-  color: var(--fluid-foreground);
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity var(--motion-slow-exit) var(--ease-exit),
-    transform var(--motion-slow-exit) var(--ease-exit),
-    overlay var(--motion-slow-exit) allow-discrete,
-    display var(--motion-slow-exit) allow-discrete;
-}
-.ui-as-palette[open] {
-  transition-duration: var(--motion-slow);
-  transition-timing-function: var(--ease-slow);
-}
-.ui-as-palette:not([open]) { opacity: 0; transform: scale(0.97); }
-@starting-style {
-  .ui-as-palette[open] { opacity: 0; transform: scale(0.97); }
-}
-.ui-as-palette::backdrop {
-  background: rgb(0 0 0 / 0.5);
-  opacity: 1;
-  transition:
-    opacity var(--motion-slow-exit) var(--ease-exit),
-    overlay var(--motion-slow-exit) allow-discrete,
-    display var(--motion-slow-exit) allow-discrete;
-}
-.ui-as-palette[open]::backdrop { transition-duration: var(--motion-slow); transition-timing-function: var(--ease-slow); }
-.ui-as-palette:not([open])::backdrop { opacity: 0; }
-@starting-style {
-  .ui-as-palette[open]::backdrop { opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ui-as-palette, .ui-as-palette:not([open]) { transform: none; }
-}
-
-/* One surface: the menu's tray and card unwrap into the dialog, its colors follow the two text colors and overlays */
-.ui-as-palette .ui-cm {
-  --ui-cm-ink: var(--fluid-foreground);
-  --ui-cm-text: var(--fluid-foreground);
-  --ui-cm-muted: var(--fluid-muted);
-  --ui-cm-faint: var(--fluid-muted);
-  --ui-cm-line: var(--fluid-hairline);
-  --ui-cm-active: var(--fluid-hover);
-  max-width: none;
-  padding: 0;
-  border-radius: 0;
-  background: none;
-}
-.ui-as-palette .ui-cm__card { border-radius: 0; background: none; box-shadow: none; }
-.ui-as-palette .ui-cm__foot { border-top: 1px solid var(--fluid-hairline); }
-/* Type roles and motion tiers: body text, a subtitle-sized field, no uppercase or tracking; the highlight travels on
-   the fast spring like every hover, the list's height settles on the moderate one */
-.ui-as-palette .ui-cm { font-size: var(--fs-body); line-height: var(--lh-body); }
-.ui-as-palette .ui-cm__search input { font-size: var(--fs-subtitle); }
-.ui-as-palette .ui-cm__label, .ui-as-palette .ui-cm__foot { font-size: var(--fs-caption); }
-.ui-as-palette .ui-cm__enter { font-size: var(--fs-caption); font-weight: 400; letter-spacing: 0; text-transform: none; }
-.ui-as-palette .ui-cm__pill { transition: transform var(--motion-fast) var(--ease-fast), height var(--motion-fast) var(--ease-fast); }
-.ui-as-palette .ui-cm__list { transition: height var(--motion-moderate) var(--ease-moderate); }
-`;

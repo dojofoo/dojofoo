@@ -1,30 +1,39 @@
+import type { ReactNode } from "react";
 import { ShellStyles } from "../components/app-shell";
 import { BrandLogo } from "../components/brand-logo";
 import { Button } from "../components/button";
 import { CodeWindowBlock } from "../components/code-window";
 
 /** The local router supplies the diagnostic and recovery action; UIX owns the screen. */
-export function LocalErrorPage({ trace, onRetry }: { trace: string; onRetry(): void }) {
+export function LocalErrorPage({ trace, brand, description, onRetry, actions }: {
+  trace: string;
+  brand?: ReactNode;
+  description?: string;
+  onRetry?(): void;
+  actions?: ReactNode;
+}) {
   return <main className="ui-as ui-local-error bg-(--panel) text-(--ink)" aria-labelledby="local-error-title">
     <ShellStyles />
     <style href="ui-local-error" precedence="default">{css}</style>
     <div className="ui-local-error__content">
-      <a href="/" className="mx-auto mb-8 flex w-fit" aria-label="Dojo dashboard">
+      <div className="mx-auto mb-8 flex w-fit">{brand ?? <a href="/" aria-label="Dojo dashboard">
         <BrandLogo className="aspect-[2567/1211] h-[30px] w-auto" />
-      </a>
+      </a>}</div>
       <section className="ui-ob-card">
         <div className="ui-ob-step ui-local-error__card">
           <header>
             <p className="m-0 text-xs text-(--muted)">Local UI error</p>
             <h1 id="local-error-title" className="mt-2 mb-0 text-2xl leading-tight font-semibold tracking-tight">Something went wrong</h1>
-            <p className="mt-3 mb-0 text-sm leading-relaxed text-(--muted)">Dojo couldn’t open this page. Try again, or return to your courses.</p>
+            <p className="mt-3 mb-0 text-sm leading-relaxed text-(--muted)">{description ?? "Dojo couldn’t open this page. Try again, or return to your courses."}</p>
           </header>
           <div className="ui-local-error__trace" aria-label="Error details">
             <CodeWindowBlock code={trace} lang="text" />
           </div>
           <div className="flex flex-wrap items-center gap-5">
-            <Button onClick={onRetry}>Try again</Button>
-            <a href="/" className="text-sm text-(--muted) underline underline-offset-4 hover:text-(--ink)">Back to courses</a>
+            {actions ?? <>
+              <Button onClick={onRetry}>Try again</Button>
+              <a href="/" className="text-sm text-(--muted) underline underline-offset-4 hover:text-(--ink)">Back to courses</a>
+            </>}
           </div>
         </div>
       </section>

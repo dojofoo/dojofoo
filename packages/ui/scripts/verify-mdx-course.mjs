@@ -187,6 +187,8 @@ try {
   await page.getByRole("button", { name: "Check work", exact: true }).click();
   await expect.poll(async () => (await kataSnapshot()).structure.state.checks.double?.report?.complete).toBe(false);
   assert.equal((await kataSnapshot()).complete, false);
+  await expect(page.getByText(/0 of 1 checks passed/)).toBeAttached();
+  await page.getByRole("tab", { name: /double.mjs/ }).click();
   const editor = page.getByRole("textbox", { name: "Code editor", exact: true });
   await editor.focus();
   await page.keyboard.press("ControlOrMeta+A");

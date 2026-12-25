@@ -16,10 +16,14 @@ import { basename, dirname, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { closeDraftRuntime, createDraft, isManagedDraft, newestKyoshiSession, workspaceKind } from "./drafts";
 import { requestOrigin } from "../request-origin";
-import { launchToken } from "../launch-token";
+import { senseiSessionInstructions } from "@dojofoo/agents/sensei/instructions";
+import { contract } from "../../../../agents/agents/sensei/contracts";
+import { formatKataContext } from "@dojofoo/protocol";
+import { interactiveContext, kataMaterial } from "../host-port";
+import { authorizeLaunchRequest, launchToken } from "../launch-token";
 import { resolveWorkspaceId } from "./workspace";
-import { installStarter, starterCourseIds, uninstallCourse } from "./starters";
-import { courseInstallations, courseTitle, findInstalledCourse, type CourseInstallation } from "@dojofoo/config/course-installations";
+import { installStarter, starterCourseIds, uninstallCourse, updateCourse } from "./starters";
+import { isLessonTrial, courseInstallations, courseTitle, findInstalledCourse, parseGithubSource, readInstalledSource, type CourseInstallation } from "@dojofoo/config/course-installations";
 
 import { getInteractiveLesson } from "../interactive/service";
 import type { MdxCourse } from "@dojofoo/components/server";
@@ -27,6 +31,11 @@ import type { MdxCourse } from "@dojofoo/components/server";
 export type CoursePosition = { lessonId: string; lessonTitle: string; lessonIndex: number; totalLessons: number; completedLessons: number; complete: boolean; slide?: number; totalSlides?: number };
 
 const DEFAULT_ACTIVE_WINDOW_MS = 5 * 60 * 1000;
+
+function canUpdate(root: string, courseId: string) {
+  const source = readInstalledSource(dojoDir(root, courseId));
+  return source?.type === "github" && !source.authoring && !!parseGithubSource(source.locator);
+}
 
 function courseLessonTitles(root: string, id: string): string[] {
   const manifest = readCourseManifest(root, id);
@@ -119,8 +128,7 @@ export function buildControlRoutes(options: ControlRouteOptions = {}) {
       const { workspaces, runs } = readLocalSnapshot(stateOptions());
       const courses = workspaces
         .flatMap((workspace) => {
-          // An evaluation trial's throwaway install is not the learner's course
-          if (workspace.kind === "evaluation-trial") return [];
+          if (workspace.kind === "evaluation-trial" || isLessonTrial(workspace.path)) return [];
           try {
             const rc = readDojoRc(workspace.path);
             return listDojos(workspace.path).flatMap(dojo => {
@@ -139,7 +147,8 @@ export function buildControlRoutes(options: ControlRouteOptions = {}) {
                 workspaceId: workspace.id,
                 runId: run?.id ?? observeCourseRun(workspace.path, dojo, stateOptions()).runId,
                 dojo,
-              title: courseTitle(workspace.path, dojo),
+                canUpdate: canUpdate(workspace.path, dojo),
+                title: courseTitle(workspace.path, dojo),
                 description: catalog.description,
                 language: catalog.language ?? "Other",
                 framework: catalog.framework ?? null,
@@ -169,6 +178,18 @@ export function buildControlRoutes(options: ControlRouteOptions = {}) {
         ids.add(course.dojo);
       }
       return c.json(courses);
+    })
+    .post("/courses/:courseId/update", async c => {
+      try { authorizeLaunchRequest(c.req.raw); }
+      catch { return c.json({ error: "launch_token_invalid" }, 403); }
+      try {
+        const course = findInstalledCourse(c.req.param("courseId"), stateOptions());
+        if (!canUpdate(course.root, course.id)) return c.json({ error: "Only installed GitHub learner courses can be updated here." }, 422);
+        await updateCourse(course.root, course.id);
+        return c.json({ ok: true });
+      } catch (error) {
+        return c.json({ error: error instanceof Error ? error.message : "Course update failed." }, 409);
+      }
     })
     .delete("/courses/:courseId", async c => {
       const origin = c.req.header("Origin");
@@ -209,12 +230,28 @@ export function buildControlRoutes(options: ControlRouteOptions = {}) {
         return c.json(installedCourseDescriptor(findInstalledCourse(c.req.param("courseId"), stateOptions()), stateOptions()));
       } catch (error) { return c.json({ error: error instanceof Error ? error.message : String(error) }, 404); }
     })
+    .get("/learning-sessions/:sessionId/sensei", async c => {
+      try { authorizeLaunchRequest(c.req.raw); }
+      catch { return c.json({ error: "launch_token_invalid" }, 403); }
+      const run = listDojoRuns(stateOptions()).find(item => item.id === c.req.param("sessionId"));
+      const course = run && courseInstallations(run.dojo, stateOptions(), run.workspaceId)[0];
+      if (!course) return c.json({ error: "Course unavailable." }, 404);
+      const mode = courseMode(course.manifest);
+      const selected = c.req.query("lesson");
+      const lesson = mode === "interactive" ? await interactiveContext(course.root, course.id)
+        : await kataMaterial(course.root, course.id, selected ?? installedCourseDescriptor(course, stateOptions()).kata ?? "");
+      const instructions = senseiSessionInstructions({
+        mode, guidance: lesson.guidance ?? "", lesson: lesson.kind === "kata" ? lesson.lesson : undefined,
+      }, name => name === "NATIVE.md" ? "" : contract(name));
+      c.header("Cache-Control", "no-store");
+      return c.json({ instructions, context: lesson.kind === "kata" ? formatKataContext(lesson) : lesson });
+    })
     .get("/learning-sessions/:sessionId", c => {
       const run = listDojoRuns(stateOptions()).find(item => item.id === c.req.param("sessionId"));
       if (!run) return c.json({ error: "This learning session does not exist." }, 404);
       try {
         // The run's own installation: a trial installs its draft's course under the same id in another workspace (decision 5)
-        const course = courseInstallations(run.dojo, stateOptions()).find(item => item.workspaceId === run.workspaceId);
+        const course = courseInstallations(run.dojo, stateOptions(), run.workspaceId)[0];
         if (!course) throw new Error("This course installation has been removed.");
         return c.json(installedCourseDescriptor(course, stateOptions()));
       } catch (error) { return c.json({ error: error instanceof Error ? error.message : String(error) }, 404); }

@@ -55,8 +55,7 @@
   position:absolute;
   inset:0;
   overflow:hidden;
-  border-radius:50%;
-  background:var(--surface-muted)}
+  border-radius:50%}
 .clip:after {
   position:absolute;
   z-index:2;
@@ -101,7 +100,6 @@
   inset:0;
   display:grid;
   place-items:center;
-  color:var(--text-secondary);
   font-weight:500;
   letter-spacing:0}
 .hit {

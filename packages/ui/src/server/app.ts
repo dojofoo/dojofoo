@@ -80,7 +80,7 @@ function buildApp() {
   app.route("/api/local", localRoutes);
 
   // Liveness. Version and build are those `dojofoo ui` started this server with: it reuses a server of its own build.
-  app.get("/api/health", (c) => c.json({ ok: true, version: process.env.DOJO_UI_VERSION ?? agentCard.version, build: process.env.DOJO_UI_BUILD,
+  app.get("/api/health", (c) => c.json({ ok: true, courseHost: 1, version: process.env.DOJO_UI_VERSION ?? agentCard.version, build: process.env.DOJO_UI_BUILD,
     root: resolve(process.env.DOJO_PROJECT_ROOT ?? process.cwd()), instance: process.env.DOJO_UI_INSTANCE }));
 
   // Local senpai project API.

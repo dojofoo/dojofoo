@@ -6,7 +6,7 @@ type File = { path: string; content: string; label: string };
 export function useAuthoringFiles(files: File[] | undefined) {
   const [tabs, setTabs] = useState<TabState>({ paths: [], active: null });
   const [initialized, setInitialized] = useState(false);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useState<Record<string, { base: string; value: string }>>({});
   useEffect(() => {
     if (!files) return;
     if (!initialized) {
@@ -15,7 +15,7 @@ export function useAuthoringFiles(files: File[] | undefined) {
       setInitialized(true);
     } else setTabs((current) => current.paths.reduce((state, path) => files.some((file) => file.path === path) ? state : updateTabs(state, { type: "close", path }, "authoring"), current));
   }, [files, initialized]);
-  const dirty = (file: File) => drafts[file.path] !== undefined && drafts[file.path] !== file.content;
+  const dirty = (file: File) => drafts[file.path] !== undefined && drafts[file.path].value !== file.content;
   const hasUnsaved = files?.some(dirty);
   useEffect(() => {
     if (!hasUnsaved) return;
@@ -26,13 +26,24 @@ export function useAuthoringFiles(files: File[] | undefined) {
   const activeFile = files?.find((file) => file.path === tabs.active) ?? null;
   return {
     tabs, activeFile, dirty,
-    draft: activeFile ? drafts[activeFile.path] ?? activeFile.content : "",
-    setDraft: (value: string) => { if (activeFile) setDrafts((current) => ({ ...current, [activeFile.path]: value })); },
+    draft: activeFile ? drafts[activeFile.path]?.value ?? activeFile.content : "",
+    base: (path: string) => drafts[path]?.base,
+    setDraft: (value: string, path = activeFile?.path) => {
+      const file = files?.find(entry => entry.path === path);
+      if (!file) return;
+      setDrafts(current => {
+        const next = { ...current };
+        if (value === file.content) delete next[file.path];
+        else next[file.path] = { base: current[file.path]?.base ?? file.content, value };
+        return next;
+      });
+    },
     open: (path: string) => setTabs((current) => updateTabs(current, { type: "open", path }, "authoring")),
     close: (path: string) => setTabs((current) => updateTabs(current, { type: "close", path }, "authoring")),
     move: (path: string, index: number) => setTabs((current) => updateTabs(current, { type: "move", path, index }, "authoring")),
-    saved: (path: string, value: string) => setDrafts((current) => {
-      if (current[path] !== value) return current;
+    saved: (path: string, value: string, base = value) => setDrafts((current) => {
+      if (!current[path]) return current;
+      if (current[path].value !== value) return { ...current, [path]: { ...current[path], base } };
       const next = { ...current }; delete next[path]; return next;
     }),
   };

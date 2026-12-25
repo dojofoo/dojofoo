@@ -1,0 +1,51 @@
+{
+  "name": "@dojofoo/roam-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Learn with a private Dojo chat. Inspect its tools, context and the permissions available to the plugin window.",
+  "type": "module",
+  "chord": {
+    "plugins": [
+      "."
+    ]
+  },
+  "files": [
+    "plugin.json",
+    "tsconfig.json",
+    "plugin.ts",
+    "server.ts",
+    "surface.ts",
+    "web.tsx",
+    "worker.ts",
+    "dist",
+    "!dist/*.d.ts",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "vite build && cp bridge.d.ts dist/uix.d.ts",
+    "check": "tsc -p . && pi-roam plugin check .",
+    "test": "node --test test/surface.mjs",
+    "test:host": "node --test test/access.mjs test/host.mjs",
+    "prepack": "pnpm run build"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-roam": "^1.10.0"
+  },
+  "devDependencies": {
+    "@base-ui/react": "^1.9.0",
+    "@dojofoo/uix": "workspace:*",
+    "@earendil-works/pi-roam": "1.11.0",
+    "@mingcute/react": "3.1.0",
+    "@playwright/test": "^1.65.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@toolwind/corner-shape": "0.0.8-3",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "6.0.3",
+    "vite": "^8.4.0"
+  }
+}

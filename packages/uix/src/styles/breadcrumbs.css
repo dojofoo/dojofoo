@@ -1,0 +1,26 @@
+.ui-crumbs { min-width: 0; font-size: var(--fs-body); }
+.ui-crumbs ol { display: flex; align-items: center; min-width: 0; margin: 0; padding: 0; list-style: none; }
+/* Shrinking runs right to left: the earlier segments give way first (each keeps a letter and its ellipsis), the one
+   before the current next, the current one last of all. Flex shrinks in proportion, so the weights are a million apart
+   – the later ones' share stays below a layout unit and their text never clips early */
+.ui-crumbs li { display: flex; flex: 0 1e12 auto; align-items: center; min-width: calc(16px + 6px * 2 + 1.5em); }
+.ui-crumbs li:first-child { min-width: calc(6px + 1.5em); }
+.ui-crumbs li:nth-last-child(2) { flex-shrink: 1e6; }
+.ui-crumbs li:last-child { flex-shrink: 1; min-width: 0; }
+.ui-crumbs__sep { flex: none; width: 16px; height: 16px; color: var(--faint); opacity: 0.6; }
+.ui-crumbs__link, .ui-crumbs__text, .ui-crumbs__current { overflow: hidden; padding: 0 6px; white-space: nowrap; text-overflow: ellipsis; }
+.ui-crumbs li:first-child > :first-child { padding-left: 0; }
+.ui-crumbs__link, .ui-crumbs__text { color: var(--muted); }
+.ui-crumbs__link {
+  border-radius: calc(6px * var(--squircle-factor, 1));
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 4px;
+  transition: color 150ms ease-out, text-decoration-color 150ms ease-out;
+}
+.ui-crumbs__link:hover { color: var(--ink); text-decoration-color: color-mix(in oklch, var(--ink) 40%, transparent); }
+.ui-crumbs__link:has(> svg), .ui-crumbs__text:has(> svg) { display: inline-flex; align-items: center; gap: 6px; }
+.ui-crumbs__link > svg, .ui-crumbs__text > svg { flex: none; }
+.ui-crumbs__hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ui-crumbs__link:focus-visible { outline: 1px solid var(--focus-ring); outline-offset: 1px; }
+.ui-crumbs__current { font-weight: 550; font-variation-settings: "opsz" 18; color: var(--ink); }

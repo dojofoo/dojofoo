@@ -17,11 +17,9 @@ let child;
 let output = "";
 let spawnError;
 
-try {
+async function installAndCheckPackage() {
   mkdirSync(packs, { recursive: true });
   mkdirSync(installRoot, { recursive: true });
-  mkdirSync(projectRoot, { recursive: true });
-  writeFileSync(resolve(projectRoot, ".dojorc"), JSON.stringify({ currentDojo: "", currentKata: null, editor: null }));
   writeFileSync(resolve(installRoot, "package.json"), JSON.stringify({ private: true }));
 
   // The public CLI must carry its private workspace runtime by itself.
@@ -102,7 +100,6 @@ try {
     throw new Error("Packed package still exposes the rejected dojos executable.");
   }
 
-  const port = await availablePort();
   const executable = resolve(installRoot, "node_modules/.bin/dojofoo");
   const portlessManifest = JSON.parse(readFileSync(resolve(installRoot, "node_modules/portless/package.json"), "utf8"));
   if (portlessManifest.version !== expectedPackage.dependencies.portless) {
@@ -112,6 +109,16 @@ try {
   if (!help.includes("Usage: npx dojofoo") || !help.includes("install [--agent]") || !help.includes("Open Dojo at https://dojo.localhost")) {
     throw new Error("Packed dojofoo executable does not advertise its install command and default UI URL.");
   }
+  return executable;
+}
+
+try {
+  mkdirSync(projectRoot, { recursive: true });
+  writeFileSync(resolve(projectRoot, ".dojorc"), JSON.stringify({ currentDojo: "", currentKata: null, editor: null }));
+  const executable = process.argv.includes("--smoke")
+    ? resolve(cliRoot, "dist/index.js")
+    : await installAndCheckPackage();
+  const port = await availablePort();
   child = spawn(executable, [], {
     cwd: projectRoot,
     detached: process.platform !== "win32",
@@ -136,41 +143,52 @@ try {
   const response = await waitForServer(`http://127.0.0.1:${port}`);
   const html = await response.text();
   if (response.status !== 200 || !html.toLowerCase().includes("<!doctype html")) {
-    throw new Error(`Packed dojo UI returned ${response.status} without an HTML document.`);
+    throw new Error(`Dojo UI returned ${response.status} without an HTML document.`);
   }
-  console.log(`Packed dojo UI responded with HTTP ${response.status}.`);
+  console.log(`Dojo UI responded with HTTP ${response.status}.`);
   const base = `http://127.0.0.1:${port}`;
   const workspaces = await (await fetch(`${base}/api/control/workspaces`)).json();
   const workspace = workspaces.find(item => item.path === realpathSync(projectRoot));
   if (!workspace) throw new Error("The packed CLI did not register its workspace.");
+  const { token } = await fetch(`${base}/api/control/launch-token`).then(response => response.json());
   for (const courseId of ["create-your-own-dojo", "how-to-use-dojofoo"]) {
     const installed = await fetch(`${base}/api/control/starters/${courseId}/install`, {
       method: "POST", headers: { "content-type": "application/json" }, body: "{}",
     });
-    if (installed.status !== 201) throw new Error(`Packed starter installation failed (${installed.status}): ${await installed.text()}`);
+    if (installed.status !== 201) throw new Error(`Starter installation failed (${installed.status}): ${await installed.text()}`);
+    const course = await fetch(`${base}/api/control/courses/${courseId}`).then(response => response.json());
+    const sensei = await fetch(`${base}/api/control/learning-sessions/${course.runId}/sensei`, {
+      headers: { "x-dojofoo-launch-token": token },
+    });
+    const lesson = await sensei.json();
+    if (!sensei.ok || !lesson.instructions || lesson.context?.course?.id !== courseId) throw new Error(`Course ${courseId} returned unexpected Sensei context (HTTP ${sensei.status}).`);
     const resource = `${base}/api/workspaces/${workspace.id}/courses/${courseId}/interactive`;
     const material = await (await fetch(resource)).json();
-    if (material.dojo !== courseId || !(material.current?.type === "present" || material.structure?.current.kind === "course")) throw new Error(`Packed ${courseId} has no first learning material.`);
+    if (material.dojo !== courseId || !(material.current?.type === "present" || material.structure?.current.kind === "course")) throw new Error(`Course ${courseId} has no first learning material.`);
     if (material.deck) {
       const deck = await fetch(`${resource}/asset?path=${encodeURIComponent(material.deck)}`);
       const html = await deck.text();
       if (deck.status !== 200 || !html.includes('dojo:course-action') || /<script[^>]+src=|<link[^>]+rel="stylesheet"/i.test(html)) {
-        throw new Error(`Packed ${courseId} is missing its self-contained Slidev deck.`);
+        throw new Error(`Course ${courseId} is missing its self-contained Slidev deck.`);
       }
-      console.log(`Packed starter ${courseId}: self-contained Slidev deck served with HTTP ${deck.status}.`);
+      console.log(`Starter ${courseId}: self-contained Slidev deck served with HTTP ${deck.status}.`);
     }
     const sessions = await (await fetch(`${base}/api/v1/workspaces/${workspace.id}/sessions?persona=sensei`)).json();
     if (sessions.pagination?.total !== 0) throw new Error("Opening a starter unexpectedly created an agent session.");
-    console.log(`Packed starter ${courseId}: installed, first material available, no agent session.`);
+    console.log(`Starter ${courseId}: installed, first material and Sensei context available, no agent session.`);
   }
+  execFileSync(process.execPath, ["--test", resolve(cliRoot, "../../apps/pi-roam-plugin/test/smoke.mjs")], {
+    env: { ...process.env, DOJOFOO_HOME: resolve(scratch, "ui-home"), DOJO_SMOKE_URL: base },
+    stdio: "inherit", timeout: 45_000,
+  });
   const setup = await fetch(`http://127.0.0.1:${port}/api/local/setup`).then(response => response.json());
   if (setup.completed !== false || setup.workspace !== realpathSync(projectRoot) || setup.user.name !== "Anonymous") {
-    throw new Error("Packed CLI did not expose first-run setup for its launch workspace.");
+    throw new Error("Dojo CLI did not expose first-run setup for its launch workspace.");
   }
   if (output.trim() !== `Go to http://localhost:${port}`) {
     throw new Error(`Unexpected CLI startup output: ${output}`);
   }
-  console.log("Packed no-argument CLI exposes anonymous setup and prints one URL line.");
+  console.log("No-argument CLI exposes anonymous setup and prints one URL line.");
 } catch (error) {
   if (output) process.stderr.write(output);
   throw error;
@@ -183,7 +201,7 @@ try {
     } catch (error) {
       try { process.kill(process.platform === "win32" ? child.pid : -child.pid, "SIGKILL"); }
       catch { /* The process may already be gone. */ }
-      throw new Error(`Packed UI did not shut down cleanly: ${output}`, { cause: error });
+      throw new Error(`Dojo UI did not shut down cleanly: ${output}`, { cause: error });
     }
   }
   rmSync(scratch, { recursive: true, force: true });
@@ -215,7 +233,7 @@ async function waitForServer(url) {
   while (Date.now() < deadline) {
     if (spawnError) throw spawnError;
     if (child?.exitCode !== null) {
-      throw new Error(`Packed dojo UI exited before startup with code ${child?.exitCode}.`);
+      throw new Error(`Dojo UI exited before startup with code ${child?.exitCode}.`);
     }
     try {
       return await fetch(url);

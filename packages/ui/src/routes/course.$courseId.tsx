@@ -1,15 +1,13 @@
-import { Link } from "@tanstack/react-router";
+import { courseRequest, CourseBrand } from "@/components/course-host";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AppShell } from "@dojofoo/uix/components/app-shell";
-import { BrandLogo } from "@dojofoo/uix/components/brand-logo";
 import { Button } from "@dojofoo/uix/components/button";
 import { WorkspaceSkeleton } from "@dojofoo/uix/components/workspace-skeleton";
 import { CoursePreview } from "@dojofoo/uix/web/course";
 import { useAccountMenu } from "@/hooks/use-account-menu";
 import { dashboardNavigation, dashboardNavigationKey } from "@/lib/dashboard-navigation";
-import { starterCourses } from "@/lib/starter-courses";
-import { courseArt } from "@/lib/course-color";
+import { exploreCourses } from "@/lib/starter-courses";
 
 export const Route = createFileRoute("/course/$courseId")({ component: CoursePage });
 export type InstalledCourse = { id: string; title: string; workspaceId: string; runId: string; mode: "katas" | "interactive"; kata: string | null;
@@ -18,48 +16,47 @@ function CoursePage() {
   const { courseId } = Route.useParams();
   const navigate = Route.useNavigate();
   const { account } = useAccountMenu();
-  const [course, setCourse] = useState<InstalledCourse>();
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const starter = starterCourses.find(item => item.id === courseId);
+  const starter = exploreCourses.find(item => item.id === courseId);
   useEffect(() => {
     const controller = new AbortController();
-    setCourse(undefined); setError(undefined); setLoading(true);
-    void fetch(`/api/control/courses/${encodeURIComponent(courseId)}`, { signal: controller.signal }).then(async response => {
-      const body = await response.json();
-      if (response.status === 404 && starter) return;
-      if (!response.ok) throw new Error(body.error ?? "Could not load the course.");
-      if (!controller.signal.aborted) await navigate({ to: "/learn/$runId/{-$lessonId}", params: { runId: body.runId }, replace: true });
+    setError(undefined); setLoading(true);
+    void courseRequest("/api/control/courses", { signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error("Could not load installed courses.");
+      const courses: { dojo: string; runId: string }[] = await response.json();
+      const installed = courses.find(item => item.dojo === courseId);
+      if (!installed && !starter) throw new Error("Course unavailable.");
+      if (installed && !controller.signal.aborted) await navigate({ to: "/learn/$runId/{-$lessonId}", params: { runId: installed.runId }, replace: true });
     }).catch(cause => { if (!controller.signal.aborted) setError(cause.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [courseId, navigate]);
-  const title = course?.title ?? starter?.title ?? courseId;
-  const lessons = course?.lessons ?? starter?.lessonTitles ?? [];
-  const open = (runId: string) => navigate({ to: "/learn/$runId/{-$lessonId}", params: { runId } });
+  }, [courseId, navigate, starter]);
   async function install() {
     setBusy(true); setError(undefined);
     try {
-      const response = await fetch(`/api/control/starters/${encodeURIComponent(courseId)}/install`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      const response = await courseRequest(`/api/control/starters/${encodeURIComponent(courseId)}/install`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
       const body = await response.json(); if (!response.ok) throw new Error(body.error ?? "Could not install the course.");
-      const descriptor = await fetch(`/api/control/courses/${encodeURIComponent(courseId)}`).then(response => response.json()) as InstalledCourse;
-      await open(descriptor.runId);
+      const result = await courseRequest(`/api/control/courses/${encodeURIComponent(courseId)}`);
+      const descriptor = await result.json();
+      if (!result.ok || !descriptor.runId) throw new Error(descriptor.error ?? "Could not open the installed course.");
+      await navigate({ to: "/learn/$runId/{-$lessonId}", params: { runId: descriptor.runId } });
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
     finally { setBusy(false); }
   }
   return <div className="h-dvh"><AppShell {...account} workspace="Dojo" sidebarWidth="18rem" showNews={false} showOnboarding={false}
-    brand={<Link to="/" aria-label="Dojo dashboard" className="flex items-center"><BrandLogo className="aspect-[2567/1211] h-6 w-auto" /></Link>}
+    brand={<CourseBrand />}
     navigation={dashboardNavigation()} navigationKey={dashboardNavigationKey} active="explore"
     onNavigate={id => { if (id === "courses" || id === "explore") void navigate({ to: id === "explore" ? "/explore" : "/" }); }}>
     <div className="mx-auto w-full max-w-6xl px-6">
-      {loading ? <WorkspaceSkeleton label="Loading course preview" rows={4} /> : (course || starter) && <CoursePreview
-        course={{ name: title, description: course?.description ?? starter?.blurb ?? "", repository: course?.repository ?? "", author: course?.author ?? starter?.author ?? "Local course",
-          language: course?.language ?? starter?.language ?? "Other", framework: course?.framework ?? null, mode: course?.mode ?? starter!.mode,
-          kataCount: lessons.length, version: course?.version ?? starter?.version ?? "", tags: course?.tags ?? starter?.tags ?? [] }}
-        card={{ title, version: course?.version ?? starter?.version ?? "", author: course?.author ?? starter?.author ?? "Local course", lessons: lessons.length, art: starter?.art ?? courseArt(courseId) }} lessons={lessons}>
-        <p className="mb-4 text-sm text-(--muted)">{course ? "Installed in your workspace. Continue your learning session." : "Install this course in the folder where you started Dojo to begin."}</p>
-        <Button className="justify-self-start" loading={busy} onClick={() => { if (course) void open(course.runId); else void install(); }}>{course ? "Continue learning" : "Install course"}</Button>
+      {loading ? <WorkspaceSkeleton label="Loading course preview" rows={4} /> : starter && <CoursePreview
+        course={{ name: starter.title, description: starter.blurb, repository: starter.repo ?? "", author: starter.author,
+          language: starter.language ?? "Other", framework: null, mode: starter.mode,
+          kataCount: starter.lessonTitles.length, version: starter.version ?? "", tags: starter.tags }}
+        card={{ title: starter.title, version: starter.version ?? "", author: starter.author, lessons: starter.lessonTitles.length, art: starter.art, shader: starter.shader }} lessons={starter.lessonTitles}>
+        <p className="mb-4 text-sm text-(--muted)">Install this course in the folder where you started Dojo to begin.</p>
+        <Button className="justify-self-start" loading={busy} onClick={install}>Install course</Button>
       </CoursePreview>}
       {error && <p role="alert" className="p-6 text-sm text-(--destructive)">{error}</p>}
     </div>

@@ -1,5 +1,6 @@
 import { readFileSync, realpathSync } from "node:fs";
-import { resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, dirname, resolve } from "node:path";
 import { dojoDir, listDojos, readCourseManifest, type CourseManifest } from "./index";
 import { listWorkspaces, type LocalStateOptions } from "./local-state";
 
@@ -15,10 +16,17 @@ export function courseTitle(root: string, id: string, manifest = readCourseManif
 
 export type CourseInstallation = { id: string; root: string; workspaceId: string; title: string; manifest: CourseManifest };
 
-/** Every workspace that installs course `id`; an evaluation trial's throwaway install is not one. */
-export function courseInstallations(id: string, options: LocalStateOptions = {}): CourseInstallation[] {
+/** Manual trials predate workspace kinds. createLessonTrial allocates these disposable workspaces
+ * directly in the system temp directory. They have a run but never own an installation. */
+export function isLessonTrial(root: string) {
+  return /^dojofoo-trial-[a-zA-Z0-9]{6}$/.test(basename(root))
+    && (dirname(root) === resolve(tmpdir()) || dirname(root) === realpathSync(tmpdir()));
+}
+
+export function courseInstallations(id: string, options: LocalStateOptions = {}, runWorkspace?: string): CourseInstallation[] {
   return listWorkspaces(options).flatMap(workspace => {
-    if (workspace.kind === "evaluation-trial" || !listDojos(workspace.path).includes(id)) return [];
+    if (workspace.kind === "evaluation-trial" || (runWorkspace ? workspace.id !== runWorkspace : isLessonTrial(workspace.path))) return [];
+    if (!listDojos(workspace.path).includes(id)) return [];
     const manifest = readCourseManifest(workspace.path, id);
     return [{ id, root: workspace.path, workspaceId: workspace.id, title: courseTitle(workspace.path, id, manifest), manifest }];
   });
@@ -37,3 +45,5 @@ export function assertCourseWorkspace(root: string, id: string, options: LocalSt
   const existing = courseInstallations(id, options).find(course => realpathSync(course.root) !== canonical);
   if (existing) throw new Error(`Course ${id} is installed in ${existing.root}. Remove the existing installation first, then install it in ${canonical}.`);
 }
+
+export { readInstalledSource, writeInstalledSource, parseGithubSource, type InstalledSource } from "./installed-source";

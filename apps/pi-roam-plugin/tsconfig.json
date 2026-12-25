@@ -1,0 +1,10 @@
+{
+  "extends": "@earendil-works/pi-roam/tsconfig.plugin.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "paths": { "@earendil-works/elanor-markdown/react": ["../../node_modules/.pnpm/node_modules/@earendil-works/elanor-markdown/dist/react/index.d.ts"] },
+    "moduleResolution": "Bundler",
+    "types": ["node", "vite/client"]
+  },
+  "include": ["plugin.ts", "server.ts", "worker.ts", "web.tsx"]
+}

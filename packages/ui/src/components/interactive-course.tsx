@@ -1,5 +1,5 @@
+import { courseRequest, CourseBrand, courseHost, mentorCommands } from "@/components/course-host";
 import { courseEvalsEnabled } from "@/lib/course-evals";
-import { Link } from "@tanstack/react-router";
 import { AiMagicIcon } from "@dojofoo/uix/icons";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -7,7 +7,6 @@ import { AgentChatWorkspace } from "@dojofoo/uix/containers/learning-workspace";
 import { Button as UIXButton } from "@dojofoo/uix/components/button";
 import { Icon } from "@dojofoo/uix/components/app-shell";
 import { WorkspaceSkeleton } from "@dojofoo/uix/components/workspace-skeleton";
-import { BrandLogo } from "@dojofoo/uix/components/brand-logo";
 import { Composer } from "@dojofoo/uix/containers/assistant-home";
 import { InteractiveLesson } from "@dojofoo/uix/components/interactive-lesson";
 import { SlideDeck } from "@dojofoo/uix/components/slide-deck";
@@ -46,7 +45,7 @@ function api(workspace: string, course?: string, path = "") {
 }
 
 async function read<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, init);
+  const response = await courseRequest(url, init);
   const body = await response.json();
   if (!response.ok || body?.error) throw new Error(body?.error ?? `Request failed (${response.status})`);
   return body as T;
@@ -104,7 +103,7 @@ export function InteractiveCourse({ runId, workspace: requestedWorkspace, course
   // The router can refresh the course after the page shows (a hovered link's preload); the conversation stays
   useEffect(() => { if (initialLesson) setLesson(initialLesson); }, [initialLesson]);
   useEffect(() => {
-    if (courseEvalsEnabled && initialLesson?.format === "mdx-slides") void fetch(api(requestedWorkspace, requestedCourse, "/review/resume"), { method: "POST" }).catch(() => {});
+    if (courseEvalsEnabled && initialLesson?.format === "mdx-slides") void courseRequest(api(requestedWorkspace, requestedCourse, "/review/resume"), { method: "POST" }).catch(() => {});
   }, [requestedWorkspace, requestedCourse]);
 
   const activeSection = lesson?.structure?.current.id;
@@ -173,7 +172,7 @@ export function InteractiveCourse({ runId, workspace: requestedWorkspace, course
     setSession(id);
     void navigate({ to: "/learn/$runId/{-$lessonId}", params: { runId }, search: { session: id } });
   };
-  const workspaceAgent = useWorkspaceAgent({ workspaceId: workspace, persona: "sensei", onSwitched: (_agentId, pick) => {
+  const workspaceAgent = useWorkspaceAgent({ workspaceId: courseHost ? undefined : workspace, persona: "sensei", onSwitched: (_agentId, pick) => {
     setAgentEpoch(epoch => epoch + 1);
     if (pick) openPick(pick.id);
   } });
@@ -191,7 +190,7 @@ export function InteractiveCourse({ runId, workspace: requestedWorkspace, course
   /** "Make this my current course" (D30): the CLI's current course becomes this one, then the page reads its snapshot again */
   async function makeCurrentCourse() {
     if (!lesson) return;
-    const response = await fetch(`/api/workspaces/${encodeURIComponent(workspace)}/courses/${encodeURIComponent(lesson.dojo)}/current`, { method: "POST" });
+    const response = await courseRequest(`/api/workspaces/${encodeURIComponent(workspace)}/courses/${encodeURIComponent(lesson.dojo)}/current`, { method: "POST" });
     if (!response.ok) throw new Error(`The course could not be made current (${response.status}).`);
     setLesson(await read<InteractiveSnapshot>(api(workspace, lesson.dojo)));
   }
@@ -199,7 +198,7 @@ export function InteractiveCourse({ runId, workspace: requestedWorkspace, course
   const currentCourseControl = lesson?.courseCurrent === false ? <UIXButton className="mt-4" size="sm" variant="secondary" type="button" disabled={stepBusy}
     onClick={() => { void makeCurrentCourse().catch(cause => setError(cause instanceof Error ? cause.message : String(cause))); }}>Make this my current course</UIXButton> : null;
 
-  const brand = <Link to="/" className="flex items-center" aria-label="Dojo dashboard"><BrandLogo className="aspect-[2567/1211] h-6 w-auto" /></Link>;
+  const brand = <CourseBrand />;
   const shell = { ...account, workspace: "Dojo", brand, sidebarWidth: "18rem", showNews: false, showOnboarding: false };
   if (!lesson) return <div style={{ height: "100dvh" }}><AgentChatWorkspace {...shell}
     navigation={[{ id: "course", heading: "Lessons", items: [], before: !error && <WorkspaceSkeleton label="Loading lessons" rows={4} /> }]}
@@ -327,10 +326,13 @@ export function InteractiveCourse({ runId, workspace: requestedWorkspace, course
       } else void selectMaterial({ lessonId: id });
     }}
     crumbs={[{ label: "Dashboard", icon: <Icon icon={BackIcon} size={14} />, onClick: () => { void navigate({ to: "/" }); } }, { label: lesson.title }]}
-    contentKind={structured ? structured.state.view === "introduction" ? "material" : structured.lesson?.activity === "Editor" ? "code" : structured.lesson?.activity === "Slides" ? "slides" : "material" : deck ? "slides" : "material"} editor={deck || null} askAssistant
+    contentKind={structured ? structured.state.view === "introduction" ? "material" : structured.lesson?.activity === "Editor" ? "code" : structured.lesson?.activity === "Slides" ? "slides" : "material" : deck ? "slides" : "material"} editor={deck || null}
     evals={!courseEvalsEnabled ? undefined : structured ? <MdxCourseReview snapshot={lesson} workspaceId={workspace} onRefresh={() => { void read<InteractiveSnapshot>(api(workspace, requestedCourse)).then(settle).catch(cause => setError(cause.message)); }} />
       : isMdx ? <SlideCourseReview endpoint={api(workspace, lesson.dojo, "/review")} /> : undefined}
-    onCommand={(id, query) => { if (id === "ask" && query) chat.current?.send(query); }}
+    commands={mentorCommands()} askAssistant={!courseHost} onCommand={(id, query) => {
+      if (id === "host:inspect") courseHost?.inspect();
+      else if (id === "ask" && query) chat.current?.send(query);
+    }}
     details={structured ? (hasDescription || error) && <><MdxCourseMaterial {...sectionCallbacks} region="description" />{error && <p role="alert" className="text-sm text-destructive">{error}</p>}</> : deck ? <LessonBrief title={lesson.title} lead={lesson.course?.intro ? undefined : lesson.course?.description} resources={resources}>
       {lesson.course?.intro && <CourseContent basePath={null} workspaceId={workspace} courseId={lesson.dojo}>{lesson.course.intro.content.replace(/^# .+\r?\n+/, "")}</CourseContent>}
       {currentCourseControl}
@@ -347,10 +349,16 @@ export function InteractiveCourse({ runId, workspace: requestedWorkspace, course
       {currentCourseControl}
     </div>}
     header={<span className="ui-as-chat__route ui-as-chat__speaker"><span className="ui-as-chat__dot" aria-hidden="true" /><b>Sensei</b>
-      <ConversationHistory workspaceId={workspace} persona="sensei" page={{ course: lesson.dojo }} current={opened?.id} agents={workspaceAgent.list}
-        onPick={pick => { if (pick.agent !== workspaceAgent.selected) workspaceAgent.request(pick.agent, { id: pick.id, readOnly: false }); else openPick(pick.id); }} />
+      {!courseHost && <ConversationHistory workspaceId={workspace} persona="sensei" page={{ course: lesson.dojo }} current={opened?.id} agents={workspaceAgent.list}
+        onPick={pick => { if (pick.agent !== workspaceAgent.selected) workspaceAgent.request(pick.agent, { id: pick.id, readOnly: false }); else openPick(pick.id); }} />}
       <span className="ui-as-chat__speaker-note">Teaches this lesson</span></span>}
-    conversation={<><AgentChat key={`${workspace}:${lesson.dojo}:${agentEpoch}`} embedded workspaceId={workspace} persona="sensei" page={{ course: lesson.dojo }} controls={chat} aboveComposer={report || invitation}
+    conversation={courseHost ? <courseHost.Mentor key={runId} run={runId} lesson="" aboveComposer={report || invitation}
+      practice={details && { title: details.title, open: () => {
+        void read<Measurements | null>(api(workspace, lesson.dojo, "/practice-map")).then(result => {
+          if (result) setMap(result);
+          else setError("Complete more drills to see your progress.");
+        }).catch(cause => setError(cause.message));
+      } }} /> : <><AgentChat key={`${workspace}:${lesson.dojo}:${agentEpoch}`} embedded workspaceId={workspace} persona="sensei" page={{ course: lesson.dojo }} controls={chat} aboveComposer={report || invitation}
       sessionId={session} onOpened={setOpened}
       onSessionDropped={() => { void navigate({ to: "/learn/$runId/{-$lessonId}", params: { runId }, search: {}, replace: true }); }}
       onSwitchRequest={agentId => { if (opened) workspaceAgent.request(agentId, { id: opened.id, readOnly: false }); }}

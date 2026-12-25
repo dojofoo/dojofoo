@@ -1,3 +1,4 @@
+import { courseRequest } from "@/components/course-host";
 import { queryOptions } from "@tanstack/react-query";
 import { Client, conversationOf, type SessionStreamEvent } from "@dojofoo/harness/client";
 import type { SessionRecord } from "@dojofoo/harness/api";
@@ -11,7 +12,7 @@ import type { InstalledCourse } from "@/routes/course.$courseId";
 export class RunNotFound extends Error {}
 
 async function read<T>(url: string, signal: AbortSignal, fallback: string): Promise<T> {
-  const response = await fetch(url, { signal });
+  const response = await courseRequest(url, { signal });
   const body = await response.json() as T & { error?: string };
   if (!response.ok) throw new Error(body.error ?? fallback);
   return body;
@@ -72,7 +73,7 @@ export const earlierMessagesQuery = (workspace: string, session: { id: string; a
 export const runQuery = (runId: string) => queryOptions({
   queryKey: ["learn", "run", runId],
   queryFn: async ({ signal }) => {
-    const response = await fetch(`/api/control/learning-sessions/${encodeURIComponent(runId)}`, { signal });
+    const response = await courseRequest(`/api/control/learning-sessions/${encodeURIComponent(runId)}`, { signal });
     if (response.status === 404) throw new RunNotFound(runId);
     const body = await response.json() as InstalledCourse & { error?: string };
     if (!response.ok) throw new Error(body.error ?? "This course session is no longer available.");

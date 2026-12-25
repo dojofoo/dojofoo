@@ -5,6 +5,7 @@ import {
   Outlet,
   Scripts,
 } from "@tanstack/react-router";
+import { courseHost } from "@/components/course-host";
 import stylesUrl from "../app.css?url";
 import { ShapeProvider } from "@dojofoo/ui";
 import { LocalErrorPage } from "@dojofoo/uix/pages/local-error";
@@ -50,6 +51,12 @@ function RootLayout() {
 }
 
 function RootDocument({ children }: { children: ReactNode }) {
+  const content = <UIXProvider link={RouterLink}>
+          <ShapeProvider defaultShape="square">
+            <SidebarStateProvider>{children}</SidebarStateProvider>
+          </ShapeProvider>
+        </UIXProvider>;
+  if (courseHost) return content;
   return (
     <html className="dark" lang="en" suppressHydrationWarning>
       <head>
@@ -61,11 +68,7 @@ function RootDocument({ children }: { children: ReactNode }) {
         suppressHydrationWarning
         className="m-0 min-h-screen bg-background font-sans text-foreground antialiased"
       >
-        <UIXProvider link={RouterLink}>
-          <ShapeProvider defaultShape="square">
-            <SidebarStateProvider>{children}</SidebarStateProvider>
-          </ShapeProvider>
-        </UIXProvider>
+        {content}
         <Scripts />
       </body>
     </html>
