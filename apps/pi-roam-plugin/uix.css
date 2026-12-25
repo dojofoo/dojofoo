@@ -29,7 +29,7 @@
 @source "../../packages/uix/src/components";
 
 @plugin "@toolwind/corner-shape";
-@custom-variant control (& :is([data-composer-attach], [data-providers-picker]));
+@custom-variant control (& :is([data-composer-attach], [data-providers-picker], [data-figure]));
 
 /* Move Roam by the dashboard sidebar width without resizing its snapshot. */
 @keyframes dojo-home-shift {

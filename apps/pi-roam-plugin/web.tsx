@@ -634,6 +634,10 @@ function Chat({ session, conversation }: { session: SessionId; conversation: Con
   const loading = feed.kind === "loading" || choice.kind === "loading" || models.kind === "loading";
   return <div data-roam-chat="" data-chat-pending={loading || undefined} className="flex min-h-0 flex-1 flex-col
     [&_*]:[font-family:var(--font)]! [&_:is(time,[data-figure-value],code,pre,kbd,samp,code_*,pre_*,kbd_*,samp_*)]:font-mono! [&_:is(time,[data-figure-value])]:tabular-nums
+    control:before:bg-transparent! control:h-7! control:px-2! control:py-0! control:gap-1.5! control:corner-squircle! control:rounded-[calc(8px*var(--squircle-factor,1))]!
+    control:[font-family:var(--font)]! control:text-[length:var(--fs-caption)]! control:text-(--muted)! control:transition-colors! control:duration-(--motion-fast)! control:ease-(--ease-fast)!
+    control:bg-transparent! control:hover:bg-(--hover)! control:aria-expanded:bg-(--hover)!
+    [&_[data-composer-figures]_[data-figure]]:items-center!
     [--semantic-color-icon-primary:var(--ink)] [--semantic-color-icon-secondary:var(--muted)]
     [&_[data-transcript-activity]>:last-child_span]:font-mono! [&_[data-transcript-activity]>:last-child_span]:tabular-nums
     [&_:is([data-code-snippet],[data-transcript-user]>*)]:corner-squircle! [&_:is([data-code-snippet],[data-transcript-user]>*)]:rounded-(--box-radius)!
@@ -676,9 +680,6 @@ function Chat({ session, conversation }: { session: SessionId; conversation: Con
           [&_[data-composer-field]_span:has([data-composer-send])]:order-2
           [&_[data-composer-field]]:bg-transparent! [&_[data-composer-field]]:border-0! [&_[data-composer-field]]:shadow-none!
           [&_[role=textbox]]:text-[length:var(--fs-subtitle)]! [&_[role=textbox]]:outline-none!
-          control:before:bg-transparent! control:h-7! control:px-2! control:py-0! control:gap-1.5! control:corner-squircle! control:rounded-[calc(8px*var(--squircle-factor,1))]!
-          control:[font-family:var(--font)]! control:text-[length:var(--fs-caption)]! control:text-(--muted)! control:transition-colors! control:duration-(--motion-fast)! control:ease-(--ease-fast)!
-          control:bg-transparent! control:hover:bg-(--hover)! control:aria-expanded:bg-(--hover)!
           [&_[data-providers-model-trigger]]:font-[550]! [&_[data-providers-model-trigger]]:text-(--ink)! [&_[data-provider-mark]]:order-first [&_[data-provider-mark]]:shrink-0
           [&_[data-composer-attach]]:w-7! [&_[data-composer-attach]]:px-0!
           [&_[data-composer-send]]:rounded-full! [&_[data-composer-send]]:bg-(--ink)! [&_[data-composer-send]]:text-(--page)!">
