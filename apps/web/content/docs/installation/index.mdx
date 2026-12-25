@@ -1,0 +1,71 @@
+---
+title: Standalone
+description: Installation requirements, local agents and where Dojo keeps your courses.
+---
+
+Run Dojo in a terminal and learn in your browser. Use the [Quickstart](/docs/quickstart)
+to launch with npx, pnpm, Bun or Yarn. If you already use Roam, follow the
+[Pi Roam installation guide](/docs/installation/pi-roam).
+
+## Requirements
+
+- Node.js 24 or newer. Check with `node --version`.
+- A [supported coding agent](/docs/commands/ui#the-senseis-agent) for standalone chat.
+- [mise](https://mise.jdx.dev) for courses that pin their toolchain. Dojo can install it
+  if needed. On Windows, install it first with `winget install jdx.mise`.
+
+## Start the app
+
+Open a terminal in your learning folder and run the CLI. You can close the server
+with Ctrl+C and run the same command later to resume.
+
+```sh
+npx dojofoo
+```
+
+## Set up a coding agent
+
+If you want to use Dojo skills in a coding agent, run [install](/docs/commands/install)
+in the folder you open with the agent. This step is optional for launching the dashboard.
+
+<InstallCommand setup />
+
+Choose an agent when prompted, or specify it with a flag such as `--codex` or `--pi`.
+The `--pi` option sets up the Pi coding agent. Roam has a [separate plugin](/docs/installation/pi-roam).
+
+## Course environments
+
+Courses pin their own languages and tools with [mise](https://mise.jdx.dev). When a course has
+a `mise.toml` (or `.mise.toml`), dojofoo runs `mise install` and then the course's `setup` task,
+if it defines one:
+
+```toml
+[tools]
+node = "24"
+pnpm = "10"
+
+[tasks.setup]
+run = "pnpm install"
+```
+
+mise may ask you to trust a course's configuration before it runs it. When dojofoo installs mise,
+it places the binary at `~/.local/bin/mise` and leaves your shell startup files alone.
+
+## What goes where
+
+| Path | What it holds |
+| --- | --- |
+| `courses/<name>/` | An installed course |
+| `katas/` | Your solutions |
+| `.dojo/` | Project settings, progress and the anonymous project ID |
+| `.agents/` | The dojofoo skill, and the deprecated `/kata` and `/dojo` commands, linked into each agent's folder |
+| `~/.dojofoo/dojofoo.db` | The lesson UI's index of workspaces and sessions |
+
+Set `DOJOFOO_HOME` to store the local server's state in a different directory.
+If you also use Roam, start both processes with the same setting.
+
+## Uninstall
+
+Use [remove](/docs/commands/remove) to uninstall an individual course.
+Back up solutions and drafts before removing project data. Other tools may share
+the `.agents/` folder, and the local database can contain other workspaces.

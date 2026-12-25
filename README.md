@@ -21,13 +21,19 @@ Reading tutorials feels like progress. It isn't. You only learn a stack by writi
 
 ## What it does
 
-dojofoo is a CLI you run with `npx` and a set of dojos you bolt onto any project. A dojo is a curated set of katas (small exercises) for a specific stack — Effect-TS, pydantic-agents, etc. Run `npx dojofoo install` to wire your agent into a repo, `npx dojofoo add <dojo>` to install a training pack, then ask your agent for a kata.
+Open a terminal in your learning folder and run one command with Node.js 24 or newer.
 
 ```sh
-npx dojofoo install          # one-time: auto-detects your agent via env vars
-npx dojofoo add dojofoo/effect-ts # add a ryū (training pack) you want to study
-npx dojofoo                  # open the course and start learning
+npx dojofoo
 ```
+
+Choose **Explore courses** in the dashboard. For a terminal-based workflow, use
+`npx dojofoo add dojofoo/effect-ts` to install a course. Run `npx dojofoo install`
+if you want to set up the project's coding agent skills.
+
+See [Quickstart](https://dojo.foo/docs/quickstart) for pnpm, Bun and Yarn,
+[Standalone](https://dojo.foo/docs/installation) for the local app, or
+[Pi Roam](apps/pi-roam-plugin/README.md) to use the same courses in Roam.
 
 The agent follows the kata's `SENSEI.mdx` or `SENSEI.md`, runs your tests, and
 reacts to what you wrote. It won't auto-solve the kata. You do the typing.

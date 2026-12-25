@@ -109,7 +109,7 @@ test("server-renders the catalog and course pages, cached at the edge", async ({
   expect(await legacy.text()).toMatch(/<h1[^>]*>Effect TS<\/h1>/);
 });
 
-for (const path of ["/docs", "/docs/quickstart", "/docs/installation", "/authoring", "/authoring/authoring-ui", "/authoring/manual", "/authoring/publish"]) {
+for (const path of ["/docs", "/docs/quickstart", "/docs/installation", "/docs/installation/pi-roam", "/authoring", "/authoring/authoring-ui", "/authoring/manual", "/authoring/publish"]) {
   test(`publishes article metadata and matching update dates on ${path}`, async ({ request }) => {
     const response = await request.get(path);
     expect(response.status()).toBe(200);

@@ -7,15 +7,13 @@ description: Open the lesson UI in your browser – the lesson, an editor, the t
 npx dojofoo [options]
 ```
 
-Run in a terminal, `npx dojofoo` starts a local server for the UI and opens it. In a folder
-that isn't set up yet, it first runs [install](/docs/commands/install). Stopping the command
-stops the server; your courses and sessions stay indexed in `~/.dojofoo/dojofoo.db`. When the
-same build of dojofoo already runs the UI, the command opens that one and exits, naming the
-folder it serves if that isn't this one. This is how you learn with dojofoo.
+Run `npx dojofoo` to start the local server and open the dashboard. For other package
+runners, see [Quickstart](/docs/quickstart). A running server of the same build is
+reused. The terminal prints the address and tells you if it serves another folder.
 
-Without a terminal – in a script, CI or a pipe – `npx dojofoo` prints its help instead.
-Scripts and agents open the UI with `npx dojofoo ui [options]`, which takes the same options
-and never runs the setup.
+Use `npx dojofoo ui` for explicit server options in scripts. For the Courses plugin,
+see [Pi Roam](/docs/installation/pi-roam). To install project skills for an external
+coding agent, use [install](/docs/commands/install).
 
 ## Options
 
@@ -99,4 +97,4 @@ Until you choose one, a workspace uses the first agent you picked at setup. Pick
 ## Related
 
 - [add](/docs/commands/add) – install a course
-- [Installation](/docs/installation) – requirements and local files
+- [Standalone](/docs/installation) – requirements and local files

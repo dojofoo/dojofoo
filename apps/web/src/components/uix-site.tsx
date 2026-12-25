@@ -6,7 +6,7 @@ import { SiteContext, type SiteLinks, type SiteSection } from "@dojofoo/uix/web/
 
 const destinations: Record<SiteSection, string> = { home: "/", courses: "/courses", docs: "/docs", help: "/docs" };
 const footerLinks: NonNullable<SiteLinks["footerLinks"]> = [
-  { title: "Learn", links: [["Usage", "/docs"], ["Quickstart", "/docs/quickstart"], ["Installation", "/docs/installation"]] },
+  { title: "Learn", links: [["Usage", "/docs"], ["Quickstart", "/docs/quickstart"], ["Standalone", "/docs/installation"], ["Pi Roam", "/docs/installation/pi-roam"]] },
   { title: "Explore", links: [["Courses", "/courses"], ["Authoring", "/authoring"], ["Developers", "/developers"]] },
   { title: "Project", links: [["GitHub", "https://github.com/dojofoo/dojofoo"], ["Issues", "https://github.com/dojofoo/dojofoo/issues"], ["Roadmap", "https://github.com/dojofoo/dojofoo/blob/main/ROADMAP.md"], ["License", "https://github.com/dojofoo/dojofoo/blob/main/packages/cli/LICENSE"]] },
 ];
