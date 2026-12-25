@@ -19,6 +19,7 @@
     "worker.ts",
     "dist",
     "!dist/*.d.ts",
+    "docs/brand-*.png",
     "CHANGELOG.md"
   ],
   "scripts": {
