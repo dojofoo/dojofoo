@@ -86,3 +86,15 @@ index 5dc6febce307dfe1df0ebdefa17883f672af036f..0eee0b0008db4044f806aa522bbe0586
  function mapACPUsage({ usage }) {
  	if (usage == null) return unknownUsage$2();
  	const raw = mapACPUsageMetadata({ usage });
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -28,7 +28,7 @@
+   "dependencies": {
+     "@ai-sdk/harness": "1.0.170",
+     "@ai-sdk/provider-utils": "5.0.72",
+-    "ws": "^8.21.0"
++    "ws": "^8.23.4"
+   },
+   "peerDependencies": {
+     "zod": "^3.25.76 || ^4.1.8"

@@ -9,9 +9,11 @@ import { Library } from "../plugin.ts";
 test("Roam and standalone Dojo resume each other's lesson", { timeout: 30_000 }, async () => {
   const base = process.env.DOJO_SMOKE_URL;
   assert.ok(base && process.env.DOJOFOO_HOME, "Run pnpm --filter dojofoo test:package");
-  const server = await testServer({ plugins: [process.env.ROAM_PLUGIN || resolve(import.meta.dirname, "..")] }, ctx);
+  let server = await testServer({ plugins: [process.env.ROAM_PLUGIN || resolve(import.meta.dirname, "..")] }, ctx);
   try {
-    const client = await server.client(await owner(server, ctx), ctx);
+    const person = await owner(server, ctx);
+    const client = await server.client(person, ctx);
+    let run, session;
     try {
       const library = await client.get(Library, {}, ctx);
       assert.equal(await library.open({ start: false }, ctx), base);
@@ -23,6 +25,8 @@ test("Roam and standalone Dojo resume each other's lesson", { timeout: 30_000 },
 
       const id = "how-to-use-dojofoo";
       const course = await roam("/api/control/courses/" + id);
+      run = course.runId;
+      session = await library.mentor({ run, lesson: "" }, ctx);
       const path = "/api/workspaces/" + course.workspaceId + "/courses/" + id + "/interactive";
       const material = await roam(path);
       assert.equal(material.dojo, id);
@@ -38,5 +42,13 @@ test("Roam and standalone Dojo resume each other's lesson", { timeout: 30_000 },
       assert.equal(moved.status, 200);
       assert.equal((await roam(path)).lessonId, lesson.id);
     } finally { await client.close(ctx); }
+
+    server = await server.restart(ctx);
+    const returning = await server.client(person, ctx);
+    try {
+      const library = await returning.get(Library, {}, ctx);
+      assert.equal(await library.mentor({ run, lesson: "" }, ctx), session,
+        "Reopening an interactive course after a Roam restart should resume its Sensei chat");
+    } finally { await returning.close(ctx); }
   } finally { await server.close(ctx); }
 });

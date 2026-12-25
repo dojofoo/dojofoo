@@ -11,12 +11,28 @@ the same local Dojo server for installed courses, drafts and progress.
   </picture>
 </p>
 
+## Install from npm
+
+Use this route once both npm releases are available. For development or a preview
+build, use the local checkout instructions below.
+
+On the Pi Roam machine, start a compatible Dojo server in your learning folder.
+Skip the first command if the same server is already running. Review the plugin
+installation prompt as the Roam owner.
+
+```sh
+npx dojofoo@latest ui --no-portless --port 4567 --background --no-open
+pi-roam plugin install npm:@dojofoo/roam-plugin
+pi-roam plugin list
+```
+
+Check that `dojo.foo` is enabled. Sign in to your model provider in Roam for chat.
+
 ## Install from a local checkout
 
 You need a running Pi Roam server, owner access, Node.js 26.15.1 or newer and pnpm.
-Run these commands from the Dojo repository root on the Roam machine. The plugin
-is a private workspace package. Use the CLI from this checkout because the
-published `dojofoo@0.7.0` lacks course host support.
+Run these commands from the Dojo repository root on the Roam machine. Use the CLI from this checkout.
+The `dojofoo@0.7.0` release lacks course host support.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -130,7 +146,7 @@ Run these checks from the repository root after building both packages.
 
 | Command | Coverage |
 | --- | --- |
-| `pnpm --filter dojofoo test:smoke` | Installs bundled starters in a temporary workspace. Roam selects a chapter, standalone opens its first lesson and Roam reads it back. No browser or provider required. |
+| `pnpm --filter dojofoo test:smoke` | Installs bundled starters in a temporary workspace. Roam selects a chapter, standalone opens its first lesson and Roam reads it back and resumes the same Sensei session after restart. No browser or provider required. |
 | `pnpm --filter dojofoo test:package` | Runs the same smoke test against an isolated npm installation of the CLI tarball. |
 | `pnpm --filter @dojofoo/roam-plugin test` | Checks the card validator. |
 | `pnpm --filter @dojofoo/roam-plugin test:host` | Exercises permissions and the browser UI with Playwright Chromium, a local test provider and a live course download. |

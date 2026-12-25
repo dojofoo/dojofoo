@@ -3,7 +3,16 @@
   "name": "dojo.foo",
   "version": "0.1.0",
   "title": "Dojo.foo Courses",
-  "description": "Learn with a private Dojo chat. Inspect its tools, context and the permissions available to the plugin window.",
+  "description": "Learn and author courses in Pi Roam with private Sensei and Kyoshi chats and the same progress as standalone Dojo.",
   "icon": "build",
-  "requires": ["pi.home", "pi.commands", "pi.coding", "pi.transcript", "pi.harness", "pi.sessions", "pi.providers", "pi.preferences"]
+  "requires": [
+    "pi.home",
+    "pi.commands",
+    "pi.coding",
+    "pi.transcript",
+    "pi.harness",
+    "pi.sessions",
+    "pi.providers",
+    "pi.preferences"
+  ]
 }

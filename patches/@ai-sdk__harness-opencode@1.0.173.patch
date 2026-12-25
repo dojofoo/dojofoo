@@ -248,3 +248,15 @@ index 3bb56c4..b853660 100644
        { path: `${OPENCODE_BOOTSTRAP_DIR}/package.json`, content: pkg },
        { path: `${OPENCODE_BOOTSTRAP_DIR}/pnpm-lock.yaml`, content: lock },
        {
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -29,7 +29,7 @@
+     "@ai-sdk/harness": "1.0.170",
+     "@ai-sdk/provider": "4.0.35",
+     "@ai-sdk/provider-utils": "5.0.72",
+-    "ws": "8.21.0"
++    "ws": "8.23.4"
+   },
+   "peerDependencies": {
+     "zod": "^3.25.76 || ^4.1.8"
