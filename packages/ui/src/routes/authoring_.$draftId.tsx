@@ -1,4 +1,5 @@
-import { CourseBrand, courseHost, courseRequest, mentorCommands } from "@/components/course-host";
+import { LeaveEditorDialog } from "@/components/leave-editor-dialog";
+import { CourseBrand, courseHref, courseHost, courseRequest, mentorCommands } from "@/components/course-host";
 import { courseEvalsEnabled } from "@/lib/course-evals";
 import { courseChapters } from "@dojofoo/config/chapters";
 import { AuthoringCourseCard } from "@dojofoo/uix/components/authoring-course-card";
@@ -375,7 +376,7 @@ function AuthoringPage() {
         `/api/authoring/lessons/${encodeURIComponent(lessonId)}/trials`,
         { method: "POST" }
       );
-      if (!tab.closed) tab.location.replace(courseHost ? courseHost.trial(trial.runId, trial.lessonId) : `/learn/${encodeURIComponent(trial.runId)}/${encodeURIComponent(trial.lessonId)}`);
+      if (!tab.closed) tab.location.replace(courseHref(`/learn/${encodeURIComponent(trial.runId)}/${encodeURIComponent(trial.lessonId)}`));
     } catch (cause) {
       tab.close();
       setTrialError({ lessonId, message: errorMessage(cause) });
@@ -492,6 +493,7 @@ function AuthoringPage() {
     disabled={Boolean(busy) || !evalReady || evaluations?.lessons[selectedLessonId]?.remaining === 0 || Object.values(evaluations?.statuses ?? {}).includes("running")}
     onClick={() => void runEvals(selectedLessonId)} title={unsaved ? "Save your edits first" : evalReady ? "Evaluate selected lesson with configured models and two judges (uses model quota)" : "Complete the authoring checklist first"} type="button">Evaluate lesson</UIXButton> : null;
   return <div className="h-dvh overflow-hidden">
+    {courseHost && <LeaveEditorDialog kind="draft" shouldBlockFn={({ current, next }) => unsaved && current.pathname !== next.pathname} />}
     <AgentChatWorkspace {...shell} navigationTransition={false} contentKind="code" active={activeResource}
       evals={!courseEvalsEnabled ? undefined : evalsView === "report" && visibleReport ? <AuthoringEvaluationReport report={visibleReport} actions={<>
         <UIXButton size="sm" variant="secondary" onClick={() => setEvalsView("overview")}>Overview</UIXButton>{evaluationAction}</>} /> :

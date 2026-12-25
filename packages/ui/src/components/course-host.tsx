@@ -3,9 +3,9 @@ import { BrandLogo } from "@dojofoo/uix/components/brand-logo";
 import { createContext } from "react";
 
 import { courseHost, type CourseHost } from "../lib/course-host";
-export { bindCourseHost, courseHost, courseRequest, type CourseHost } from "../lib/course-host";
+export { bindCourseHost, courseHost, courseHref, courseRequest, type CourseHost } from "../lib/course-host";
 
-export const HostUser = createContext<CourseHost["user"] | undefined>(undefined);
+export const CourseHostContext = createContext<CourseHost | undefined>(undefined);
 
 export function CourseBrand() {
   return courseHost ? courseHost.brand :

@@ -79,7 +79,7 @@ export default defineConfig({
               const sheet = new CSSStyleSheet();
               document.adoptedStyleSheets.push(sheet);
               return {
-                set textContent(value) { sheet.replaceSync(value); },
+                set textContent(value) { sheet.replaceSync("@scope ([data-dojo-tools]) {" + value + "}"); },
                 remove() { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== sheet); }
               };
             }
@@ -123,12 +123,13 @@ export default defineConfig({
       this.emitFile({ type: "asset", fileName: "kyoshi.ts", source: "export default " + JSON.stringify(kyoshi) + ";\n" });
       const fileName = "dojofoo-mono.svg";
       const source = readFileSync("../../assets/brand/" + fileName, "utf8");
-      this.emitFile({ type: "asset", fileName, source });
       this.emitFile({ type: "asset", fileName: "dojofoo-black.svg", source: source.replaceAll("fill:white", "fill:black") });
     },
   }],
   css: { postcss: { plugins: [{
     postcssPlugin: "dojo-scope",
+    // Cross-document navigation belongs to Roam. Only use Dojo’s in-app transitions.
+    AtRule: { "view-transition": rule => rule.remove() },
     Rule(rule) {
       // Elanor owns visibility of the copy, success and error glyphs in chat.
       if (rule.selector === ":where(.ui-as) svg") rule.selector += ":not(:where([data-roam-chat] *))";

@@ -1,3 +1,4 @@
+import { LeaveEditorDialog } from "@/components/leave-editor-dialog";
 import { courseRequest, CourseBrand, courseHost, mentorCommands } from "@/components/course-host";
 import type { CourseAppearance } from "@dojofoo/config";
 import type { MdxCourse } from "@dojofoo/components/server";
@@ -19,7 +20,7 @@ import { LearningLibrary } from "@dojofoo/uix/containers/learning-library";
 import { DashboardPalette } from "@/components/dashboard-palette";
 import { ArrowDown01Icon, BackIcon } from "@dojofoo/uix/icons";
 import { LocalDashboard, type LocalSetup } from "@/components/local-onboarding";
-import { ClientOnly, createFileRoute, useBlocker, useNavigate, type ShouldBlockFn } from "@tanstack/react-router";
+import { ClientOnly, createFileRoute, useNavigate, type ShouldBlockFn } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import type { UIMessage } from "@tanstack/ai-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
@@ -338,7 +339,6 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
     runId, lessonId: lessonRef.current?.kata ?? "", runLesson: queryClient.getQueryData(runQuery(runId).queryKey)?.kata,
   }), [queryClient, runId]);
   const warnsOnUnload = useCallback(() => unsaved.current, []);
-  const leaving = useBlocker({ shouldBlockFn: blocksLeaving, enableBeforeUnload: warnsOnUnload, withResolver: true });
   const highlightCode = useCallback((highlight: CodeHighlight) => {
     setActiveWorkspaceTab("code");
     setEditorHighlight((current) => ({ ...highlight, nonce: (current?.nonce ?? 0) + 1 }));
@@ -709,7 +709,7 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
                 )}
               </> : undefined}>
               <Dialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
-                <DialogContent className="ui-as" style={{ borderRadius: "var(--box-radius)", background: "var(--surface-5)", boxShadow: "var(--shadow-5)" }}>
+                <DialogContent container={courseHost?.container.current} className="ui-as" style={{ borderRadius: "var(--box-radius)", background: "var(--surface-5)", boxShadow: "var(--shadow-5)" }}>
                   <DialogHeader>
                     <DialogTitle>Reset this lesson?</DialogTitle>
                     <DialogDescription>
@@ -724,22 +724,7 @@ export function LessonPage({ runId, initialLesson, requestedCourseId, requestedL
                   </DialogFooter>
                 </DialogContent>
               </Dialog>
-              <Dialog open={leaving.status === "blocked"} onOpenChange={open => { if (!open) leaving.reset?.(); }}>
-                <DialogContent className="ui-as" style={{ borderRadius: "var(--box-radius)", background: "var(--surface-5)", boxShadow: "var(--shadow-5)" }}>
-                  <DialogHeader>
-                    <DialogTitle>Leave this lesson?</DialogTitle>
-                    <DialogDescription>
-                      Your unsaved changes to {fileName(lesson.filePath)} will be discarded.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <DialogFooter>
-                    <DialogClose render={<UIXButton variant="ghost">Cancel</UIXButton>} />
-                    <UIXButton onClick={() => leaving.proceed?.()}>
-                      Leave lesson
-                    </UIXButton>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
+              <LeaveEditorDialog kind="lesson" file={fileName(lesson.filePath)} shouldBlockFn={blocksLeaving} enableBeforeUnload={warnsOnUnload} />
               {guardNotice && <div role="status" data-testid="guard-notice" className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] bg-[var(--surface-3)] px-3 py-2 text-sm">
                 <span>The file changed while Sensei was working. Dojofoo restored the version from before Sensei's turn.{guardNotice.quarantined ? ` The other version is at ${guardNotice.quarantined}.` : ""}</span>
                 {dirty && <UIXButton size="sm" variant="secondary" type="button" onClick={() => { void restoredFile().catch(cause => setError(cause instanceof Error ? cause.message : String(cause))); }}>Use the restored file</UIXButton>}

@@ -1,5 +1,7 @@
 @import "../../packages/uix/src/fonts.css";
-@import "../../packages/uix/src/styles/view-transitions.css";
+@scope (html:has([data-dojo-app]), html:active-view-transition-type(ui-host)) {
+  @import "../../packages/uix/src/styles/view-transitions.css";
+}
 
 @scope ([data-dojo-tools], body:has([data-dojo-app]) [data-base-ui-portal]:has([data-command-menu], [data-providers-models], [data-providers-levels], [data-me])) {
   @layer theme, base, components, utilities;
@@ -23,6 +25,7 @@
 }
 
 @source "web.tsx";
+@source "web";
 @source "../../packages/ui/src";
 @source "../../packages/components/src";
 @source "../../packages/uix/src/containers";
@@ -30,6 +33,18 @@
 
 @plugin "@toolwind/corner-shape";
 @custom-variant control (& :is([data-composer-attach], [data-providers-picker], [data-figure]));
+
+/* The native tile keeps its pixel glyph wherever masking is unavailable. */
+@supports (mask-image: none) {
+  [data-app-tile="dojo.foo.courses"] [data-glyph] {
+    @apply w-[38.1966%]! grid-cols-1!;
+    & i { @apply hidden!; }
+    &::before {
+      @apply content-[''] row-span-full col-span-full my-1 mr-2 bg-current mask-contain mask-no-repeat mask-left;
+      mask-image: url("../../assets/brand/dojofoo-mono.svg");
+    }
+  }
+}
 
 /* Move Roam by the dashboard sidebar width without resizing its snapshot. */
 @keyframes dojo-home-shift {
@@ -67,7 +82,7 @@
 @keyframes dojo-chat-enter {
   from { opacity: 0; translate: 0 var(--chat-offset); }
 }
-[data-chat-shell] {
+[data-dojo-chat-shell] {
   & > [role=status] { @apply hidden; }
   & :where([data-transcript], [data-roam-chat] > * > [role=alert], [data-main-foot]) {
     @apply [--chat-offset:-6px] animate-[dojo-chat-enter_160ms_var(--ease-moderate)_both] motion-reduce:animate-[ui-view-fade-in_80ms_ease-out_both];
@@ -197,5 +212,7 @@ html:active-view-transition-type(ui-tab) [data-dojo-tools] nav[aria-label=Breadc
   [data-providers-model] > span:first-child { @apply text-[length:var(--fs-caption)]! text-(--fluid-muted)! font-normal!; }
 }
 
-:is([data-command-menu], [data-dojo-tools] [data-sessions-location]) [data-dojo-glyph] { @apply contents; }
-body:has([data-roam-chat]) :is([data-command-menu], [data-sessions-location]) svg:has(+ [data-dojo-glyph]) { @apply hidden!; }
+@scope ([data-dojo-app] [data-sessions-location], body:has([data-dojo-app] [data-roam-chat]) [data-base-ui-portal] [data-command-menu]) {
+  [data-dojo-glyph] { @apply contents; }
+  svg:has(+ [data-dojo-glyph]) { @apply hidden!; }
+}

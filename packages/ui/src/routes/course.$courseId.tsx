@@ -1,4 +1,4 @@
-import { courseRequest, CourseBrand } from "@/components/course-host";
+import { courseHost, courseRequest, CourseBrand } from "@/components/course-host";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AppShell } from "@dojofoo/uix/components/app-shell";
@@ -41,7 +41,7 @@ function CoursePage() {
       const result = await courseRequest(`/api/control/courses/${encodeURIComponent(courseId)}`);
       const descriptor = await result.json();
       if (!result.ok || !descriptor.runId) throw new Error(descriptor.error ?? "Could not open the installed course.");
-      await navigate({ to: "/learn/$runId/{-$lessonId}", params: { runId: descriptor.runId } });
+      await navigate({ to: "/learn/$runId/{-$lessonId}", params: { runId: descriptor.runId }, replace: !!courseHost });
     } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
     finally { setBusy(false); }
   }

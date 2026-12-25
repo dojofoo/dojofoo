@@ -24,6 +24,7 @@
     "server.ts",
     "surface.ts",
     "web.tsx",
+    "web",
     "worker.ts",
     "dist",
     "!dist/*.d.ts",

@@ -1,4 +1,4 @@
-import { HostUser } from "@/components/course-host";
+import { CourseHostContext } from "@/components/course-host";
 import { useNavigate } from "@tanstack/react-router";
 import { useContext, useEffect, useState } from "react";
 import { useToast } from "@dojofoo/uix/components/app-shell";
@@ -8,7 +8,7 @@ import { useSidebarState } from "./sidebar-state";
 export function useAccountMenu() {
   const navigate = useNavigate();
   const [toast] = useToast();
-  const hostUser = useContext(HostUser);
+  const hostUser = useContext(CourseHostContext)?.user;
   const sidebar = useSidebarState();
   const [user, setUser] = useState<{ name: string; email?: string; avatar?: string }>({ name: "Anonymous" });
   useEffect(() => {

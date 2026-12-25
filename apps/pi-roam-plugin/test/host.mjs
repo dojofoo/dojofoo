@@ -90,8 +90,11 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   try { await page.goto(link); } catch { throw Error("Local sign-in failed"); }
-  const home = page.getByRole("link", { name: "Dojo.foo Courses" });
+  const home = page.getByRole("button", { name: "Courses", exact: true })
+    .or(page.getByRole("link", { name: "Dojo.foo Courses" }));
   await home.waitFor();
+  await expect(page.getByRole("button", { name: "Show me around" })).toBeVisible();
+  await screen("home");
   await home.click();
   await page.getByText("No courses yet").waitFor();
   expect(page.frames()).toHaveLength(1);
@@ -102,6 +105,12 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
   await page.getByRole("button", { name: "Details Touch typing", exact: true }).click();
   await page.getByRole("heading", { name: "Touch typing", exact: true }).first().waitFor();
   await screen("preview");
+  await expect(page).toHaveURL(origin + "/-/course/touch-typing?app=dojo.foo.app");
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Details Touch typing" })).toBeVisible();
+  await expect(page).toHaveURL(origin + "/-/explore?app=dojo.foo.app");
+  await page.goForward();
+  await expect(page.getByRole("button", { name: "Install course" })).toBeVisible();
   const [sprite] = await Promise.all([
     page.waitForResponse(response => new URL(response.url()).pathname.startsWith("/x/dojo.foo/figure/"), { timeout: 80000 }),
     (async () => {
@@ -116,12 +125,22 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
   expect(sprite.headers()["content-security-policy"]).toContain("sandbox");
   expect(page.frames().slice(1).map(item => item.url())).toEqual([url + "/api/interactive/activity"]);
   await screen("lesson");
+  const lessonAddress = page.url();
+  await page.reload();
+  await drill.waitFor();
+  await page.goBack();
+  await expect(page).toHaveURL(origin + "/-/explore?app=dojo.foo.app");
+  await expect(page.getByRole("heading", { name: "Find your next course" })).toBeVisible();
+  await page.goForward();
+  await drill.waitFor();
+  await expect(page).toHaveURL(lessonAddress);
   const line = (await drill.getAttribute("aria-label")).slice(5);
   const focus = page.frameLocator("iframe").getByRole("button", { name: "Click to focus" });
   if (await focus.isVisible()) await focus.click();
   await drill.click();
   await page.keyboard.type(line, { delay: 95 });
   await page.getByText(/wpm · 100%/).first().waitFor();
+  await expect(page.getByRole("textbox", { name: "Message" })).toBeEmpty();
   await ask(page, "What should I practice?");
   await page.getByText("Course context verified.", { exact: true }).filter({ visible: true }).waitFor();
   await expect(page.getByText("Rest your index fingers on F and J.", { exact: true })).toBeVisible();
@@ -180,7 +199,8 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
   await page.getByRole("tab", { name: "Context" }).click();
   await page.getByText(/Dojofoo Sensei/).first().waitFor();
   await screen("context");
-  await page.getByRole("button", { name: "Back to lesson" }).click();
+  await page.goBack();
+  await expect(page).toHaveURL(lessonAddress);
   await page.getByText("Course context verified.", { exact: true }).filter({ visible: true }).waitFor();
   await page.setViewportSize({ width: 850, height: 800 });
   const composer = page.getByRole("textbox", { name: "Message" });
@@ -199,6 +219,7 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
   const courses = await library.json();
   expect(courses.map(course => course.dojo)).toEqual(["touch-typing"]);
   const [course] = courses;
+  expect(lessonAddress).toBe(origin + "/-/learn/" + course.runId + "?app=dojo.foo.app");
   await standalone.goto(url + "/learn/" + course.runId);
   await standalone.getByText(/wpm · 100%/).first().waitFor();
   await standalone.close();
@@ -240,6 +261,7 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
   await page.getByText("Photo removed").waitFor();
   await page.keyboard.press("Escape");
   await settings.waitFor({ state: "hidden" });
+  await expect(page.getByRole("link", { name: /^Touch typing/ })).toHaveJSProperty("href", lessonAddress);
   await actions.click();
   await page.getByRole("menuitem", { name: "Update" }).click();
   await page.getByText("Touch typing is up to date.").waitFor({ timeout: 65000 });
@@ -273,10 +295,14 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
   await other.goto(page.url());
   await other.getByRole("button", { name: "Start Dojo" }).waitFor();
   await page.getByRole("button", { name: "Start Dojo" }).click();
-  await page.getByText("No courses yet").waitFor();
-  await other.getByText("No courses yet").waitFor({ timeout: 15000 });
+  for (const tab of [page, other]) {
+    await expect(tab).toHaveURL(origin + "/-/explore?app=dojo.foo.app");
+    await tab.getByRole("button", { name: "Details Touch typing" }).waitFor();
+  }
   await other.close();
   await screen("reconnected");
+  await page.getByRole("link", { name: "Courses", exact: true }).click();
+  await page.getByText("No courses yet").waitFor();
 
   // Use locally authored fixtures so course execution needs no second provider or remote media.
   const install = (id, manifest, files) => {
@@ -318,7 +344,7 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
     "lessons/start/kata.cjs": "exports.double = () => 0;",
     "lessons/start/kata.test.cjs": "require('node:assert/strict').equal(require('./kata.cjs').double(3), 6);",
   });
-  await page.reload();
+  await page.goto(origin + "/?app=dojo.foo.app");
   await page.getByRole("link", { name: /^Double/ }).click();
   const editor = page.getByRole("textbox", { name: "Code editor" });
   await editor.waitFor();
@@ -341,6 +367,7 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
     await editor.focus();
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.insertText(source);
+    if (enter) await cancelBack(page, screen, "lesson");
     const start = provider.requests.length;
     const message = page.getByRole("textbox", { name: "Message" });
     await message.fill("Test my code.");
@@ -378,7 +405,7 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
   const workshop = join(scratch, "workshop");
   cpSync(resolve(import.meta.dirname, "../../../packages/ui/test/fixtures/mdx-kata"), workshop, { recursive: true });
   execFileSync(process.execPath, [cli, "add", workshop], { cwd: workspace, env, stdio: "pipe" });
-  await page.reload();
+  await page.goto(origin + "/?app=dojo.foo.app");
   await page.getByRole("link", { name: /^MDX editor example/ }).click();
   for (const text of ["Open the example lesson", "One lesson demonstrates", "First read the objective"]) {
     await page.getByText(text, { exact: false }).first().waitFor();
@@ -398,10 +425,21 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
   await page.getByText(/1 of 1 checks passed/).waitFor();
   await page.getByText("100%", { exact: true }).first().waitFor();
   await screen("workshop");
-  await page.reload();
+  await page.goto(origin + "/?app=dojo.foo.app");
   await checkDraft({ page, provider, url, origin, screen, lock });
   expect(errors).toEqual([]);
 });
+
+async function cancelBack(page, screen, kind) {
+  const address = page.url();
+  await page.goBack();
+  const dialog = page.getByRole("dialog", { name: "Leave this " + kind + "?" });
+  await expect(dialog).toBeVisible();
+  await screen("leave-" + kind);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(page).toHaveURL(address);
+  await expect(dialog).toBeHidden();
+}
 
 async function checkDraft({ page, provider, url, origin, screen, lock }) {
   const otherDraft = await (await fetch(url + "/api/control/authoring", {
@@ -426,6 +464,7 @@ async function checkDraft({ page, provider, url, origin, screen, lock }) {
   expect(turns[3].messages.at(-1).content).toContain("Introduce the course");
   const drafts = await (await fetch(url + "/api/control/authoring")).json();
   const selected = drafts.find(draft => draft.name === "New course");
+  await expect(page).toHaveURL(origin + "/-/authoring/" + selected.workspaceId + "?app=dojo.foo.app");
   const contentsFile = async (id, name) => (await (await fetch(url + "/api/authoring/files/" + name + "?workspace=" + id)).json()).content;
   const contents = id => contentsFile(id, "README.md");
   await page.getByRole("textbox", { name: "Message" }).focus();
@@ -442,6 +481,7 @@ async function checkDraft({ page, provider, url, origin, screen, lock }) {
   await save.waitFor();
   expect(await contents(selected.workspaceId)).not.toContain("Build a weather station.");
   await screen("review");
+  await cancelBack(page, screen, "draft");
   await page.getByRole("button", { name: "Review in editor" }).click();
   await page.getByText(/This file has changed/).waitFor();
   const original = await contents(selected.workspaceId);
@@ -488,8 +528,11 @@ async function checkDraft({ page, provider, url, origin, screen, lock }) {
   const [trial] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Trial", exact: true }).click()]);
   await trial.getByRole("textbox", { name: "Message" }).waitFor({ timeout: 15000 });
   expect(new URL(trial.url()).origin).toBe(origin);
+  expect(new URL(trial.url()).pathname).toMatch(/^\/-\/learn\/[^/]+\/[^/]+$/);
   await expect(trial.getByText("Sensei", { exact: true }).first()).toBeVisible();
   await expect(trial.getByText("Draft suggestion ready.")).toHaveCount(0);
+  await trial.goto(trial.url().replace("/-/learn/", "/-/~trial/"));
+  await trial.getByRole("textbox", { name: "Message" }).waitFor();
   await trial.close();
   const [second] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Trial", exact: true }).click()]);
   await second.getByRole("textbox", { name: "Message" }).waitFor({ timeout: 15000 });
@@ -501,7 +544,7 @@ async function checkDraft({ page, provider, url, origin, screen, lock }) {
   await page.getByRole("link", { name: /OTHER_DRAFT_SENTINEL/ }).click();
   await page.getByRole("textbox", { name: "Message" }).waitFor();
   await expect(page.getByText("Draft suggestion ready.")).toHaveCount(0);
-  await page.reload();
+  await page.goto(origin + "/?app=dojo.foo.app");
   await page.getByRole("link", { name: "New course", exact: true }).click();
   await page.getByText("Draft suggestion ready.", { exact: true }).first().waitFor();
 }

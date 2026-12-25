@@ -1,47 +1,32 @@
 import { uuidv7, defineFacet, PI_WORKSPACE, sessionOf, type SessionId, Translations } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
-import { builtInKindOf } from "@earendil-works/pi-roam/v1/providers";
-import { BuildingLogo } from "@earendil-works/pi-roam/v1/web/home";
+import { homePart } from "@earendil-works/pi-roam/v1/web/home";
 import { HomeApp } from "@earendil-works/pi-roam/v1/home";
 import { AgentConversation, ConversationChoice, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
-  AddIcon, CheckIcon, ChevronRightIcon, CloseIcon, ComputerIcon, FolderIcon, FolderOpenIcon, HistoryIcon, HomeIcon, SearchIcon,
-  type Access, type AppProps, type RouteShape, appView, Components, componentOf, PiMark, createPortal, homePath, navigate, MenuBookIcon, pageHold, useAction, useCommand, useCommandKeys, useHeld,
-  useMe, usePreHold, useKeyMatch, useLinkHref, useMessageText, usePageView, useRegistry, useThings, useWorkspace,
+  type Access, type AppProps, appView, Components, componentOf, PiMark, homePath, navigate, MenuBookIcon, useAction, useCommand, useCommandKeys, useHeld,
+  useMe, usePreHold, useKeyMatch, useLinkHref, useMessageText, useSheet, useRegistry, useThings, useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { OpenMenu } from "@earendil-works/pi-roam/v1/web/commands";
 import { openModalRoute } from "@earendil-works/pi-roam/v1/web/kit";
-import { MeModalRoute, Theme, useChrome } from "@earendil-works/pi-roam/v1/web/chrome";
+import { MeModalRoute, useChrome } from "@earendil-works/pi-roam/v1/web/chrome";
 import { preferenceSection, profileRow, usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
-import { ProviderMark, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
+import { useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { useMainConversation } from "@earendil-works/pi-roam/v1/web/sessions";
-import { preHoldSessionComposer, AttachDrop, ComposerFooterView, type ComposerFooterViewProps, SessionParts, SessionComposer, type SessionComposerHandle, Transcript, TranscriptDock, toolCard, useMarkRead } from "@earendil-works/pi-roam/v1/web/transcript";
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode } from "react";
+import { preHoldSessionComposer, AttachDrop, composerPart, ComposerFooterView, SessionParts, SessionComposer, type SessionComposerHandle, Transcript, TranscriptDock, toolCard, useMarkRead } from "@earendil-works/pi-roam/v1/web/transcript";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { Footer, LearnFooter, PickerSlot } from "./web/composer.tsx";
+import { CoursesApp, CoursesTile, HomeBrand, courseRoute, messages, useRoamMode } from "./web/navigation.tsx";
 import { surfaceTool, surfaceTree } from "./surface.ts";
 import { Appearance, Avatar, dojo, Inventory, Library } from "./plugin.ts";
 import { MarkdownEnginesProvider } from "@earendil-works/elanor-markdown/react";
-import { ComposerSpinner, AppearanceSettings, AvatarUpload, HostedMode, usePageMode, LocalErrorPage, AgentQuestion, CodeBlock, highlightCode, useUiPreferences, resolveEditorScheme, HostedCourses, AgentChatWorkspace, AiBrain01Icon, BackIcon, BubbleChatIcon, File02Icon, PictureInPictureOnIcon, Button, CSPProvider, Icon, EditorFrame, EditorTabs, editorAppearance, schemes, codeColors, runViewTransition } from "./dist/uix.js";
-import { ArrowRight01Icon, Cancel01Icon, CommandSearchIcon, ComputerRegular, Folder01Icon, FolderOpenIcon as FolderOpenIconDojo, HistoryRegular, Home01Icon, PlusSignIcon, Tick02Icon } from "./dist/uix.js";
-import blackLogo from "./dist/dojofoo-black.svg?url";
-import monoLogo from "./dist/dojofoo-mono.svg?url";
+import { ComposerSpinner, AppearanceSettings, AvatarUpload, HostedMode, usePageMode, LocalErrorPage, AgentQuestion, CodeBlock, highlightCode, useUiPreferences, resolveEditorScheme, HostedCourses, AgentChatWorkspace, BackIcon, BubbleChatIcon, File02Icon, PictureInPictureOnIcon, Button, CSPProvider, Icon, EditorFrame, EditorTabs, editorAppearance, schemes, codeColors, runViewTransition } from "./dist/uix.js";
 import "./dist/uix.css";
 
-const CoursesApp = dojo.app("app");
-type Trial = { run: string; lesson: string } | undefined;
-const trialRoute: RouteShape<Trial> = {
-  parse(parts) {
-    if (!parts.length) return { value: undefined, inner: [] };
-    const [kind, run, lesson] = parts;
-    if (kind !== "~trial" || parts.length !== 3 || !run || !/^[a-f0-9-]{36}$/.test(run) || !lesson || !/^[\w-][\w.-]*$/.test(lesson)) return undefined;
-    return { value: { run, lesson }, inner: [] };
-  },
-  format: trial => trial ? ["~trial", trial.run, trial.lesson] : [],
-};
-const messages = dojo.messages({ en: { title: "Courses", appearance: "Editor" } });
 export default defineFacet((_host, self) => {
   self.contribute(Translations, messages.translations);
-  appView(self, { id: CoursesApp, chrome: "app", title: messages.message("title"), icon: MenuBookIcon, component: LearnApp, route: trialRoute });
-  pageHold(self, LearnTile);
+  appView(self, { id: CoursesApp, chrome: "app", title: messages.message("title"), icon: MenuBookIcon, component: LearnApp, route: courseRoute });
+  homePart(self, { slot: "tile", part: dojo.id("courses"), component: CoursesTile });
   preferenceSection(self, { name: "dojo-appearance", title: messages.message("appearance"), icon: MenuBookIcon, component: DojoAppearance });
   profileRow(self, { slot: "profile", part: dojo.id("photo"), component: DojoPhoto });
   toolCard(self, "dojo_propose", {
@@ -69,6 +54,7 @@ export default defineFacet((_host, self) => {
     hasResult: call => call.status === "done",
     result: ({ call }) => <LearningCard input={call.args.kind === "object" ? call.args.value : null} />,
   });
+  composerPart(self, { slot: "controls", part: dojo.id("pickers"), component: PickerSlot });
   self.contribute(Components, [componentOf(ComposerFooterView, LearnFooter, { replaces: true })]);
 });
 
@@ -146,19 +132,8 @@ function LearningCard({ input }: { input: unknown }) {
   return <div className="wrap-anywhere whitespace-pre-wrap text-(--ink)">{show("root")}</div>;
 }
 
-const dark = matchMedia("(prefers-color-scheme: dark)");
-function watchTheme(update: () => void) {
-  dark.addEventListener("change", update);
-  return () => dark.removeEventListener("change", update);
-}
-function useMode() {
-  const [theme] = usePreference(Theme);
-  const systemDark = useSyncExternalStore(watchTheme, () => dark.matches);
-  return theme === "system" ? (systemDark ? "dark" : "light") : theme;
-}
-
 function useAppearance() {
-  const defaultMode = useMode();
+  const defaultMode = useRoamMode();
   const [picked, setPicked] = usePreference(Appearance);
   const prefs = useAction();
   const mode = picked === "roam" ? defaultMode : picked;
@@ -205,87 +180,11 @@ function DojoPhoto() {
   </SettingsContent>;
 }
 
-// Home must capture the mounted shell, not the temporary connection screen.
-let brandReady: (() => void) | undefined;
-
-function slide(path: string, direction: "ui-forward" | "ui-back", event?: MouseEvent) {
-  if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)) return;
-  event?.preventDefault();
-  runViewTransition(() => {
-    navigate(path);
-    if (direction === "ui-forward") return new Promise<void>(resolve => {
-      const finish = () => {
-        clearTimeout(timer);
-        if (brandReady === finish) brandReady = undefined;
-        resolve();
-      };
-      const timer = setTimeout(finish, 450);
-      brandReady = finish;
-    });
-  }, "ui-host", direction);
-}
-
-// Home 1.10 accepts one extra pixel tile, already used by the tour. Keep the tour and link to our app.
-function LearnTile() {
-  const mode = useMode();
-  const page = usePageView();
-  const home = page.kind === "app" && page.app.id === HomeApp;
-  const href = useLinkHref();
-  const [tile, mount] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    if (!home) return;
-    const observer = new MutationObserver(find);
-    function find() {
-      const coding = document.querySelector<HTMLElement>('[data-home-app] [data-app-tile="coding"]');
-      if (coding) {
-        mount(coding);
-        observer.disconnect();
-      }
-    }
-    observer.observe(document.body, { childList: true, subtree: true });
-    find();
-    return () => { observer.disconnect(); mount(null); };
-  }, [home]);
-  const glyph = tile?.querySelector("[data-glyph]");
-  const title = glyph?.nextElementSibling;
-  if (!home || !tile?.parentElement || !glyph || !title) return null;
-  return createPortal(
-    <div data-dojo-tools="">
-      <a href={href(homePath([], CoursesApp))} onClick={event => slide(homePath([], CoursesApp), "ui-forward", event)} className={tile.className + " no-underline"}>
-        {/* The smaller golden section of the card's content width, capped at the glyph height. */}
-        <span className={glyph.className + " w-[38.1966%]"}>
-          <img alt="Dojo.foo" src={mode === "light" ? blackLogo : monoLogo} className="row-span-full h-full w-full object-contain object-left py-1 pr-2" />
-        </span>
-        <span className={title.className}>Courses</span>
-        <span className={title.nextElementSibling?.className} />
-      </a>
-    </div>, tile.parentElement);
-}
-
-function HomeBrand() {
-  useLayoutEffect(() => { brandReady?.(); }, []);
-  const mode = usePageMode();
-  const light = mode === "light";
-  const home = homePath([], HomeApp);
-  const href = useLinkHref();
-  return <a data-dojo-brand="" className={`relative flex items-center gap-2 ${light ? "text-black [--semantic-color-logo-wordmark:black]" : "text-white [--semantic-color-logo-wordmark:white]"}`}
-            href={href(home)} onClick={event => slide(home, "ui-back", event)} aria-label="Home">
-            {/* Share Home's exact mark and keep the wordmark from Roam's intro canvas. */}
-            <span className="absolute left-0 top-px"><PiMark size={16} /></span>
-            <span className="flex h-5 w-[88px] shrink-0 items-center justify-center overflow-hidden [clip-path:inset(0_0_0_19px)] [&_canvas]:w-[98px]! [&_canvas]:shrink-0 [&_canvas]:-translate-y-0.5">
-              <BuildingLogo key={mode} built onBuilt={() => {}} />
-            </span>
-            <span aria-hidden="true" className="text-sm font-normal">+</span>
-            <img className="h-[22px] w-auto" alt="Dojo.foo" src={light ? blackLogo : monoLogo} />
-          </a>;
-}
-
 type Mode = "light" | "dark";
 type ActiveChat = { session: SessionId; authoring: boolean };
 const ActiveMentor = createContext<(session?: ActiveChat) => void>(() => {});
-function LearnApp({ route }: AppProps<Trial>) {
+function LearnApp({ route }: AppProps<string>) {
   const href = useLinkHref();
-  const trial = route.value;
   useChrome(false);
   const me = useMe();
   const hold = useHeld(Library, {}, []);
@@ -295,7 +194,8 @@ function LearnApp({ route }: AppProps<Trial>) {
   const [offline, setOffline] = useState<"reload" | "resume">();
   const [failure, setFailure] = useState<string>();
   const [start, setStart] = useState(false);
-  const [inspect, setInspect] = useState(false);
+  const sheet = useSheet();
+  const inspect = sheet.isOpen("tools");
   const [session, setSession] = useState<ActiveChat>();
   const [avatar] = usePreference(Avatar);
   const { mode, setMode, theme, density } = useAppearance();
@@ -327,7 +227,7 @@ function LearnApp({ route }: AppProps<Trial>) {
   const mounted = !!origin && !!access && me?.kind === "person" && local;
   const issue = !local ? "Open Pi Roam on 127.0.0.1 on the Dojo machine." :
     hold.kind === "failed" ? hold.error : failure;
-  const back = () => setInspect(false);
+  const back = sheet.close;
   return <HostedMode.Provider value={{ mode, setMode }}>
     <div data-dojo-tools="" data-dojo-app={mode}><div className="contents" data-ui-theme={theme} data-ui-density={density} data-ui-derive={theme !== "dojofoo" ? "" : undefined}>
     <div style={{ ...codeColors(mode), colorScheme: mode }} className={mode + " relative h-full w-full"}>
@@ -335,11 +235,11 @@ function LearnApp({ route }: AppProps<Trial>) {
       {mounted && (offline !== "reload" || session) &&
         <div ref={root} hidden={inspect || !!offline} className="h-full w-full">
           <CSPProvider disableStyleElements><ActiveMentor.Provider value={setSession}>
-            <HostedCourses key={origin + (trial?.run ?? "")} host={{
-              initialPath: trial && "/learn/" + trial.run + "/" + trial.lesson,
-              trial: (run, lesson) => href(homePath(trialRoute.format({ run, lesson }), CoursesApp)),
+            <HostedCourses key={origin} host={{
+              route, container: root,
+              href: path => href(homePath(courseRoute.format(path), CoursesApp)),
               user: { name: me.name, avatar: avatar || undefined, openSettings: () => openModalRoute(MeModalRoute, ["dojo-appearance"]) },
-              brand: <HomeBrand />, Mentor, inspect: () => setInspect(true),
+              brand: <HomeBrand />, Mentor, inspect: () => sheet.open("tools"),
               asset: path => origin + path,
               async figure(query) {
                 const result = await overlap(ctx => access.figure({ query }, ctx));
@@ -374,7 +274,7 @@ function LearnApp({ route }: AppProps<Trial>) {
               trace={issue || "The local Dojo server is unavailable."}
               actions={<>
                 {local && access && <Button loading={start} onClick={() => setStart(true)}>Start Dojo</Button>}
-                <Button variant="secondary" onClick={() => setInspect(true)}>Inspect Dojo Tools</Button>
+                <Button variant="secondary" onClick={() => sheet.open("tools")}>Inspect Dojo Tools</Button>
               </>} />
           </div>)}
       {inspect && <div className="absolute inset-0 bg-(--page)"><ToolsApp mode={mode} current={session} back={back} /></div>}
@@ -384,7 +284,7 @@ function LearnApp({ route }: AppProps<Trial>) {
 
 // Keep the same indicator through session creation, tool verification and Roam's first render.
 function ChatShell({ children }: { children: ReactNode }) {
-  return <div data-chat-shell="" className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+  return <div data-dojo-chat-shell="" className="relative flex min-h-0 min-w-0 flex-1 flex-col">
     <div role="status" aria-label="Loading chat" className="absolute inset-0 grid place-items-center text-(--muted)">
       <span className="motion-safe:animate-spin"><ComposerSpinner size={22} /></span>
     </div>
@@ -519,92 +419,16 @@ function Workspace({ mode: type, session, updated, course, authoring, back }: { 
   </div>;
 }
 
-const Footer = createContext<{ controls: HTMLElement | null; usage: HTMLElement | null } | null>(null);
-
-function LearnFooter(props: ComposerFooterViewProps) {
-  const slots = useContext(Footer);
-  if (!slots) return <props.BuiltIn {...props} />;
-  return <>
-    {slots.controls && createPortal(<div className="order-1 flex min-w-0 flex-1 items-center gap-0.5">
-      {props.pickers}
-    </div>, slots.controls)}
-    {slots.usage && createPortal(<>{props.location}{props.figures}</>, slots.usage)}
-  </>;
-}
-
-// Roam owns the location dialog and supplies no icon slot. Match its exported glyphs
-// instead of depending on translated labels, folder names or a particular row order.
-const locationIcons = [
-  [CheckIcon, Tick02Icon], [HomeIcon, Home01Icon], [FolderIcon, Folder01Icon],
-  [FolderOpenIcon, FolderOpenIconDojo], [HistoryIcon, HistoryRegular], [ComputerIcon, ComputerRegular],
-  [AddIcon, PlusSignIcon], [ChevronRightIcon, ArrowRight01Icon], [CloseIcon, Cancel01Icon],
-  [SearchIcon, CommandSearchIcon],
-] as const;
-
-function LocationIcons() {
-  const samples = useRef<HTMLSpanElement>(null);
-  const [targets, setTargets] = useState<[Element, number][]>([]);
-  useLayoutEffect(() => {
-    const icons = new Map(Array.from(samples.current!.children, (svg, index) => [svg.innerHTML, index]));
-    const sync = () => {
-      const next: [Element, number][] = [];
-      for (const svg of document.querySelectorAll("[data-command-menu] svg:first-child, [data-sessions-location] svg:first-child")) {
-        const index = icons.get(svg.innerHTML);
-        if (index !== undefined) next.push([svg.parentElement!, index]);
-      }
-      setTargets(old => old.length === next.length && next.every(([el, i], n) => old[n]?.[0] === el && old[n]?.[1] === i) ? old : next);
-    };
-    const menu = new MutationObserver(sync);
-    const watch = () => {
-      menu.disconnect();
-      const popup = document.querySelector("[data-command-menu]");
-      if (popup) menu.observe(popup, { childList: true, subtree: true, attributes: true, attributeFilter: ["d"] });
-      sync();
-    };
-    const portals = new MutationObserver(watch);
-    portals.observe(document.body, { childList: true });
-    watch();
-    return () => { portals.disconnect(); menu.disconnect(); };
-  }, []);
-  return <>
-    <span ref={samples} hidden>{locationIcons.map(([Source], i) => <Source key={i} />)}</span>
-    {targets.map(([el, index]) => {
-      const Glyph = locationIcons[index]![1];
-      return createPortal(<span data-dojo-glyph="" aria-hidden="true"><Glyph size={16} color="currentColor" /></span>, el);
-    })}
-  </>;
-}
-
 function Chat({ session, conversation }: { session: SessionId; conversation: ConversationKey }) {
   const composer = useRef<SessionComposerHandle>(null);
   const [controls, setControls] = useState<HTMLElement | null>(null);
-  const [trigger, setTrigger] = useState<HTMLElement | null>(null);
-  const [effort, setEffort] = useState<HTMLElement | null>(null);
   const [usage, setUsage] = useState<HTMLElement | null>(null);
   const card = useRef<HTMLDivElement>(null);
   const feed = useHeld(AgentConversation, { session, conversation }, []);
   const choice = useHeld(ConversationChoice, { session, conversation }, ["model"]);
-  const things = useThings(session);
   const model = choice.kind === "ready" ? choice.held.data.model : null;
-  const row = things.kind === "ready" && things.rows.find(item => String(item.thing) === model?.provider);
-  const family = model?.model.split(/[-/]/)[0];
-  const mark = family && builtInKindOf(({ gpt: "openai", claude: "anthropic", gemini: "google" } as Record<string, string>)[family] ?? family);
-  const icon = mark ? <ProviderMark kind={mark.name} size="16px" labelled />
-    : row && <ProviderMark kind={row.kind} name={row.name} size="16px" labelled />;
   const models = useSessionModels(session, "own");
   const missing = models.kind === "ready" && !models.rows.some(row => row.models.length);
-  useLayoutEffect(() => {
-    const node = card.current!;
-    const sync = () => {
-      setControls(node.querySelector("[data-composer-attach]")?.parentElement ?? null);
-      setEffort(node.querySelector<HTMLElement>("[data-providers-thinking]"));
-      setTrigger(node.querySelector<HTMLElement>("[data-providers-model-trigger]"));
-    };
-    sync();
-    const observer = new MutationObserver(sync);
-    observer.observe(node, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, []);
   const { aboveComposer, kata } = useContext(Exercise);
   // SessionComposer owns submission. Defer just its send gesture while a kata save is outstanding.
   const send = useKeyMatch({ id: "pi.transcript.send", title: messages.message("title") });
@@ -661,9 +485,8 @@ function Chat({ session, conversation }: { session: SessionId; conversation: Con
       </div>}
       <TranscriptDock>
         {aboveComposer}
-        {usage && <LocationIcons />}
         <div ref={setUsage} className="flex items-center justify-end gap-2 px-1 text-xs text-(--muted) [&_[data-sessions-location]]:size-7! [&_[data-sessions-location]_svg]:size-4! [&_[data-sessions-location]]:corner-squircle [&_[data-sessions-location]]:rounded-[calc(6px*var(--squircle-factor))]! [&_[data-sessions-location]]:before:bg-transparent! [&_[data-sessions-location]:hover]:bg-(--hover)!" />
-        <div ref={card} data-await-composer={feed.kind === "ready" && !!feed.held.can.send || undefined} data-missing={missing || undefined}
+        <div ref={card} data-dojo-composer="" data-await-composer={feed.kind === "ready" && !!feed.held.can.send || undefined} data-missing={missing || undefined}
           onClickCapture={event => {
             const button = (event.target as Element).closest<HTMLElement>("[data-composer-send],[data-composer-send-as]");
             if (button) void saveFirst(event, () => button.click());
@@ -676,16 +499,14 @@ function Chat({ session, conversation }: { session: SessionId; conversation: Con
               void saveFirst(event, () => field.dispatchEvent(new KeyboardEvent("keydown", key)));
           }}
           className="data-missing:[&_[data-composer-state]]:hidden! ui-as-composer__card corner-squircle px-1
-          [&_[data-composer-footer]]:hidden! [&_[data-composer-send]]:order-2!
+          [&_[data-composer-footer]:empty]:hidden! [&_[data-composer-send]]:order-2!
           [&_[data-composer-field]_span:has([data-composer-send])]:order-2
           [&_[data-composer-field]]:bg-transparent! [&_[data-composer-field]]:border-0! [&_[data-composer-field]]:shadow-none!
           [&_[role=textbox]]:text-[length:var(--fs-subtitle)]! [&_[role=textbox]]:outline-none!
           [&_[data-providers-model-trigger]]:font-[550]! [&_[data-providers-model-trigger]]:text-(--ink)! [&_[data-provider-mark]]:order-first [&_[data-provider-mark]]:shrink-0
           [&_[data-composer-attach]]:w-7! [&_[data-composer-attach]]:px-0!
           [&_[data-composer-send]]:rounded-full! [&_[data-composer-send]]:bg-(--ink)! [&_[data-composer-send]]:text-(--page)!">
-          {effort && createPortal(<span aria-hidden="true" className="order-first flex shrink-0"><Icon icon={AiBrain01Icon} size={16} /></span>, effort)}
-          {trigger && icon && createPortal(icon, trigger)}
-          <Footer.Provider value={{ controls, usage }}>
+          <Footer.Provider value={{ session, model, controls, usage, setControls }}>
             <SessionComposer key={conversation} session={session} conversation={conversation} ref={composer} />
           </Footer.Provider>
         </div>
