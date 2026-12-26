@@ -61,7 +61,7 @@ jobs:
           jq -r '.[] | select(.name == "dojofoo" or .name == "@dojofoo/roam-plugin") | "\(.name)@\(.version)"' <<< "$PUBLISHED" |
           while read -r package; do
             for attempt in $(seq 1 60); do
-              if npm view "$package" version; then
+              if npm pack "$package" --ignore-scripts --silent; then
                 break
               fi
               if [ "$attempt" -eq 60 ]; then
@@ -70,8 +70,7 @@ jobs:
               fi
               sleep 20
             done
-            case "$package" in
-              dojofoo@*) npm exec --yes --package="$package" -- dojofoo --help ;;
-              @dojofoo/roam-plugin@*) npm pack "$package" --silent ;;
-            esac
+            if [[ "$package" == dojofoo@* ]]; then
+              npm exec --yes --package="$package" -- dojofoo --help
+            fi
           done
