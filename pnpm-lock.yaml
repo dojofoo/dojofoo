@@ -24,6 +24,8 @@ overrides:
   hono@>=4 <4.13.26: ^4.13.26
   terser@>=5 <5.51.3: ^5.51.3
 
+pnpmfileChecksum: sha256-BdpQ5/ke4XpZ7lNXc/gkKyxMupyp/+2f/oWdFKRyphk=
+
 patchedDependencies:
   '@ai-sdk/harness-acp@1.0.110':
     hash: 3243d8a30f634a4903f631b214dcfd3b17304d19e4407db3b63f799bf6b0c007
