@@ -568,9 +568,14 @@ export function AppShell({
         </header>
 
         <LayoutGroup id={baseId}>
-        <ScrollArea className="ui-as-side__scroll" viewportClassName="ui-as-side__nav scroll-fade" viewportProps={{ role: "navigation", "aria-label": "Main menu" }}>
+        <ScrollArea
+          className="ui-as-side__scroll"
+          viewportClassName="ui-as-side__nav scroll-fade"
+          viewportProps={{ role: "navigation", "aria-label": "Main menu" }}
+          style={namedMenu ? { "--ui-as-menu-name": `ui-menu-${namedMenu.replace(/[^\w-]/g, "-")}` } as CSSProperties : undefined}
+        >
           {/* Page changes use the native fade; individual rows keep their own selection feedback. */}
-          <div key={navigationKey} className="ui-as-side__menu" style={namedMenu ? { "--ui-as-menu-name": `ui-menu-${namedMenu.replace(/[^\w-]/g, "-")}` } as CSSProperties : undefined}>
+          <div key={navigationKey} className="ui-as-side__menu">
           {sections.map((section, index) => {
             const headingId = `${baseId}-${section.id}`;
             const layoutId = `${baseId}-${section.layout ?? "nav"}-lit`;
