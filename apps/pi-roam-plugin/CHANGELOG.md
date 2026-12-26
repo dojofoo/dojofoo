@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.5]
+
+### Patch Changes
+
+- c3e238b: Group private chats in Coding by course, chapter and lesson. Use Open in Dojo.foo from the toolbar or session menu to resume a course or draft from its chat.
+
 ## [0.1.4]
 
 ### Patch Changes
