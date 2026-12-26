@@ -1,4 +1,4 @@
-import { courseRequest, CourseBrand, courseHost, mentorCommands } from "@/components/course-host";
+import { useCourses, CourseBrand, CourseMentor } from "@/components/course-host";
 import { courseEvalsEnabled } from "@/lib/course-evals";
 import { AiMagicIcon } from "@dojofoo/uix/icons";
 import { useNavigate } from "@tanstack/react-router";
@@ -44,12 +44,6 @@ function api(workspace: string, course?: string, path = "") {
   return workspace && course ? `/api/workspaces/${encodeURIComponent(workspace)}/courses/${encodeURIComponent(course)}/interactive${path}` : "/api/unavailable";
 }
 
-async function read<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await courseRequest(url, init);
-  const body = await response.json();
-  if (!response.ok || body?.error) throw new Error(body?.error ?? `Request failed (${response.status})`);
-  return body as T;
-}
 const json = (value: unknown, method = "POST"): RequestInit => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(value) });
 
 export function InteractiveCourse({ runId, workspace: requestedWorkspace, course: requestedCourse, initialLesson, requestedSession }: {
@@ -59,6 +53,13 @@ export function InteractiveCourse({ runId, workspace: requestedWorkspace, course
   /** The conversation `?session=` asks for (a history pick) */
   requestedSession?: string;
 }) {
+  const { request: courseRequest, asset, host: courseHost, mentorCommands, runHostCommand } = useCourses();
+  async function read<T>(url: string, init?: RequestInit): Promise<T> {
+    const response = await courseRequest(url, init);
+    const body = await response.json();
+    if (!response.ok || body?.error) throw new Error(body?.error ?? `Request failed (${response.status})`);
+    return body as T;
+  }
   const navigate = useNavigate();
   const { account, toast } = useAccountMenu();
   const [lesson, setLesson] = useState<InteractiveSnapshot | null>(initialLesson ?? null);
@@ -172,7 +173,7 @@ export function InteractiveCourse({ runId, workspace: requestedWorkspace, course
     setSession(id);
     void navigate({ to: "/learn/$runId/{-$lessonId}", params: { runId }, search: { session: id } });
   };
-  const workspaceAgent = useWorkspaceAgent({ workspaceId: courseHost ? undefined : workspace, persona: "sensei", onSwitched: (_agentId, pick) => {
+  const workspaceAgent = useWorkspaceAgent({ workspaceId: workspace, persona: "sensei", onSwitched: (_agentId, pick) => {
     setAgentEpoch(epoch => epoch + 1);
     if (pick) openPick(pick.id);
   } });
@@ -212,7 +213,7 @@ export function InteractiveCourse({ runId, workspace: requestedWorkspace, course
   const current = lesson.current;
   const material = current?.type === "present" ? current.content : current?.type === "question" ? current.prompt : "";
   const basePath = current?.type === "present" ? current.contentBase : current?.type === "question" ? current.promptBase : null;
-  const resources = [...new Map(lesson.references.flatMap(reference => lessonResources(reference.source, reference.basePath, workspace, lesson.dojo)).map(resource => [resource.href, resource])).values()];
+  const resources = [...new Map(lesson.references.flatMap(reference => lessonResources(reference.source, reference.basePath, workspace, lesson.dojo, asset)).map(resource => [resource.href, resource])).values()];
   const isMdx = lesson.format === "mdx-slides";
   const structured = lesson.structure;
   const hasDescription = structured?.state.view !== "introduction" && (structured?.lesson?.challenges || (structured?.lesson ?? structured?.current)?.document.some(node => node.kind === "component" && node.name === "Description"));
@@ -269,7 +270,7 @@ export function InteractiveCourse({ runId, workspace: requestedWorkspace, course
       onNext={() => { void updateStep("next"); }}>
       <CourseContent basePath={basePath} workspaceId={workspace} courseId={lesson.dojo}>{material}</CourseContent>
     </Slides>
-  </ChapterProvider> : lesson.deck && <SlideDeck testId="interactive-material" src={`${courseAssetUrl(lesson.deck, null, workspace, lesson.dojo)}&embedded=true#1`} title={`${lesson.title} slides`}
+  </ChapterProvider> : lesson.deck && <SlideDeck testId="interactive-material" src={`${courseAssetUrl(lesson.deck, null, workspace, lesson.dojo, asset)}&embedded=true#1`} title={`${lesson.title} slides`}
     course={{ state: { ...lesson, busy: stepBusy, error }, onAction: (action, value) => {
       if (action === "exit") { void navigate({ to: "/" }); return; }
       if (action === "previous") { const previous = lesson.slides[lesson.step - 1]; if (previous) void selectMaterial({ slideId: previous.id }); return; }
@@ -277,7 +278,7 @@ export function InteractiveCourse({ runId, workspace: requestedWorkspace, course
     } }} />;
   const details = structured?.course.practice?.map;
   const report = map && details && !offer && <PracticeMap key={JSON.stringify([map.context, map.chapter])} map={map} details={details}
-    asset={courseAssetUrl(details.asset, null, workspace, lesson.dojo)} onClose={() => setMap(undefined)}
+    asset={courseAssetUrl(details.asset, null, workspace, lesson.dojo, asset)} onClose={() => setMap(undefined)}
     onAsk={!offer && !assignment?.resume && opened && !opened.readOnly ? text => {
       chat.current?.send(text);
       setMap(undefined);
@@ -330,8 +331,8 @@ export function InteractiveCourse({ runId, workspace: requestedWorkspace, course
     evals={!courseEvalsEnabled ? undefined : structured ? <MdxCourseReview snapshot={lesson} workspaceId={workspace} onRefresh={() => { void read<InteractiveSnapshot>(api(workspace, requestedCourse)).then(settle).catch(cause => setError(cause.message)); }} />
       : isMdx ? <SlideCourseReview endpoint={api(workspace, lesson.dojo, "/review")} /> : undefined}
     commands={mentorCommands()} askAssistant={!courseHost} onCommand={(id, query) => {
-      if (id === "host:inspect") courseHost?.inspect();
-      else if (id === "ask" && query) chat.current?.send(query);
+      if (runHostCommand(id)) return;
+      if (id === "ask" && query) chat.current?.send(query);
     }}
     details={structured ? (hasDescription || error) && <><MdxCourseMaterial {...sectionCallbacks} region="description" />{error && <p role="alert" className="text-sm text-destructive">{error}</p>}</> : deck ? <LessonBrief title={lesson.title} lead={lesson.course?.intro ? undefined : lesson.course?.description} resources={resources}>
       {lesson.course?.intro && <CourseContent basePath={null} workspaceId={workspace} courseId={lesson.dojo}>{lesson.course.intro.content.replace(/^# .+\r?\n+/, "")}</CourseContent>}
@@ -352,15 +353,15 @@ export function InteractiveCourse({ runId, workspace: requestedWorkspace, course
       {!courseHost && <ConversationHistory workspaceId={workspace} persona="sensei" page={{ course: lesson.dojo }} current={opened?.id} agents={workspaceAgent.list}
         onPick={pick => { if (pick.agent !== workspaceAgent.selected) workspaceAgent.request(pick.agent, { id: pick.id, readOnly: false }); else openPick(pick.id); }} />}
       <span className="ui-as-chat__speaker-note">Teaches this lesson</span></span>}
-    conversation={courseHost ? <courseHost.Mentor key={runId} run={runId} lesson="" aboveComposer={report || invitation}
+    conversation={<CourseMentor key={runId} run={runId} lesson="" aboveComposer={report || invitation}
       practice={details && { title: details.title, open: () => {
         void read<Measurements | null>(api(workspace, lesson.dojo, "/practice-map")).then(result => {
           if (result) setMap(result);
           else setError("Complete more drills to see your progress.");
         }).catch(cause => setError(cause.message));
-      } }} /> : <><AgentChat key={`${workspace}:${lesson.dojo}:${agentEpoch}`} embedded workspaceId={workspace} persona="sensei" page={{ course: lesson.dojo }} controls={chat} aboveComposer={report || invitation}
+      } }}><AgentChat key={`${workspace}:${lesson.dojo}:${agentEpoch}`} embedded workspaceId={workspace} persona="sensei" page={{ course: lesson.dojo }} controls={chat} aboveComposer={report || invitation}
       sessionId={session} onOpened={setOpened}
       onSessionDropped={() => { void navigate({ to: "/learn/$runId/{-$lessonId}", params: { runId }, search: {}, replace: true }); }}
       onSwitchRequest={agentId => { if (opened) workspaceAgent.request(agentId, { id: opened.id, readOnly: false }); }}
-      agents={workspaceAgent.agents} onAgentChange={workspaceAgent.request} agentChanging={workspaceAgent.switching} />{workspaceAgent.notice}{workspaceAgent.dialog}</>} />{toast}</div>;
+      agents={workspaceAgent.agents} onAgentChange={workspaceAgent.request} agentChanging={workspaceAgent.switching} />{workspaceAgent.notice}{workspaceAgent.dialog}</CourseMentor>} />{toast}</div>;
 }

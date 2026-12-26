@@ -1,4 +1,4 @@
-import { courseRequest } from "@/components/course-host";
+import type { CourseRequest } from "./course-host";
 import { queryOptions } from "@tanstack/react-query";
 import { Client, conversationOf, type SessionStreamEvent } from "@dojofoo/harness/client";
 import type { SessionRecord } from "@dojofoo/harness/api";
@@ -11,7 +11,7 @@ import type { InstalledCourse } from "@/routes/course.$courseId";
 /** A run id that names no installed course: the learn route sends it to the dashboard (D33). */
 export class RunNotFound extends Error {}
 
-async function read<T>(url: string, signal: AbortSignal, fallback: string): Promise<T> {
+async function read<T>(url: string, signal: AbortSignal, fallback: string, courseRequest: CourseRequest = fetch): Promise<T> {
   const response = await courseRequest(url, { signal });
   const body = await response.json() as T & { error?: string };
   if (!response.ok) throw new Error(body.error ?? fallback);
@@ -70,7 +70,7 @@ export const earlierMessagesQuery = (workspace: string, session: { id: string; a
 });
 
 /** A course run (D30): which installed course, in which workspace, at which kata lesson. */
-export const runQuery = (runId: string) => queryOptions({
+export const runQuery = (runId: string, courseRequest: CourseRequest = fetch) => queryOptions({
   queryKey: ["learn", "run", runId],
   queryFn: async ({ signal }) => {
     const response = await courseRequest(`/api/control/learning-sessions/${encodeURIComponent(runId)}`, { signal });
@@ -82,15 +82,15 @@ export const runQuery = (runId: string) => queryOptions({
 });
 
 /** An interactive course's outline, current lesson and slide. */
-export const interactiveQuery = (workspace: string, course: string) => queryOptions({
+export const interactiveQuery = (workspace: string, course: string, request?: CourseRequest) => queryOptions({
   queryKey: ["learn", "interactive", workspace, course],
-  queryFn: ({ signal }) => read<InteractiveSnapshot>(`${courseApi(workspace, course)}/interactive`, signal, "This course session is no longer available."),
+  queryFn: ({ signal }) => read<InteractiveSnapshot>(`${courseApi(workspace, course)}/interactive`, signal, "This course session is no longer available.", request),
 });
 
 /** A kata lesson's outline, file and latest check, without preparing its workspace. */
-export const lessonQuery = (workspace: string, course: string, lesson: string) => queryOptions({
+export const lessonQuery = (workspace: string, course: string, lesson: string, request?: CourseRequest) => queryOptions({
   queryKey: ["learn", "lesson", workspace, course, lesson],
-  queryFn: ({ signal }) => read<LessonSnapshot>(`${courseApi(workspace, course)}/lessons/${encodeURIComponent(lesson)}?prepare=false`, signal, "This course session is no longer available."),
+  queryFn: ({ signal }) => read<LessonSnapshot>(`${courseApi(workspace, course)}/lessons/${encodeURIComponent(lesson)}?prepare=false`, signal, "This course session is no longer available.", request),
 });
 
 /** The page's newest Sensei conversation and its stream up to now, or null before the page has one. Reading creates nothing:

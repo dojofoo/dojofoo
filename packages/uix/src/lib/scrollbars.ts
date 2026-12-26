@@ -5,8 +5,6 @@ const LINGER_MS = 600;
 /** The track's width, as styles/fluid.css draws it */
 const TRACK = 10;
 const timers = new WeakMap<Element, number>();
-let pointed: Element | undefined;
-let consumers = 0;
 
 function onScroll(event: Event) {
   const target = event.target === document ? document.documentElement : event.target;
@@ -21,13 +19,13 @@ function onScroll(event: Event) {
 }
 
 /** The element whose scrollbar is under the pointer: the page's, or the one of the element it's over */
-function scrollbarAt(event: PointerEvent) {
+function scrollbarAt(event: PointerEvent, scope?: HTMLElement) {
   const root = document.documentElement;
-  if ((event.clientX >= Math.min(root.clientWidth, innerWidth - TRACK) && root.scrollHeight > root.clientHeight)
-    || (event.clientY >= Math.min(root.clientHeight, innerHeight - TRACK) && root.scrollWidth > root.clientWidth)) return root;
+  if (!scope && ((event.clientX >= Math.min(root.clientWidth, innerWidth - TRACK) && root.scrollHeight > root.clientHeight)
+    || (event.clientY >= Math.min(root.clientHeight, innerHeight - TRACK) && root.scrollWidth > root.clientWidth))) return root;
   // Overlay tracks reserve no gutter and may target the content underneath them.
   // Walk up to its scroll container rather than requiring a measurable gutter.
-  for (let el = event.target instanceof HTMLElement ? event.target : null; el && el !== root && el !== document.body; el = el.parentElement) {
+  for (let el = event.target instanceof HTMLElement ? event.target : null; el && el !== scope && el !== root && el !== document.body; el = el.parentElement) {
     if (el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth) continue;
     const style = getComputedStyle(el);
     if (style.scrollbarWidth === "none") continue;
@@ -42,39 +40,46 @@ function scrollbarAt(event: PointerEvent) {
   return undefined;
 }
 
-function point(el: Element | undefined) {
-  if (el === pointed) return;
-  pointed?.removeAttribute("data-scrollbar-hover");
-  el?.setAttribute("data-scrollbar-hover", "");
-  pointed = el;
+// Scroll events don't bubble. Capture only within the application that owns the scrollbar.
+function listen(scope?: HTMLElement) {
+  const owner = scope ?? document;
+  let pointed: Element | undefined;
+  function point(el?: Element) {
+    if (el === pointed) return;
+    pointed?.removeAttribute("data-scrollbar-hover");
+    el?.setAttribute("data-scrollbar-hover", "");
+    pointed = el;
+  }
+  function move(event: Event) {
+    if (!(event instanceof PointerEvent)) return;
+    point(event.pointerType === "touch" ? undefined : scrollbarAt(event, scope));
+  }
+  function leave(event: Event) {
+    if (!(event instanceof PointerEvent)) return;
+    if (!event.relatedTarget || (scope && (!(event.relatedTarget instanceof Node) || !scope.contains(event.relatedTarget)))) point();
+  }
+  owner.addEventListener("scroll", onScroll, { capture: true, passive: true });
+  owner.addEventListener("pointermove", move, { passive: true });
+  owner.addEventListener("pointerout", leave, { passive: true });
+  return () => {
+    owner.removeEventListener("scroll", onScroll, true);
+    owner.removeEventListener("pointermove", move);
+    owner.removeEventListener("pointerout", leave);
+    point();
+  };
 }
 
-/** Shared by mounted providers. Scroll events don't bubble, so listen while they're captured. */
-export function revealScrollbars() {
+let consumers = 0;
+let unsubscribe: () => void;
+
+export function revealScrollbars(scope?: HTMLElement) {
   if (typeof document === "undefined") return () => {};
-  const owner = document;
-  if (consumers++ === 0) {
-    owner.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    owner.addEventListener("pointermove", onPointerMove, { passive: true });
-    owner.addEventListener("pointerout", onPointerOut, { passive: true });
-  }
+  if (scope) return listen(scope);
+  if (consumers++ === 0) unsubscribe = listen();
   let active = true;
   return () => {
     if (!active) return;
     active = false;
-    if (--consumers !== 0) return;
-    owner.removeEventListener("scroll", onScroll, true);
-    owner.removeEventListener("pointermove", onPointerMove);
-    owner.removeEventListener("pointerout", onPointerOut);
-    point(undefined);
+    if (--consumers === 0) unsubscribe();
   };
-}
-
-function onPointerMove(event: PointerEvent) {
-  point(event.pointerType === "touch" ? undefined : scrollbarAt(event));
-}
-
-/** Leaving the window */
-function onPointerOut(event: PointerEvent) {
-  if (!event.relatedTarget) point(undefined);
 }

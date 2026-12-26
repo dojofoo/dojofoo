@@ -1,4 +1,4 @@
-import { courseRequest } from "./course-host";
+import { useCourses } from "@/components/course-host";
 import { useState } from "react";
 import { EvalsReportPanel } from "@dojofoo/uix/components/evals";
 import { Button } from "@dojofoo/uix/components/button";
@@ -7,6 +7,7 @@ import type { InteractiveSnapshot } from "@/server/interactive/service";
 import { TeachingMarkdown } from "./teaching-markdown";
 
 export function MdxCourseReview({ snapshot, workspaceId, onRefresh }: { snapshot: InteractiveSnapshot; workspaceId: string; onRefresh(): void }) {
+  const { request: courseRequest } = useCourses();
   const { course, state } = snapshot.structure!;
   const [selected, setSelected] = useState<string>();
   const [exportState, setExportState] = useState<{ status: "idle" | "pending" | "disabled" } | { status: "exported"; url: string } | { status: "failed"; message: string }>({ status: "idle" });

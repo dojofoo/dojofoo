@@ -19,6 +19,7 @@ import { requestOrigin } from "../request-origin";
 import { senseiSessionInstructions } from "@dojofoo/agents/sensei/instructions";
 import { readPrompt } from "@dojofoo/agents/prompts";
 import { formatKataContext } from "@dojofoo/protocol";
+import { hostedLesson } from "../../hosted/client";
 import { interactiveContext, kataMaterial } from "../host-port";
 import { authorizeLaunchRequest, launchToken } from "../launch-token";
 import { resolveWorkspaceId } from "./workspace";
@@ -244,7 +245,7 @@ export function buildControlRoutes(options: ControlRouteOptions = {}) {
         mode, guidance: lesson.guidance ?? "", lesson: lesson.kind === "kata" ? lesson.lesson : undefined,
       }, name => name === "NATIVE.md" ? "" : readPrompt(`sensei/contracts/${name}`));
       c.header("Cache-Control", "no-store");
-      return c.json({ instructions, context: lesson.kind === "kata" ? formatKataContext(lesson) : lesson });
+      return c.json({ instructions, context: lesson.kind === "kata" ? formatKataContext(lesson) : { ...lesson, lesson: hostedLesson(lesson.lesson) } });
     })
     .get("/learning-sessions/:sessionId", c => {
       const run = listDojoRuns(stateOptions()).find(item => item.id === c.req.param("sessionId"));

@@ -1,4 +1,4 @@
-import { courseHost } from "../lib/course-host";
+import { useCourses } from "@/components/course-host";
 import { useEffect, useRef } from "react";
 
 /** The refresh loop: a change while a refresh runs queues one more, which runs after it */
@@ -12,6 +12,7 @@ function watch(state: Watch, event: "changed" | "refreshed" | "failed" | "dispos
 
 /** Refresh after the server watcher is ready, including every reconnect. */
 export function useAuthoringWatch(url: string, refresh: () => Promise<void>, onError: (error: string) => void) {
+  const hosted = !!useCourses().host;
   const callbacks = useRef({ refresh, onError });
   callbacks.current = { refresh, onError };
   useEffect(() => {
@@ -41,12 +42,12 @@ export function useAuthoringWatch(url: string, refresh: () => Promise<void>, onE
         if (state !== "disposed") retry = setTimeout(connect, 1000);
       };
     }
-    if (courseHost) {
+    if (hosted) {
       const refreshOnFocus = () => void invalidate();
       window.addEventListener("focus", refreshOnFocus);
       return () => { send("disposed"); window.removeEventListener("focus", refreshOnFocus); };
     }
     connect();
     return () => { send("disposed"); clearTimeout(retry); socket.close(); };
-  }, [url]);
+  }, [hosted, url]);
 }

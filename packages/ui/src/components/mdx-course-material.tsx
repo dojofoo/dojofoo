@@ -1,3 +1,4 @@
+import { useCourses } from "@/components/course-host";
 import { courseEvalsEnabled } from "@/lib/course-evals";
 import { Fragment, lazy, Suspense, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
@@ -57,6 +58,7 @@ export function MdxCourseMaterial({ snapshot, workspace, busy, onSelect, onRecor
   onRefresh(): void;
   region?: "window" | "description";
 }) {
+  const { asset: resolveAsset } = useCourses();
   const content = snapshot.structure!;
   const { current, lesson, slide, state } = content;
   const section = lesson ?? current;
@@ -81,7 +83,7 @@ export function MdxCourseMaterial({ snapshot, workspace, busy, onSelect, onRecor
       if (node.name.startsWith("Course.")) {
         // The reader validates these literal props and media paths before rendering.
         const { src, alt, caption, href, note, title, summary } = node.props as Record<string, string>;
-        const media = src && courseAssetUrl(src, sourceBase(source), workspace, snapshot.dojo);
+        const media = src && courseAssetUrl(src, sourceBase(source), workspace, snapshot.dojo, resolveAsset);
         const body = render(node.children, source);
         switch (node.name) {
           case "Course.Overview": return <Course.Overview key={index} label={title ?? section.title} title={title} summary={summary}>{body}</Course.Overview>;

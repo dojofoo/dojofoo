@@ -6,8 +6,8 @@ import { Icon } from "./app-shell";
 import { SegmentedControl } from "./segmented-control";
 import { Switch } from "./switch";
 import { Cancel01Icon } from "../lib/icons";
-import { resetContentPreferences, setContentPreferences, useContentPreferences, type ContentKind } from "../lib/content-preferences";
-import { editorSizes, setUiPreferences, useUiPreferences } from "../lib/ui-preferences";
+import { useContentStore, useContentPreferences, type ContentKind } from "../lib/content-preferences";
+import { editorSizes, useSetUiPreferences, useUiPreferences } from "../lib/ui-preferences";
 
 const labels: Record<ContentKind, string> = { material: "Material", video: "Video", slides: "Slides", code: "Code" };
 const descriptions: Record<ContentKind, string> = {
@@ -30,7 +30,9 @@ export function ContentSettings({ kind = "code", tabs = [], requestedTab, onClos
   kind?: ContentKind | "all"; tabs?: ContentSettingsTab[]; requestedTab?: string; onClose: () => void;
 }) {
   const preferences = useContentPreferences();
+  const { set: setContentPreferences, reset: resetContentPreferences } = useContentStore();
   const { editorSize } = useUiPreferences();
+  const setUiPreferences = useSetUiPreferences();
   const initial = kind === "all" ? "material" : kind;
   const panel = useRef<HTMLElement>(null);
   const [selected, setSelected] = useState(requestedTab ?? labels[initial]);

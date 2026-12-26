@@ -1,4 +1,4 @@
-import { courseHost, courseRequest, CourseBrand } from "@/components/course-host";
+import { useCourses, CourseBrand } from "@/components/course-host";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import type { CourseAppearance } from "@dojofoo/config";
@@ -21,6 +21,7 @@ const percent = (position?: CoursePosition) => position ? Math.round(position.co
 
 /** The learner's own page: who they are, the courses they study with how far they are, and the courses they finished */
 function ProfilePage() {
+  const { host: courseHost, request: courseRequest } = useCourses();
   const navigate = Route.useNavigate();
   const { account, toast } = useAccountMenu();
   const [paletteOpen, setPaletteOpen] = useState(false);

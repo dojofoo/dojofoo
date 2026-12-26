@@ -1,4 +1,4 @@
-import { courseHost, courseRequest, CourseBrand } from "@/components/course-host";
+import { useCourses, CourseBrand } from "@/components/course-host";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AppShell } from "@dojofoo/uix/components/app-shell";
@@ -13,6 +13,7 @@ export const Route = createFileRoute("/course/$courseId")({ component: CoursePag
 export type InstalledCourse = { id: string; title: string; workspaceId: string; runId: string; mode: "katas" | "interactive"; kata: string | null;
   description: string; version: string; author?: string; repository?: string; language: string; framework?: string; tags: string[]; lessons: string[] };
 function CoursePage() {
+  const { host: courseHost, request: courseRequest } = useCourses();
   const { courseId } = Route.useParams();
   const navigate = Route.useNavigate();
   const { account } = useAccountMenu();

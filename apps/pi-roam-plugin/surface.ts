@@ -1,6 +1,5 @@
 import { arr, checkValue, lit, obj, oneOf, opt, str, union, type Static } from "@earendil-works/pi-roam/v1";
 
-export const surfaceTool = "dojo_a2ui";
 const id = str({ min: 1, max: 64 });
 const component = union([
   obj({ id, component: lit("Text"), text: str({ max: 4096 }), variant: opt(oneOf("body", "caption")) }),

@@ -10,6 +10,11 @@
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./hosted.css": "./src/hosted/styles.css",
+    "./hosted": "./src/hosted.tsx",
+    "./hosted/transport": "./src/lib/course-host.ts",
+    "./hosted/route": "./src/hosted/route.ts",
+    "./hosted-build": "./hosted-build.mjs",
     "./styles.css": "./src/styles.css",
     "./view-transitions.css": "./src/view-transitions.css",
     "./api-reference.css": "./src/api-reference.css",

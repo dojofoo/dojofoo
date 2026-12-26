@@ -1,3 +1,4 @@
+import { useCourses } from "@/components/course-host";
 import { Icon } from "@dojofoo/uix/components/app-shell";
 import { File02Icon } from "@dojofoo/uix/icons";
 import { VideoStage } from "@dojofoo/uix/containers/video-stage";
@@ -42,10 +43,11 @@ export function CourseContent({ basePath, children, workspaceId, courseId, diagr
 }
 
 function CourseComponent({ basePath, token, workspaceId, courseId }: { basePath: string | null; token: ComponentToken; workspaceId: string; courseId?: string }) {
+  const { asset } = useCourses();
   if (token.type === "RegexWorkbench") return <RegexWorkbench attributes={token.attributes} />;
   const source = token.attributes.src;
   if (!source) return <p role="alert" className="text-sm text-destructive">{token.type} requires a src attribute.</p>;
-  const url = assetUrl(source, basePath, workspaceId, courseId);
+  const url = assetUrl(source, basePath, workspaceId, courseId, asset);
   const title = token.attributes.title || source.split("/").at(-1) || token.type;
   if (token.type === "Artifact") {
     return (

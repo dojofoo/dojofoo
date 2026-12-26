@@ -5,7 +5,7 @@ import {
   Outlet,
   Scripts,
 } from "@tanstack/react-router";
-import { courseHost } from "@/components/course-host";
+import { useCourses, type CourseHost } from "@/components/course-host";
 import stylesUrl from "../app.css?url";
 import { ShapeProvider } from "@dojofoo/ui";
 import { LocalErrorPage } from "@dojofoo/uix/pages/local-error";
@@ -29,7 +29,7 @@ const themeScript = `(() => {
   }).observe(root, { attributes: true, attributeFilter: ["class", "data-theme"] });
 })();`;
 
-export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+export const Route = createRootRouteWithContext<{ queryClient: QueryClient; courseHost?: CourseHost }>()({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -51,12 +51,13 @@ function RootLayout() {
 }
 
 function RootDocument({ children }: { children: ReactNode }) {
+  const { host } = useCourses();
   const content = <UIXProvider link={RouterLink}>
           <ShapeProvider defaultShape="square">
             <SidebarStateProvider>{children}</SidebarStateProvider>
           </ShapeProvider>
         </UIXProvider>;
-  if (courseHost) return content;
+  if (host) return content;
   return (
     <html className="dark" lang="en" suppressHydrationWarning>
       <head>

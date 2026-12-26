@@ -1,35 +1,29 @@
 // Roam owns the address and Home tile. Only the single-slot Home needs a second link.
 import { HomeApp } from "@earendil-works/pi-roam/v1/home";
-import { PiMark, createPortal, homePath, navigate, useLinkHref, useMe, useMessageText, useRegistry, type RouteShape } from "@earendil-works/pi-roam/v1/web";
+import { PiMark, useCommand, createPortal, homePath, navigate, useLinkHref, useMe, useMessageText, useRegistry } from "@earendil-works/pi-roam/v1/web";
+import { OpenMenu } from "@earendil-works/pi-roam/v1/web/commands";
 import { Theme } from "@earendil-works/pi-roam/v1/web/chrome";
 import { BuildingLogo, HomeParts, type HomeTileProps } from "@earendil-works/pi-roam/v1/web/home";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
-import { useLayoutEffect, useState, useSyncExternalStore, type MouseEvent } from "react";
-import { dojo } from "../plugin.ts";
-import { runViewTransition, usePageMode } from "../dist/uix.js";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { CoursesApp } from "../contract.ts";
+import { messages } from "../messages.ts";
+import { SearchTarget, runViewTransition, usePageMode } from "../dist/uix.js";
 import blackLogo from "../dist/dojofoo-black.svg?url";
 import monoLogo from "../dist/dojofoo-mono.svg?url";
 
-export const CoursesApp = dojo.app("app");
-// Dojo owns the entire piece. There is no nested Roam view to disambiguate.
-export const courseRoute: RouteShape<string> = {
-  parse(parts) {
-    const [page, id, lesson] = parts;
-    if (!parts.length) return { value: "/", inner: [] };
-    if ((page === "explore" || page === "me") && parts.length === 1) return { value: "/" + page, inner: [] };
-    if (!id || !/^[\w-][\w.-]*$/.test(id)) return undefined;
-    if (page === "course" && parts.length === 2) return { value: "/course/" + id, inner: [] };
-    if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)) return undefined;
-    if (page === "authoring" && parts.length === 2) return { value: "/authoring/" + id, inner: [] };
-    if (page === "learn" && parts.length === 2) return { value: "/learn/" + id, inner: [] };
-    // Existing trial links still open their lesson.
-    if ((page === "learn" || page === "~trial") && parts.length === 3 && lesson && /^[\w-][\w.-]*$/.test(lesson))
-      return { value: "/learn/" + id + "/" + lesson, inner: [] };
-    return undefined;
-  },
-  format: path => path.split("/").filter(Boolean),
-};
-export const messages = dojo.messages({ en: { title: "Courses", appearance: "Editor" } });
+// Let Roam own the shortcut and UIX own the dialog and focus restoration.
+export function CourseWindow({ hidden, children }: { hidden?: boolean; children: ReactNode }) {
+  const root = useRef<HTMLDivElement>(null);
+  const search = useRef<(() => void) | null>(null);
+  useCommand(OpenMenu, hidden ? undefined : () => {
+    root.current?.querySelector<HTMLElement>('[data-composer-field] [role="textbox"]')?.focus({ preventScroll: true });
+    search.current?.();
+  });
+  return <div ref={root} hidden={hidden} className="h-full w-full min-w-0">
+    <SearchTarget.Provider value={search}>{children}</SearchTarget.Provider>
+  </div>;
+}
 
 const dark = matchMedia("(prefers-color-scheme: dark)");
 function watchTheme(update: () => void) {
@@ -96,7 +90,7 @@ function LegacyTile({ tile }: { tile: HTMLElement }) {
   const title = glyph?.nextElementSibling;
   if (!tile.parentElement || !glyph || !title) return null;
   return createPortal(
-    <div data-dojo-tools="">
+    <div data-dojo-root="">
       <a href={href(homePath([], CoursesApp))} onClick={event => slide(homePath([], CoursesApp), "ui-forward", event)} className={tile.className + " no-underline"}>
         {/* The smaller golden section of the card's content width, capped at the glyph height. */}
         <span className={glyph.className + " w-[38.1966%]"}>

@@ -55,7 +55,7 @@
   cursor: pointer;
 }
 }
-:where(.ui-as) svg { display: block; flex: none; }
+:where(.ui-as) svg:not(:where([data-dojo-native] *)) { display: block; flex: none; }
 .ui-as :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ui-as textarea:focus-visible, .ui-as input:focus-visible { outline: none; }
 

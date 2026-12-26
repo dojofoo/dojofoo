@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
-import { courseHost } from "./course-host";
+import { useCourses } from "@/components/course-host";
 import type { MdxCourse } from "@dojofoo/components/server";
 import { courseAssetUrl } from "@/lib/course-asset-url";
 
 export function CourseCredit({ credit, workspace, course, compact, figure, figureOnly }: {
   credit: NonNullable<MdxCourse["credit"]>; workspace: string; course: string; compact?: boolean; figure?: string; figureOnly?: boolean;
 }) {
-  const asset = (path: string) => courseAssetUrl(path, null, workspace, course);
+  const { asset: resolveAsset } = useCourses();
+  const asset = (path: string) => courseAssetUrl(path, null, workspace, course, resolveAsset);
   const selected = figure ?? credit.figure ?? "";
   const [file, symbol] = selected.split("#");
   // Changing an external <use> href can leave a blank frame while the browser resolves it.
@@ -35,12 +36,13 @@ export function CourseCredit({ credit, workspace, course, compact, figure, figur
 }
 
 export function useCourseFigure(sprite?: string) {
+  const figure = useCourses().host?.figure;
   const [signed, setSigned] = useState<string>();
   useEffect(() => {
-    if (!courseHost || !sprite) return;
+    if (!figure || !sprite) return;
     let active = true;
-    void courseHost.figure(new URL(sprite).search.slice(1)).then(url => { if (active) setSigned(url); });
+    void figure(new URL(sprite).search.slice(1)).then(url => { if (active) setSigned(url); });
     return () => { active = false; };
-  }, [sprite]);
-  return courseHost ? signed : sprite;
+  }, [sprite, figure]);
+  return sprite && figure ? signed : sprite;
 }

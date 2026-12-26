@@ -1,4 +1,4 @@
-import { courseHost } from "@/components/course-host";
+import { useCourses } from "@/components/course-host";
 import { useEffect, useRef } from "react";
 
 export type PageSocketMessage = { method?: string; params?: unknown; id?: string | number; result?: unknown; error?: { message?: string } };
@@ -8,13 +8,14 @@ export type PageSocketMessage = { method?: string; params?: unknown; id?: string
  *  each drop, for a request whose answer can no longer come. */
 export function usePageSocket(page: { workspace?: string; course?: string; lesson?: string }, onMessage: (message: PageSocketMessage) => void,
   onClose?: () => void) {
+  const hosted = !!useCourses().host;
   const socket = useRef<WebSocket | null>(null);
   const handler = useRef(onMessage);
   handler.current = onMessage;
   const closed = useRef(onClose);
   closed.current = onClose;
   useEffect(() => {
-    if (courseHost || !page.workspace || !page.course) return;
+    if (hosted || !page.workspace || !page.course) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let delay = 250;
@@ -45,6 +46,6 @@ export function usePageSocket(page: { workspace?: string; course?: string; lesso
       socket.current?.close();
       socket.current = null;
     };
-  }, [page.workspace, page.course, page.lesson]);
+  }, [hosted, page.workspace, page.course, page.lesson]);
   return socket;
 }

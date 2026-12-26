@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/pi-roam/v1";
 import { owner, person, testServer } from "@earendil-works/pi-roam/v1/testing";
-import { Library, Material } from "../plugin.ts";
+import { Library, Material } from "../own.ts";
 
 test("only the Pi owner can open Dojo and only the session worker can read material", async t => {
   const home = mkdtempSync(join(tmpdir(), "dojo-access-"));

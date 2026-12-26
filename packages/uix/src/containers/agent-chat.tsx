@@ -51,7 +51,8 @@ import { Button } from "../components/button";
 import { ChatMessages, Composer, useChatThread, type ChatReply } from "./assistant-home";
 import { AppShell, Dropdown, Icon, type AppShellProps, type ShellGroup, type ShellNavItem } from "../components/app-shell";
 import { SegmentedControl } from "../components/segmented-control";
-import { editorSchemes, editorSizes, setPageMode, setUiPreferences, uiThemes, useEditorScheme, usePageMode, useUiPreferences } from "../lib/ui-preferences";
+import { AppearanceChoices } from "./appearance-choices";
+import { editorSizes, useSetPageMode, useSetUiPreferences, usePageMode, useUiPreferences } from "../lib/ui-preferences";
 
 /** Sample content – replace with your own data */
 const nav: ShellNavItem[] = [
@@ -270,7 +271,9 @@ const fileSize = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.r
 /** The workspace's settings: the lesson, Sensei and assets as tabs. Header, tabs and the save row stay; only the settings scroll */
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const preferences = useUiPreferences();
+  const setUiPreferences = useSetUiPreferences();
   const mode = usePageMode();
+  const setPageMode = useSetPageMode();
   const [section, setSection] = useState(settingsSections[0]);
   const [active, setActive] = useState(() => new Set(channels.filter((c) => c.on).map((c) => c.label)));
   const [coaching, setCoaching] = useState(guidance[0].id);
@@ -308,32 +311,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             </section>
 
             {/* Settings for the interface itself: the theme's colors and the type, for the UI and the editor */}
-            <section className="ui-as-brief__section" role="radiogroup" aria-label="Theme">
-              <span className="ui-as-brief__label">Theme</span>
-              {uiThemes.map((theme) => (
-                <button
-                  key={theme.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={preferences.theme === theme.id}
-                  className="ui-as-brief__option"
-                  onClick={() => setUiPreferences({ theme: theme.id })}
-                >
-                  <span className="ui-as-brief__radio" aria-hidden="true" />
-                  <span className="ui-as-brief__name">
-                    {theme.label}
-                    <small>{theme.note}</small>
-                  </span>
-                  <span className="ui-as-brief__swatches" aria-hidden="true">
-                    {theme.swatches.map((color, i) => (
-                      <i key={i} style={{ background: color }} />
-                    ))}
-                  </span>
-                </button>
-              ))}
-            </section>
-
-            <ColorSchemes />
+            <AppearanceChoices layout="brief" />
 
             <section className="ui-as-brief__section">
               <span className="ui-as-brief__label">Typography</span>
@@ -456,54 +434,6 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         </Button>
       </footer>
     </aside>
-  );
-}
-
-/** A scheme's own colors for its swatches: its keyword, string and function colors */
-function schemeSwatches(theme: Record<string, unknown>) {
-  const rules = (theme.tokenColors ?? []) as { scope?: string | string[]; settings?: { foreground?: string } }[];
-  // Scopes come as a list or a comma-separated string; "keyword" also takes "keyword.control" and the like
-  const scopes = (rule: (typeof rules)[number]) => [rule.scope].flat().flatMap((scope) => scope?.split(",") ?? []).map((scope) => scope.trim());
-  const find = (scope: string) => rules.find((rule) => rule.settings?.foreground && scopes(rule).some((s) => s === scope || s.startsWith(`${scope}.`)))?.settings?.foreground;
-  return [find("keyword") ?? find("storage"), find("string"), find("entity.name.function") ?? find("support.function") ?? find("entity.name") ?? find("entity")].filter(Boolean) as string[];
-}
-
-/** The settings' color scheme choices on their own, styles included – for other screens that set the scheme; without
-    notes, each is just its name and swatches */
-export function ColorSchemeChoices({ notes = true }: { notes?: boolean }) {
-  return <ColorSchemes notes={notes} />;
-}
-
-/** The editor's color scheme, apart from the theme: match the theme, or any scheme with any theme to compare */
-function ColorSchemes({ notes = true }: { notes?: boolean }) {
-  const preferences = useUiPreferences();
-  const current = useEditorScheme();
-  const options = [{ id: "match", label: "Auto", note: `Now ${current.label}`, swatches: [] as string[] }, ...editorSchemes.map((scheme) => ({ id: scheme.id, label: scheme.label, note: scheme.light ? "Light and dark, with the page" : scheme.type === "dark" ? "Dark" : "Light", swatches: schemeSwatches(scheme.theme) }))];
-  return (
-    <section className="ui-as-brief__section" role="radiogroup" aria-label="Color scheme">
-      <span className="ui-as-brief__label">Color scheme</span>
-      {options.map((option) => (
-        <button
-          key={option.id}
-          type="button"
-          role="radio"
-          aria-checked={preferences.editorScheme === option.id}
-          className="ui-as-brief__option"
-          onClick={() => setUiPreferences({ editorScheme: option.id as typeof preferences.editorScheme })}
-        >
-          <span className="ui-as-brief__radio" aria-hidden="true" />
-          <span className="ui-as-brief__name">
-            {option.label}
-            {notes && <small>{option.note}</small>}
-          </span>
-          <span className="ui-as-brief__swatches" aria-hidden="true">
-            {option.swatches.map((color, i) => (
-              <i key={i} style={{ background: color }} />
-            ))}
-          </span>
-        </button>
-      ))}
-    </section>
   );
 }
 

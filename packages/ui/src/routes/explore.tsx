@@ -1,4 +1,4 @@
-import { courseRequest, CourseBrand } from "@/components/course-host";
+import { useCourses, CourseBrand } from "@/components/course-host";
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { AppShell } from "@dojofoo/uix/components/app-shell";
@@ -14,6 +14,7 @@ import { exploreCourses } from "@/lib/starter-courses";
 export const Route = createFileRoute("/explore")({ component: ExplorePage });
 
 function ExplorePage() {
+  const { request: courseRequest } = useCourses();
   const navigate = Route.useNavigate();
   const { account, toast } = useAccountMenu();
   const [installed, setInstalled] = useState<{ dojo: string; runId: string }[]>();

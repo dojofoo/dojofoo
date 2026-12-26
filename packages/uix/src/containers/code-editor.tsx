@@ -1,4 +1,5 @@
 import { useContentPreferences } from "../lib/content-preferences";
+import { useHostedUI } from "../lib/hosted-ui";
 import { useEffect, useReducer, useRef } from "react";
 import type * as Monaco from "modern-monaco/editor-core";
 import { editorLineHeight, useEditorScheme, useUiPreferences } from "../lib/ui-preferences";
@@ -49,6 +50,7 @@ function FileEditor(props: CodeEditorProps) {
   const scheme = useEditorScheme();
   const schemeRef = useRef(scheme);
   schemeRef.current = scheme;
+  const root = useHostedUI()?.root;
   const overlayRef = useRef<HTMLDivElement>(null);
   const files = useRef(new Map<string, { model: Monaco.editor.ITextModel; view: Monaco.editor.ICodeEditorViewState | null }>());
   const detachFile = useRef<(() => void) | undefined>(undefined);
@@ -69,7 +71,7 @@ function FileEditor(props: CodeEditorProps) {
     // Monaco's start takes the main thread for ~150 ms; it waits until the page's view transition has finished
     afterViewTransition().then(preloadEditor).then((monaco) => {
       if (cancelled || !container.current) return;
-      // Hovers and suggestions render into a layer on <body>; it is a dark island like the card
+      // Hovers and suggestions inherit the same scoped editor styles as the card.
       const overlay = document.createElement("div");
       overlay.className = `ui-ed-overlays ${schemeRef.current.type}`;
       overlayRef.current = overlay;
@@ -82,7 +84,7 @@ function FileEditor(props: CodeEditorProps) {
         // the entire hover (including the API and parameter segments).
         if (segment?.matches(":nth-child(2)")) event.stopPropagation();
       }, { capture: true, passive: true });
-      document.body.append(overlay);
+      (root?.current ?? document.body).append(overlay);
       const editor = monaco.editor.create(container.current, {
         overflowWidgetsDomNode: widgets, fixedOverflowWidgets: true,
         model: null, theme: schemeRef.current.theme.name, automaticLayout: true,

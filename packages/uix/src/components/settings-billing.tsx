@@ -150,7 +150,7 @@ export function SettingsContent({ defaultTab = "Theme", workspace = "Dojo", user
   return <SettingsLayout tab={tab} onTabChange={setTab} onClose={onClose} footer={toast}>
     {tab === "Profile" && <GeneralTab profile={profile} onSave={setProfile} toast={showToast} />}
     {tab === "Members" && <MembersTab toast={showToast} />}
-    {tab === "Theme" && <div className="ui-ob-card ui-account-appearance"><div className="ui-ob-step"><AppearanceSettings /></div></div>}
+    {tab === "Theme" && <div className="ui-ob-card"><div className="ui-ob-step"><AppearanceSettings /></div></div>}
     {tab === "API keys" && <KeysTab toast={showToast} />}
   </SettingsLayout>;
 }
@@ -718,7 +718,6 @@ const css = /* css */ `
 }
 @container ui-as-main (max-width: 620px) {
   .ui-sb-profile__fields { padding: 20px 16px; }
-  .ui-account-appearance .ui-setup__looks { grid-template-columns: minmax(0, 1fr); }
 }
 
 .ui-sb-card {

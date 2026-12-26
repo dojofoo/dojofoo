@@ -1,37 +1,10 @@
-@import "../../packages/uix/src/fonts.css";
 @scope (html:has([data-dojo-app]), html:active-view-transition-type(ui-host)) {
-  @import "../../packages/uix/src/styles/view-transitions.css";
+  @import "@dojofoo/uix/styles/view-transitions.css";
 }
 
-@scope ([data-dojo-tools], body:has([data-dojo-app]) [data-base-ui-portal]:has([data-command-menu], [data-providers-models], [data-providers-levels], [data-me])) {
-  @layer theme, base, components, utilities;
-  @import "tailwindcss/theme.css" layer(theme);
-  @import "tailwindcss/utilities.css" layer(utilities) source(none);
-}
-
-@import "../../packages/uix/src/styles/primitive-utilities.css";
-
-@scope ([data-dojo-tools]) to ([data-roam-chat] > *) {
-  @import "tailwindcss/preflight.css" layer(base);
-  @layer base {
-    *, ::before, ::after { @apply corner-squircle; }
-  }
-  @import "../../packages/uix/src/styles/editor.css";
-  @import "../../packages/uix/src/styles/arc.css";
-  @import "../../packages/uix/src/styles/learner.css";
-  @import "../../packages/uix/src/styles/typography.css";
-  @import "../../packages/uix/src/styles/onboarding.css";
-  :scope { @apply contents; }
-}
-
+@import "@dojofoo/ui/hosted.css";
 @source "web.tsx";
 @source "web";
-@source "../../packages/ui/src";
-@source "../../packages/components/src";
-@source "../../packages/uix/src/containers";
-@source "../../packages/uix/src/components";
-
-@plugin "@toolwind/corner-shape";
 @custom-variant control (& :is([data-composer-attach], [data-providers-picker], [data-figure]));
 
 /* The native tile keeps its pixel glyph wherever masking is unavailable. */
@@ -101,27 +74,16 @@
 }
 
 /* Only the panel and current breadcrumb change on tab navigation. */
-html:active-view-transition-type(ui-tab) [data-dojo-tools] [role=tabpanel] {
+html:active-view-transition-type(ui-tab) [data-dojo-root] [role=tabpanel] {
   @apply [view-transition-name:match-element] [view-transition-class:ui-left_ui-menu];
 }
 
-html:active-view-transition-type(ui-tab) [data-dojo-tools] nav[aria-label=Breadcrumb] [aria-current=page] {
+html:active-view-transition-type(ui-tab) [data-dojo-root] nav[aria-label=Breadcrumb] [aria-current=page] {
   @apply [view-transition-name:dojo-current-crumb] [view-transition-class:ui-main];
 }
 
 /* Roam portals its menus to body, outside the Learn view. */
-@scope ([data-dojo-tools], body:has([data-dojo-app]) [data-base-ui-portal]:has([data-command-menu], [data-providers-models], [data-providers-levels], [data-me])) {
-  @import "../../packages/uix/src/styles/fluid.css";
-}
-
-@scope ([data-dojo-tools], body:has([data-dojo-app]) [data-base-ui-portal]:has([data-command-menu], [data-providers-models], [data-providers-levels], [data-me])) to ([data-roam-chat] > *) {
-  @import "../../packages/uix/src/styles/surface-tokens.css";
-  @import "../../packages/uix/src/styles/themes/index.css";
-  @import "../../packages/uix/src/styles/corners.css";
-  @import "../../packages/uix/src/styles/primitives.css";
-}
-
-@scope (body:has([data-dojo-app]) [data-base-ui-portal]:has([data-command-menu], [data-providers-models], [data-providers-levels], [data-me])) {
+@scope ([data-dojo-portal]) {
   :scope:has([data-command-menu], [data-me]) [role=presentation][data-variant] { @apply bg-black/50! opacity-100! backdrop-blur-none!; }
   [data-me] {
     --semantic-color-background-surface: var(--surface-3);
@@ -138,7 +100,7 @@ html:active-view-transition-type(ui-tab) [data-dojo-tools] nav[aria-label=Breadc
     &:is([data-me=modal]) {
       @apply border-0! [box-shadow:var(--shadow-5)]! corner-squircle rounded-[calc(12px*var(--squircle-factor))]!;
     }
-    :is([data-me-section], button, input):not([data-dojo-tools] *) {
+    :is([data-me-section], button, input):not([data-dojo-root] *) {
       @apply corner-squircle rounded-[calc(8px*var(--squircle-factor))]!;
     }
     [data-me-name-field] { @apply bg-(--fluid-hover)! text-(--fluid-foreground)! border-(--fluid-hairline)!; }
@@ -154,7 +116,7 @@ html:active-view-transition-type(ui-tab) [data-dojo-tools] nav[aria-label=Breadc
       corner-squircle rounded-[calc(12px*var(--squircle-factor))]! sm:top-[14vh]!;
   }
   :is([data-command-menu], [data-providers-models], [data-providers-levels], [data-me]) {
-    &, & *:not([data-dojo-tools] *) { @apply [font-family:var(--semantic-font-family-ui)]!; }
+    &, & *:not([data-dojo-root] *) { @apply [font-family:var(--semantic-font-family-ui)]!; }
     --semantic-font-family-ui: var(--ui-font, "Inter Variable", sans-serif);
     --semantic-color-text-primary: var(--fluid-foreground);
     --semantic-color-text-secondary: var(--fluid-muted);
@@ -213,6 +175,6 @@ html:active-view-transition-type(ui-tab) [data-dojo-tools] nav[aria-label=Breadc
 }
 
 @scope ([data-dojo-app] [data-sessions-location], body:has([data-dojo-app] [data-roam-chat]) [data-base-ui-portal] [data-command-menu]) {
-  [data-dojo-glyph] { @apply contents; }
+  [data-dojo-glyph] { @apply contents pointer-events-none; }
   svg:has(+ [data-dojo-glyph]) { @apply hidden!; }
 }

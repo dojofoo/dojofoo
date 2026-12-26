@@ -12,6 +12,7 @@
   "publishConfig": { "access": "public" },
   "description": "Learn and author courses in Pi Roam with private Sensei and Kyoshi chats and the same progress as standalone Dojo.",
   "type": "module",
+  "exports": { "./contract": "./contract.ts" },
   "chord": {
     "plugins": [
       "."
@@ -21,6 +22,11 @@
     "plugin.json",
     "tsconfig.json",
     "plugin.ts",
+    "contract.ts",
+    "own.ts",
+    "messages.ts",
+    "server",
+    "worker",
     "server.ts",
     "surface.ts",
     "web.tsx",
@@ -48,14 +54,11 @@
     "@earendil-works/pi-roam": "1.12.0",
     "@mingcute/react": "3.1.0",
     "@playwright/test": "^1.65.1",
-    "@tailwindcss/vite": "^4.3.5",
-    "@toolwind/corner-shape": "0.0.8-3",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "tailwindcss": "^4.3.5",
     "typescript": "6.0.3",
     "vite": "^8.4.0"
   }

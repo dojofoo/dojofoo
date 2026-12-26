@@ -51,3 +51,12 @@ export const editorSchemes: EditorScheme[] = [
   { id: "material-ocean", surface: materialOcean.colors["editor.background"], label: "Material Ocean", type: "dark", theme: { ...materialOcean, name: "dojo-material-ocean", type: "dark" } },
   { id: "pierre-dark", surface: pierreDark.colors["editor.background"], label: "Pierre Dark", type: "dark", theme: { ...pierreDark, name: "dojo-pierre-dark", type: "dark" } },
 ];
+
+/** Match a TextMate scope consistently in the editor settings and native host syntax colors. */
+export function editorTokens(theme: Record<string, unknown>) {
+  const rules = (theme.tokenColors ?? []) as { scope?: string | string[]; settings?: { foreground?: string } }[];
+  // Scopes come as a list or a comma-separated string; "keyword" also takes "keyword.control" and the like
+  const scopes = (rule: (typeof rules)[number]) => [rule.scope].flat().flatMap((scope) => scope?.split(",") ?? []).map((scope) => scope.trim());
+  const find = (scope: string) => rules.find((rule) => rule.settings?.foreground && scopes(rule).some((s) => s === scope || s.startsWith(`${scope}.`)))?.settings?.foreground;
+  return find;
+}

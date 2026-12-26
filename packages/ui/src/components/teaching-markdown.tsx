@@ -1,4 +1,4 @@
-import { courseHost, courseRequest } from "./course-host";
+import { useCourses } from "@/components/course-host";
 import { ShikiMagicMovePrecompiled } from "@shikijs/magic-move/react";
 import { mermaid } from "@streamdown/mermaid";
 import { useEffect, useMemo, useState } from "react";
@@ -15,6 +15,7 @@ import "katex/dist/katex.min.css";
 import "./teaching-markdown.css";
 
 export function TeachingMarkdown({ source, basePath = null, workspaceId = "", courseId, diagrams = true, prepared }: { source: string; basePath?: string | null; workspaceId?: string; courseId?: string; diagrams?: boolean; prepared?: TeachingBlock[] }) {
+  const { request: courseRequest } = useCourses();
   const request = JSON.stringify({ source, basePath, workspaceId, courseId });
   const [result, setResult] = useState<{ request: string; blocks?: TeachingBlock[]; error?: string }>();
   useEffect(() => {
@@ -46,14 +47,12 @@ export function TeachingDocument({ blocks }: { blocks: TeachingBlock[] }) {
   })}</div></TooltipProvider>;
 }
 
-const popupOptions: HTMLReactParserOptions = {
+const popupOptions = (asset: (path: string) => string): HTMLReactParserOptions => ({
   replace(node) {
     if (!(node instanceof Element)) return;
-    if (courseHost) {
-      for (const key of ["src", "href"]) {
-        const path = node.attribs[key];
-        if (path?.startsWith("/api/interactive/asset?")) node.attribs[key] = courseHost.asset(path);
-      }
+    for (const key of ["src", "href"]) {
+      const path = node.attribs[key];
+      if (path?.startsWith("/api/interactive/asset?")) node.attribs[key] = asset(path);
     }
     if (!node.attribs.class?.split(" ").includes("twoslash-hover")) return;
     const popup = node.children.find((child) => child instanceof Element && child.attribs.class?.includes("twoslash-popup-container"));
@@ -62,11 +61,12 @@ const popupOptions: HTMLReactParserOptions = {
       <span className="twoslash-hover" tabIndex={0}>{domToReact(node.children.filter((child) => child !== popup) as DOMNode[])}</span>
     </Tooltip>;
   },
-};
+});
 
 function TeachingHtml({ html }: { html: string }) {
+  const { asset } = useCourses();
   // Parse only compiler output; authored HTML remains escaped by Markdown Exit.
-  const content = useMemo(() => parse(html, popupOptions), [html]);
+  const content = useMemo(() => parse(html, popupOptions(asset)), [html, asset]);
   return <div>{content}</div>;
 }
 

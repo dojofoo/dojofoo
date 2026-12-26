@@ -1,7 +1,6 @@
 import { agentRows, offeredAgents, type AgentRow, type AgentId, type AgentInstallation } from "@dojofoo/protocol";
-import { Switch } from "../components/switch";
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
-import { AppearanceSettings } from "./appearance-settings";
+import { AppearanceSettings, ModeSwitch } from "./appearance-settings";
 import { Icon } from "../components/app-shell";
 import { Button } from "../components/button";
 import { ChatGPTButton, ChatGPTLogo } from "../components/chatgpt-button";
@@ -9,7 +8,7 @@ import { OpenRouterButton, OpenRouterLogo } from "../components/openrouter-butto
 import { CardFigure, CardMark, CardText, CardTitle, ColorCard, ColorCardCheck, type ColorCardProps } from "../components/color-card";
 import { agentIcons } from "../components/harness-icons";
 import { ArrowLeft01Icon, ArrowRight01Icon, DoneIcon, Tick02Icon, type IconGlyph } from "../lib/icons";
-import { editorSchemes, setPageMode, uiThemes, usePageMode, useUiPreferences } from "../lib/ui-preferences";
+import { editorSchemes, uiThemes, usePageMode, useUiPreferences } from "../lib/ui-preferences";
 
 /*
  * AgentSetup – a learner's first run, built from the affectUI onboarding's own parts (its stylesheet, its markup): the
@@ -154,11 +153,7 @@ export function AgentSetup({ step, done, courses, onNext, onBack, onFinish, loca
               </span>
               {id === "style" && (
                 // Light on the left, Dark on the right: a plain switch, on for dark (the default)
-                <span className="ui-setup__mode">
-                  <span aria-hidden="true" data-on={mode === "light" || undefined}>Light</span>
-                  <Switch checked={mode === "dark"} aria-label="Dark mode" onCheckedChange={dark => setPageMode(dark ? "dark" : "light")} />
-                  <span aria-hidden="true" data-on={mode === "dark" || undefined}>Dark</span>
-                </span>
+                <ModeSwitch />
               )}
             </div>
 
@@ -241,7 +236,7 @@ export function AgentSetup({ step, done, courses, onNext, onBack, onFinish, loca
             )}
 
             {id === "style" && (
-              <AppearanceSettings showMode={false} />
+              <AppearanceSettings layout="setup" />
             )}
 
             {id === "overview" && (
@@ -324,13 +319,6 @@ const css = /* css */ `
 
 /* Style: light or dark as a switch between its two words, the chosen one in ink; theme and color scheme side by side –
    far enough apart that their rows' highlights (which reach past the column) keep a clear gap – the code below */
-.ui-setup__mode { display: inline-flex; flex: none; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-caption); }
-.ui-setup__mode [data-on] { color: var(--ink); }
-.ui-setup__looks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 36px; }
-.ui-setup__looks .ui-as-brief__section { padding: 0; border-top: 0; }
-.ui-setup__looks .ui-as-brief__label { padding-bottom: 6px; }
-.ui-setup__code { height: 220px; margin: 20px -28px -4px; overflow: hidden; border-top: 1px solid var(--fluid-hairline); }
-.ui-setup__code .ui-ed { height: 100%; }
 
 /* Overview */
 .ui-setup__summary { display: grid; gap: 8px; margin: 0; padding-top: 14px; border-top: 1px solid var(--fluid-hairline); }
@@ -338,7 +326,6 @@ const css = /* css */ `
 .ui-setup__summary dt { color: var(--muted); }
 .ui-setup__summary dd { margin: 0; text-align: right; color: var(--ink); }
 @container ui-as-main (max-width: 620px) {
-  .ui-setup__courses, .ui-setup__looks { grid-template-columns: minmax(0, 1fr); }
-  .ui-setup__code { margin-inline: -18px; }
+  .ui-setup__courses { grid-template-columns: minmax(0, 1fr); }
 }
 `;
