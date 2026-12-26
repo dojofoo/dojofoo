@@ -27,6 +27,20 @@ does not authorize an untagged commit, substitute latest main, or re-authorize
 an older version on unrelated main pushes. The authorization uses only GitHub's
 short-lived `GITHUB_TOKEN` with `statuses: write`.
 
+## Dependency updates
+
+Dependabot opens security and version PRs. Review and merge them like any
+other change. On each main push, the release job recreates pending patch
+changesets for Dependabot and Renovate commits since the last version bump.
+Turbo identifies affected apps and their dependents from workspace manifests
+and the pnpm lockfile. Only the CLI, Roam plugin and website receive these
+automatic notes. If Turbo cannot attribute a lockfile-only fix, all three
+receive a patch. Verification stages a preview note in the CI checkout.
+Fixture-only and GitHub Actions updates get an empty preview and no release.
+
+The notes exist only in the release checkout. Changesets consumes them when
+preparing the version PR. Human-authored upgrades still need a changeset.
+
 ## Pi Roam plugin
 
 Run `pnpm run version` in the release workflow. It runs Changesets, then keeps
@@ -63,8 +77,9 @@ and blocking behavior. Vercel's own integration handles promotion. Do not add a
 ## Verification, retry, and rollback
 
 After npm accepts publication, its publish-time scan can delay installation by
-five to fifteen minutes or more. The CLI verification step waits up to twenty
-minutes for the exact published version, then runs its installed `--help`.
+five to fifteen minutes or more. The release job waits for exact npm
+versions, runs the installed CLI with `--help` and downloads the published
+plugin tarball.
 An unavailable version still fails the release check after that bounded wait.
 Do not republish or recreate tags to work around a pending registry scan.
 See [npm's scan availability notice](https://blog.github.com/changelog/2026-07-28-npm-publish-time-malware-scanning-and-dual-use-metadata/).
