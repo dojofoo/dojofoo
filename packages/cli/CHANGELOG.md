@@ -1,5 +1,11 @@
 # dojofoo
 
+## 0.8.2
+
+### Patch Changes
+
+- e448782: Keep the chapter list behind the main panel as it slides and fades between a course and the dashboard.
+
 ## 0.8.1
 
 ### Patch Changes

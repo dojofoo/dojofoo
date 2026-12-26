@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.4]
+
+### Patch Changes
+
+- e448782: Keep the chapter list behind the main panel as it slides and fades between a course and the dashboard.
+
 ## [0.1.3]
 
 ### Patch Changes
