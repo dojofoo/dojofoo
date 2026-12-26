@@ -34,6 +34,7 @@ jobs:
           registry-url: "https://registry.npmjs.org"
 
       - run: pnpm install --frozen-lockfile
+      - run: node scripts/dependency-changesets.mjs
       - run: pnpm exec changeset status
       - run: pnpm build
       - run: pnpm --filter dojofoo test:package
@@ -41,6 +42,7 @@ jobs:
       - uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         id: changesets
         with:
+          pr-title: "chore(release): version packages"
           publish-script: pnpm release
           version-script: pnpm run version
         env:
@@ -48,22 +50,28 @@ jobs:
           # Existing packages use their npm Trusted Publisher configuration.
           NPM_CONFIG_PROVENANCE: "true"
 
-      - name: Verify published CLI
-        if: contains(fromJSON(steps.changesets.outputs.published-packages).*.name, 'dojofoo')
+      - name: Verify published packages
+        if: steps.changesets.outputs.published == 'true'
+        env:
+          PUBLISHED: ${{ steps.changesets.outputs.published-packages }}
         timeout-minutes: 25
         run: |
-          release_version=$(node -p 'require("./packages/cli/package.json").version')
-          # npm scans new packages before making them installable. Wait for the
-          # published version; do not retry publication or change its tag.
-          for attempt in $(seq 1 60); do
-            if npm view "dojofoo@$release_version" version; then
-              break
-            fi
-            if [ "$attempt" -eq 60 ]; then
-              echo 'Published CLI did not become available within 20 minutes.' >&2
-              exit 1
-            fi
-            sleep 20
+          # Wait for npm to finish scanning each public package. Never republish on timeout.
+          cd "$RUNNER_TEMP"
+          jq -r '.[] | select(.name == "dojofoo" or .name == "@dojofoo/roam-plugin") | "\(.name)@\(.version)"' <<< "$PUBLISHED" |
+          while read -r package; do
+            for attempt in $(seq 1 60); do
+              if npm view "$package" version; then
+                break
+              fi
+              if [ "$attempt" -eq 60 ]; then
+                echo "$package did not become available within 20 minutes." >&2
+                exit 1
+              fi
+              sleep 20
+            done
+            case "$package" in
+              dojofoo@*) npm exec --yes --package="$package" -- dojofoo --help ;;
+              @dojofoo/roam-plugin@*) npm pack "$package" --silent ;;
+            esac
           done
-          npm exec --yes --package="dojofoo@$release_version" -- dojofoo --help
-

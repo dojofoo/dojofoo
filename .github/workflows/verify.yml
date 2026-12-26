@@ -30,6 +30,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: node scripts/dependency-changesets.mjs --preview
+        if: github.event.pull_request.user.login == 'dependabot[bot]' || github.event.pull_request.user.login == 'renovate[bot]'
       # Version PRs consume their changesets; compare with HEAD so no new release note is required.
       - run: pnpm exec changeset status --since=origin/main
         if: github.head_ref != 'changeset-release/main'
