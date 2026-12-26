@@ -3,5 +3,5 @@
   "private": true,
   "type": "module",
   "scripts": { "test": "vitest run" },
-  "devDependencies": { "vitest": "4.1.10", "typescript": "6.0.3", "@types/node": "26.2.0" }
+  "devDependencies": { "vitest": "4.1.11", "typescript": "6.0.3", "@types/node": "26.2.0" }
 }
