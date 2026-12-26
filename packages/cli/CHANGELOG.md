@@ -1,5 +1,12 @@
 # dojofoo
 
+## 0.8.1
+
+### Patch Changes
+
+- fa11512: Keep the verified course chat in the inspector and save kata edits before sending from either view.
+  Isolate course navigation and appearance per host, share the editor settings with standalone Dojo, and restore clicks on Roam’s location picker.
+
 ## 0.8.0
 
 ### Minor Changes
