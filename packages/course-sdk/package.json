@@ -1,11 +1,35 @@
 {
   "name": "@dojofoo/course-sdk",
   "version": "0.0.0",
-  "private": true,
+  "description": "Author and validate Dojo.foo lessons and build interactive course views.",
   "license": "FSL-1.1-ALv2",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dojofoo/dojofoo.git",
+    "directory": "packages/course-sdk"
+  },
+  "publishConfig": { "access": "public" },
   "type": "module",
+  "files": ["dist", "runtime.ts", "MDX.md", "VIEWS.md", "LICENSE"],
   "exports": {
-    "./components": "./src/components.js",
-    "./runtime": "./src/runtime.ts"
+    ".": "./dist/index.js",
+    "./schema": "./dist/schema.js",
+    "./components": "./dist/components.js",
+    "./hooks": "./dist/hooks.js",
+    "./runtime": "./runtime.ts",
+    "./testing": "./dist/testing.js"
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "prepack": "pnpm run build",
+    "test:package": "node --test test/packed.mjs"
+  },
+  "dependencies": {
+    "@mdx-js/mdx": "3.1.1",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "6.0.3"
   }
 }

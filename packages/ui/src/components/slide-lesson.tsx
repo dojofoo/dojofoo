@@ -1,6 +1,5 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { SlideDeck } from "@dojofoo/uix/components/slide-deck";
-export { Course } from "./course-overview";
 
 type Chapter = { id: string; complete: boolean; busy: boolean; error?: string; finish(): Promise<void> };
 const ChapterContext = createContext<Chapter | null>(null);

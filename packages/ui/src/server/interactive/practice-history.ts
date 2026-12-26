@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { and, count, desc, eq, gte, inArray, lt, max, min, ne, or, sql } from "drizzle-orm";
-import type { MdxCourse } from "@dojofoo/components/server";
+import type { MdxCourse } from "@dojofoo/course-sdk";
 import { drizzle, type NodeSQLiteDatabase } from "drizzle-orm/node-sqlite";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 

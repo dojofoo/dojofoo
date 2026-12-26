@@ -75,7 +75,6 @@
     "@base-ui/react": "^1.9.0",
     "@dojofoo/agents": "workspace:*",
     "@dojofoo/avatar": "workspace:*",
-    "@dojofoo/components": "workspace:*",
     "@dojofoo/course-sdk": "workspace:*",
     "@dojofoo/config": "workspace:*",
     "@dojofoo/harness": "workspace:*",

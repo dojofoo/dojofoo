@@ -1,9 +1,8 @@
-# @dojofoo/components
+# Native MDX courses
 
-Internal prototype for the native MDX course format. The working example is
-`courses/how-to-use-dojofoo`; the isolated editor example is
-`packages/ui/test/fixtures/mdx-kata`. General author tooling and Kyoshi support
-remain a later step, after this prototype passes acceptance.
+See the [documentation course](https://github.com/dojofoo/dojofoo/tree/main/courses/how-to-use-dojofoo)
+and [editor example](https://github.com/dojofoo/dojofoo/tree/main/packages/ui/test/fixtures/mdx-kata)
+for complete examples.
 
 ## Files and ownership
 
@@ -111,7 +110,7 @@ text. Plain Markdown intros still work.
 
 ```mdx
 <Course.Overview>
-  <Course.Header src="assets/lake.webp" alt="Reeds along the edge of a lake" />
+  <Course.Header src="assets/lake.webp" alt="Reeds along the edge of a lake" ratio="2:1" />
 
   <Course.Features>
     <Course.Feature title="Listen">Hear the call in isolation.</Course.Feature>
@@ -142,7 +141,9 @@ text. Plain Markdown intros still work.
 
 Each block is optional. The feature list uses three columns when the material
 pane is wide enough. The curriculum reads the current section's children or
-challenges. For a video header, replace the image header with this block.
+challenges. Set `ratio` on `Course.Header` to two positive numbers separated
+by a colon. For example, `5:2.5` and `2:1` give the same frame. The default is
+5:2 for images and 16:9 for videos. For a video header, use this block.
 
 ```mdx
 <Course.Header>
@@ -235,6 +236,4 @@ never evaluates course imports or arbitrary JavaScript. The host retains its
 existing mentor, layout, controls, and design system.
 
 Legacy JSON lessons and the earlier LESSON.mdx slide subset remain readable.
-New courses should use the index.mdx structure above. See
-[the delivery contract](../../.prd/0312-course-mdx-actions.md) for acceptance
-criteria and remaining work.
+New courses should use the index.mdx structure above.

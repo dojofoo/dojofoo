@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Icon } from "@dojofoo/uix/components/app-shell";
 import { LessonResourceLink } from "@dojofoo/uix/components/lesson-brief";
 import { VideoStage } from "@dojofoo/uix/containers/video-stage";
 import { ArrowDown01Icon, Link01Icon, PlusSignIcon } from "@dojofoo/uix/icons";
-import type { CourseSection } from "./course-contract";
+import type { CourseSection } from "@dojofoo/course-sdk";
 
 type Block = { children: ReactNode };
 type Titled = Block & { title: string };
@@ -22,8 +22,9 @@ function Footer({ children }: Block) {
   return <footer className="flex shrink-0 justify-end border-t border-(--fluid-hairline) px-6 py-3">{children}</footer>;
 }
 
-function Header({ children }: Block) {
-  return <div className="overflow-hidden rounded-2xl @min-[32rem]:rounded-3xl [&_img]:aspect-[5/2] [&_img]:object-cover">{children}</div>;
+function Header({ children, ratio }: Block & { ratio?: string }) {
+  const style = ratio ? { "--course-header-ratio": ratio.replace(":", " / ") } as CSSProperties : undefined;
+  return <div style={style} className="overflow-hidden rounded-2xl @min-[32rem]:rounded-3xl [&_img]:aspect-[var(--course-header-ratio,5/2)] [&_img]:object-cover">{children}</div>;
 }
 
 function Image({ src, alt, caption }: { src: string; alt: string; caption?: string }) {
@@ -34,7 +35,7 @@ function Image({ src, alt, caption }: { src: string; alt: string; caption?: stri
 }
 
 function Video({ src, title }: { src: string; title: string }) {
-  return <div className="aspect-video w-full overflow-hidden rounded-2xl bg-(--surface-1)">
+  return <div className="aspect-[var(--course-header-ratio,16/9)] w-full overflow-hidden rounded-2xl bg-(--surface-1)">
     <VideoStage src={src} title={title} ambient={false} />
   </div>;
 }

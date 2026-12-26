@@ -7,36 +7,18 @@ description: Install Dojo.foo Courses in Pi Roam and connect it to your local Do
 Roam manages sign-in and model selection. The [standalone Dojo server](/docs/installation)
 manages courses, drafts and progress.
 
-## Requirements
-
-Use a running Pi Roam server that you own, Node.js 26.15.1 or newer and a compatible
-Dojo CLI on the same machine. The plugin needs the course host API introduced in
-the 0.8.0 release line. Dojo 0.7.0 cannot serve the plugin.
-
-<Callout type="info">
-  The npm commands below require both packages to be published. If either version
-  is unavailable, use the [local checkout instructions](https://github.com/dojofoo/dojofoo/tree/main/apps/pi-roam-plugin#install-from-a-local-checkout)
-  for both the CLI and the plugin.
-</Callout>
-
-## Start Dojo
-
-If a compatible Dojo server is already running, skip this step. Otherwise run the
-following in the folder where you want to keep your courses.
-
-```sh
-npx dojofoo@latest ui --no-portless --port 4567 --background --no-open
-```
-
 ## Install the plugin
 
-Run these commands on the Roam machine. Review the installation prompt and
-check that `dojo.foo` is enabled.
+Run this on the machine where you own the Pi Roam server, with Node.js 26.15.1
+or newer. Review the installation prompt and check that `dojo.foo` is enabled.
 
 ```sh
 pi-roam plugin install npm:@dojofoo/roam-plugin
 pi-roam plugin list
 ```
+
+The plugin installs Dojo and starts it when you open **Courses**. If a compatible
+Dojo server is already running, the plugin reuses it.
 
 ## Open a lesson
 
@@ -60,13 +42,21 @@ on this installation. Save your edits first.
 
 ## Troubleshooting
 
-If Roam asks you to start Dojo, check the server from the same machine.
+If Roam reports `npm isn't available to this Pi`, run these commands in a folder
+you can keep. This installs the plugin and its dependencies with your local npm.
+
+```sh
+tar -xzf "$(npm pack @dojofoo/roam-plugin --silent)"
+(cd package && npm install --omit=dev --legacy-peer-deps --ignore-scripts)
+pi-roam plugin install "$PWD/package"
+```
+
+If Courses cannot connect, check the server on the same machine.
 
 ```sh
 curl http://127.0.0.1:4567/api/health
 ```
 
-Look for `"courseHost":1`. If it's missing, stop the old server and start a compatible
-version. Roam reads the address from `~/.dojofoo/ui.lock` or the directory set by
+Look for `"courseHost":1`. If an older server lacks this field, stop it and reopen **Courses**. Roam reads the address from `~/.dojofoo/ui.lock` or the directory set by
 `DOJOFOO_HOME`. Changing Roam's Home location does not change this address.
 After switching ports, restart Roam and reload the page.

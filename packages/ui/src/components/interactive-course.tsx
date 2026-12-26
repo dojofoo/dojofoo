@@ -30,7 +30,7 @@ import type { InteractiveSnapshot } from "@/server/interactive/service";
 import { emitLessonEvent } from "@/lib/lesson-events";
 import { useQueryClient } from "@tanstack/react-query";
 import { interactiveQuery } from "@/lib/learn-queries";
-import { ChapterProvider, Slides } from "@dojofoo/components";
+import { ChapterProvider, Slides } from "./slide-lesson";
 import { SlideCourseReview } from "./slide-course-review";
 import { MdxCourseMaterial } from "./mdx-course-material";
 import { MdxCourseReview } from "./mdx-course-review";

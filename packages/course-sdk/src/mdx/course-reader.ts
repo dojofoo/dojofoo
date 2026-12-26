@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { basename, dirname, relative, resolve, sep } from "node:path";
 import { createProcessor } from "@mdx-js/mdx";
 import { parse } from "yaml";
-import { courseActions, courseComponents, courseEvents, type CourseComponent, type CourseNode, type CourseSection, type CourseValue, type MdxCourse } from "./course-contract";
+import { courseActions, componentDefinition, courseEvents, type CourseComponent, type CourseNode, type CourseSection, type CourseValue, type MdxCourse } from "../schema.js";
 
 type Syntax = {
   type: string; name?: string | null; value?: string; children?: Syntax[];
@@ -50,7 +50,7 @@ export function readMdxCourse(directory: string): MdxCourse {
       throw new Error(`${local(path)}:${(node?.position?.start.line ?? 1) + lineOffset}: ${message}`);
     }
     function component(name: string, props: Record<string, CourseValue>, children: CourseNode[], parent: string): CourseComponent {
-      const def = Object.hasOwn(courseComponents, name) ? courseComponents[name] : undefined;
+      const def = componentDefinition(name);
       // Course-local windows are data here. Only the isolated browser frame loads the module.
       if (!def && parent === "lesson" && /^[A-Z][A-Za-z0-9]*View$/u.test(name)) {
         const path = resolve(root, "views", name + ".js");
@@ -82,8 +82,14 @@ export function readMdxCourse(directory: string): MdxCourse {
         }
         if (["Course.Features", "Course.FAQ", "Course.Overview"].includes(name) &&
             (!children.length || children.some(child => child.kind !== "component"))) fail(`${name} requires component children.`);
+        if (name === "Course.Header" && "ratio" in props) {
+          const parts = required("ratio").split(":");
+          if (parts.length !== 2 || parts.some(part => !/^\d+(?:\.\d+)?$/u.test(part) || !Number.isFinite(Number(part)) || Number(part) <= 0)) {
+            fail('Course.Header ratio requires positive width and height, e.g. ratio="2:1".');
+          }
+        }
         if (name === "Course.Header" && children.length) {
-          if (Object.keys(props).length || children.length !== 1 || children[0]?.kind !== "component") {
+          if ("src" in props || "alt" in props || children.length !== 1 || children[0]?.kind !== "component") {
             fail("Course.Header needs one image or video.");
           }
         } else if (["Course.Header", "Course.Image", "Course.Video"].includes(name)) {
@@ -381,12 +387,12 @@ export function readMdxCourse(directory: string): MdxCourse {
       }
     }
     visit(content);
-    const windows = components.filter(node => courseComponents[node.name]?.activity || views.has(node.name));
+    const windows = components.filter(node => componentDefinition(node.name)?.activity || views.has(node.name));
     if (kind === "lesson" && windows.length !== 1) fail("A lesson requires one activity window.");
     if (windows[0]) {
       const view = views.get(windows[0].name);
       if (view) entry.view = view;
-      entry.activity = view ? "View" : courseComponents[windows[0].name]!.activity;
+      entry.activity = view ? "View" : componentDefinition(windows[0].name)!.activity;
     }
     if (!entry.view && components.some(item => item.name === "Description" && item.props.when)) {
       fail("Conditional descriptions require a course view.");

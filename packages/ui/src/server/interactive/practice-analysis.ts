@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
-import type { MdxCourse } from "@dojofoo/components/server";
+import type { MdxCourse } from "@dojofoo/course-sdk";
 import { z } from "zod";
 
 type Hook = NonNullable<NonNullable<MdxCourse["practice"]>["analysis"]>;

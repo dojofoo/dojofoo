@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useCourses } from "@/components/course-host";
-import type { MdxCourse } from "@dojofoo/components/server";
+import type { MdxCourse } from "@dojofoo/course-sdk";
 import { courseAssetUrl } from "@/lib/course-asset-url";
 
 export function CourseCredit({ credit, workspace, course, compact, figure, figureOnly }: {

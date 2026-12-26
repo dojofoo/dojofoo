@@ -1,7 +1,8 @@
 import { createCourseClient } from "../dist/client.ts";
 import kyoshi from "../dist/kyoshi.ts";
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+import { pluginFile } from "@earendil-works/chord/plugins";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -39,19 +40,14 @@ async function startLocal(origin: string) {
   }
   // No executable, path, source or command line comes from the page.
   mkdirSync(home, { recursive: true, mode: 0o700 });
-  const runtime = join(home, "runtime", "node_modules", "dojofoo", "dist", "index.js");
-  const bin = join(homedir(), ".local", "bin", "dojofoo");
-  const entry = process.env.DOJO_CLI || (existsSync(runtime) ? runtime : undefined);
-  const command = entry ? [process.execPath, entry] : [existsSync(bin) ? bin : "dojofoo"];
+  const entry = process.env.DOJO_CLI || pluginFile("node_modules/dojofoo/dist/index.js");
   try {
-    await promisify(execFile)(command[0]!, [...command.slice(1), "ui", "--no-open", "--background", "--no-portless", "--port", new URL(origin).port], {
+    await promisify(execFile)(process.execPath, [entry, "ui", "--no-open", "--background", "--no-portless", "--port", new URL(origin).port], {
       cwd: home, env: { ...process.env, HOST: "127.0.0.1" }, timeout: 10000,
     });
-  } catch (error) {
+  } catch {
     if (await connected(origin)) return origin;
-    throw invalid("args", (error as NodeJS.ErrnoException).code === "ENOENT"
-      ? "Install dojofoo on the Roam machine or set DOJO_CLI to its JavaScript entry."
-      : "Dojo failed to start. Check the CLI and port " + new URL(origin).port + ".");
+    throw invalid("args", "Dojo failed to start. Check the plugin installation and port " + new URL(origin).port + ".");
   }
   for (let attempt = 0; attempt < 30; attempt++) {
     await delay(200);

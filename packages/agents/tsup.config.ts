@@ -11,5 +11,6 @@ export default defineConfig({
   format: ["esm"],
   target: "node24",
   splitting: true,
+  noExternal: ["@dojofoo/course-sdk"],
   clean: ["!prepared", "!prepared/**"],
 });

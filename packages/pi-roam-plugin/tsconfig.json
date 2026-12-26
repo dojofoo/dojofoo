@@ -3,6 +3,7 @@
   "compilerOptions": {
     "module": "ESNext",
     "paths": {
+      "@earendil-works/chord/plugins": ["../../node_modules/.pnpm/node_modules/@earendil-works/chord/dist/node/plugins/index.d.ts"],
       "@earendil-works/elanor-react": ["../../node_modules/.pnpm/node_modules/@earendil-works/elanor-react/dist/index.d.ts"],
       "@earendil-works/elanor-markdown/react": ["../../node_modules/.pnpm/node_modules/@earendil-works/elanor-markdown/dist/react/index.d.ts"]
     },

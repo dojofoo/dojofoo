@@ -17,6 +17,7 @@ export function useLibrary() {
   const probe = useAction(access);
   const launch = useAction(access);
   const [connection, setConnection] = useState<Connection>({ kind: "opening" });
+  const opening = connection.kind === "opening";
   const ready = connection.kind === "ready";
   const origin = connection.kind === "opening" ? undefined : connection.origin;
   const issue = !local ? "Open Pi Roam on 127.0.0.1 on the Dojo machine." :
@@ -27,8 +28,8 @@ export function useLibrary() {
     if (!local || !access || ready || launch.pending) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
-    const poll = async () => {
-      const result = await probe.overlap(ctx => access.open({ start: false }, ctx));
+    const poll = async (start = false) => {
+      const result = await probe.overlap(ctx => access.open({ start }, ctx));
       if (!active) return;
       if (result.kind === "done" && result.value) setConnection({ kind: "ready", origin: result.value });
       else {
@@ -36,9 +37,9 @@ export function useLibrary() {
         timer = setTimeout(poll, 2500);
       }
     };
-    void poll();
+    void poll(opening);
     return () => { active = false; clearTimeout(timer); };
-  }, [local, access, ready, launch.pending, probe.overlap]);
+  }, [local, access, opening, ready, launch.pending, probe.overlap]);
 
   async function start() {
     if (!local || !access) return;

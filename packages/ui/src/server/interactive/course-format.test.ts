@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { afterEach, expect, it } from "vitest";
-import { readMdxCourse } from "@dojofoo/components/server";
+import { readMdxCourse } from "@dojofoo/course-sdk/testing";
 
 const roots: string[] = [];
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })));
@@ -22,6 +22,21 @@ function fixture() {
   put(`${lesson}/slides/02-summary.mdx`, `---\nid: summary\n---\n# Summary\n\n<Outlet.Navigation prev={<Button.Prev />} next={<><Button.Finish /></>} />\n\n<Hook id="allow-finish" action="agent.allow.lesson.finish" />`);
   return { root, put, lesson };
 }
+
+it("accepts positive course header ratios and rejects malformed dimensions", () => {
+  const { root, put } = fixture();
+  put("demo.webm", "course media");
+  const header = (ratio: string) => {
+    put("index.mdx", `---\nid: tour\ntitle: Tour\nintro: true\n---\n<Course.Overview>
+  <Course.Header ratio="${ratio}">
+    <Course.Video src="demo.webm" title="Demo" />
+  </Course.Header>
+</Course.Overview>`);
+    return readMdxCourse(root);
+  };
+  expect(header("5:2.5").document).toMatchObject([{ children: [{ props: { ratio: "5:2.5" } }] }]);
+  for (const invalid of ["2:0", "-1:2", "1:2:3", "5px:2"]) expect(() => header(invalid)).toThrow("ratio");
+});
 
 it("reads opt-in introductions and their custom menu labels", () => {
   const { root, put } = fixture();

@@ -1,3 +1,4 @@
+import { courseComponents, courseEvents, courseActions } from "@dojofoo/course-sdk/schema";
 import { defineInstructions } from "@dojofoo/harness/instructions";
 import { readPrompt } from "../prompts.ts";
 
@@ -20,7 +21,14 @@ export function kyoshiInstructions(harness = read("NATIVE-HARNESS.md")) {
       // Templates are shown verbatim under their file name, ready to fill.
       return file.endsWith(".tmpl") ? `### ${file}\n\n\`\`\`md\n${source}\n\`\`\`` : withoutFrontmatter(source);
     }));
-  return [read("KYOSHI.md"), ...skills, harness].join("\n\n");
+  const catalogue = Object.values(courseComponents).map(({ parents, props, example }) =>
+    `${example} in ${parents.join("|")}${props.length ? " (props: " + props.join(", ") + ")" : ""}`);
+  return [read("KYOSHI.md"), ...skills, [
+    "## Native index.mdx reference",
+    ...catalogue,
+    "Events: " + courseEvents.join(", "),
+    "Actions: " + courseActions.join(", "),
+  ].join("\n"), harness].join("\n\n");
 }
 
 export default defineInstructions({ content: `${kyoshiInstructions()}\n` });

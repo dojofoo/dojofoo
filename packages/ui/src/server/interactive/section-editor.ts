@@ -5,7 +5,7 @@ import { dirname, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { dojoDir } from "@dojofoo/config";
 import { withPathLock, writeFileAtomic } from "@dojofoo/harness/persona";
-import type { CourseComponent, CourseNode } from "@dojofoo/components/server";
+import type { CourseComponent, CourseNode } from "@dojofoo/course-sdk";
 import type { TestReport } from "../lesson/service";
 import { sectionRun } from "./section-service";
 
