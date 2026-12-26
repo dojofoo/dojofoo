@@ -4,6 +4,14 @@ import { Dropdown, Icon, useDismissSidebar } from "./app-shell";
 import { FileTree, type FileNode } from "./creance/file-tree/FileTree";
 import { MoreHorizontalIcon } from "../lib/icons";
 
+// Material Design Icons / Pictogrammers (Apache-2.0), supplied by the user.
+export function ChaptersIcon({ className, capOnly = false }: { className?: string; capOnly?: boolean }) {
+  return <svg viewBox={capOnly ? "12.5 12.5 12 12" : "0 0 24 24"} aria-hidden="true" width="1em" height="1em" fill="currentColor" className={className}>
+    {!capOnly && <path d="M8.82 17L13 19.28V22H6c-1.11 0-2-.89-2-2V4a2 2 0 0 1 2-2h1v7l2.5-1.5L12 9V2h6a2 2 0 0 1 2 2v8.54l-1.5-.82z" />}
+    <path d="M24 17l-5.5-3l-5.5 3l5.5 3zm-9 2.09v2L18.5 23l3.5-1.91v-2L18.5 21z" />
+  </svg>;
+}
+
 export type AuthoringSidebarFile = { path: string; label: string; courseFile?: boolean };
 export type AuthoringSidebarChapter = { id: string; title: string; path: string; files?: AuthoringSidebarFile[];
   lessons: { id: string; title: string; files: AuthoringSidebarFile[]; status?: ReactNode }[] };
@@ -52,8 +60,7 @@ export function CourseAuthoringSidebar({ courseFiles, chapters, selectedFile, sh
   };
   const nodes: FileNode[] = [...fileNodes(courseFiles), {
     id: "chapters", name: "Chapters",
-    // Material Design Icons / Pictogrammers (Apache-2.0), supplied by the user.
-    icon: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" className="size-4 shrink-0 text-(--brand)"><path fill="currentColor" d="M8.82 17L13 19.28V22H6c-1.11 0-2-.89-2-2V4a2 2 0 0 1 2-2h1v7l2.5-1.5L12 9V2h6a2 2 0 0 1 2 2v8.54l-1.5-.82zM24 17l-5.5-3l-5.5 3l5.5 3zm-9 2.09v2L18.5 23l3.5-1.91v-2L18.5 21z" /></svg>,
+    icon: <ChaptersIcon className="size-4 shrink-0 text-(--brand)" />,
     children: chapters.map((chapter, index) => ({ id: `chapter:${chapter.id}`, name: chapter.title, marker: String(index + 1).padStart(2, "0"), children: [
       ...fileNodes(chapter.files ?? [], chapter.path),
       ...chapter.lessons.map((lesson, index) => ({ id: `lesson:${lesson.id}`, name: lesson.title, marker: String(index + 1).padStart(2, "0"), adornment: lesson.status,

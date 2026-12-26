@@ -3,9 +3,9 @@ import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import test from "node:test";
-import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as ctx, Workspace } from "@earendil-works/pi-roam/v1";
 import { owner, testServer } from "@earendil-works/pi-roam/v1/testing";
-import { Library } from "../own.ts";
+import { CourseLink, Library } from "../own.ts";
 
 // The package test supplies an isolated running Dojo with both bundled courses installed.
 test("Roam and standalone Dojo resume each other's lesson", { timeout: 30_000 }, async t => {
@@ -62,6 +62,15 @@ test("Roam and standalone Dojo resume each other's lesson", { timeout: 30_000 },
     const returning = await server.client(person, ctx);
     try {
       const library = await returning.get(Library, {}, ctx);
+      assert.equal(await library.open({ start: false }, ctx), base);
+      const link = await returning.get(CourseLink, { session }, ctx);
+      assert.equal(await link.path({}, ctx), "/learn/" + run);
+      const info = async workspace => (await returning.get(Workspace, { workspace }, ctx)).info.value;
+      const chat = await info(session);
+      assert.ok(chat.private);
+      const course = await info(chat.parent);
+      const courses = await info(course.parent);
+      assert.equal(courses.name, "Courses");
       const resumed = await library.request({ method: "GET", path, body: "" }, ctx);
       assert.equal(JSON.parse(resumed.body).lessonId, lessonId);
       for (const [method, path] of [

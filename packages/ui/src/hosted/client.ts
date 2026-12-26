@@ -42,6 +42,29 @@ export function mentorKind(key: string) {
   return key.startsWith("draft:") ? "author" : key.includes("?") ? "kata" : "lesson";
 }
 
+type Chapter = { id: string; title: string };
+type Outline = {
+  course?: { chapters?: Chapter[] };
+  lessons: { name: string; title: string; chapter?: Chapter }[];
+};
+
+// Coding orders places by name and sessions by activity. Number only real course levels.
+function lessonFolders(outline: Outline, id: string) {
+  const chapters = outline.course?.chapters ?? [];
+  const lesson = outline.lessons.find(item => item.name === id);
+  if (!lesson) return [];
+  const chapter = lesson.chapter?.id ?? "default";
+  const index = chapters.findIndex(item => item.id === chapter);
+  const rows = outline.lessons.filter(item => (item.chapter?.id ?? "default") === chapter);
+  const label = (level: string, index: number, title: string) =>
+    (level + String(index + 1).padStart(2, "0") + " · " + title).slice(0, 80);
+  const path = [];
+  if (index >= 0 && (chapter !== "default" || chapters.length > 1))
+    path.push(label("C", index, chapters[index]!.title));
+  path.push(label("L", rows.indexOf(lesson), lesson.title));
+  return path;
+}
+
 export function createCourseClient({ origin, current, invalid, kyoshi }: Options) {
   async function read(path: string, token?: string) {
     if (!current()) throw invalid("Dojo is offline.");
@@ -81,13 +104,21 @@ export function createCourseClient({ origin, current, invalid, kyoshi }: Options
         (lesson && (authoring || !/^[\w-][\w.-]*$/.test(lesson)))) throw invalid("Invalid course run.");
     // Preserve existing session keys. Only katas have per-lesson history.
     const key = lesson ? run + "?" + encodeURIComponent(lesson) : run;
-    async function title() {
-      if (authoring) return "Kyoshi · " + (await draft(run.slice(6))).name;
+    async function details() {
+      if (authoring) return { name: "Kyoshi · " + (await draft(run.slice(6))).name, path: ["Dojo Drafts"] };
       const course = await read("learning-sessions/" + run);
       if (course.runId !== run || (course.mode === "interactive" && lesson)) throw invalid("This run is no longer active.");
-      return ["Sensei", course.title, lesson].filter(Boolean).join(" · ");
+      const path = ["Courses", course.title.slice(0, 80)];
+      if (lesson) {
+        const url = "/api/workspaces/" + encodeURIComponent(course.workspaceId) + "/courses/" + encodeURIComponent(course.id) + "/lessons/" + lesson;
+        const reply = await request({ method: "GET", path: url, body: "" });
+        if (reply.status === 200) path.push(...lessonFolders(JSON.parse(reply.body), lesson));
+      }
+      const { color, hue } = course.appearance ?? {};
+      const art = { course: course.id, ...(color ? { color } : {}), ...(hue !== undefined ? { hue } : {}) };
+      return { name: "Sensei · " + path.at(-1), path, art };
     }
-    return { key, title };
+    return { key, details };
   }
 
   async function draftMaterial(id: string, file?: string) {

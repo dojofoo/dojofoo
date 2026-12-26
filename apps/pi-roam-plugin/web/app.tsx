@@ -1,7 +1,13 @@
-import { type AppProps, homePath, useMessageText, useLinkHref, useSheet } from "@earendil-works/pi-roam/v1/web";
+import { sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
+import { ButtonLink } from "@earendil-works/elanor-react";
+import { CourseLink } from "../own.ts";
+import { type AppProps, useAction, useHeld, usePageView, redirect, homePath, useMessageText, useLinkHref, useSheet } from "@earendil-works/pi-roam/v1/web";
 import { useChrome } from "@earendil-works/pi-roam/v1/web/chrome";
-import { useState } from "react";
-import { HomeBrand, CourseWindow } from "./navigation.tsx";
+import { useState, useEffect } from "react";
+import { HomeBrand, CourseWindow, OpenInDojo } from "./navigation.tsx";
 import { courseRoute } from "./route.ts";
 import { useAppearance, useAccount } from "./settings.tsx";
 import { Mentor, ActiveMentor, type ActiveChat } from "./chat.tsx";
@@ -11,7 +17,44 @@ import { CoursesApp } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { useLibrary } from "./library.ts";
 
-export function Courses({ route }: AppProps<string>) {
+export function Courses(props: AppProps<string>) {
+  return props.focus?.kind === "workspace" ? <LinkedCourse session={props.focus.workspace} /> : <LibraryApp {...props} />;
+}
+
+export function CourseToolbar() {
+  const page = usePageView();
+  if (page.kind !== "app" || page.app.id !== CodingApp || page.target?.kind !== "workspace" ||
+    page.path.at(-1)?.kind !== SessionWorkspace.name) return null;
+  return <LinkedCourse key={page.target.workspace} session={page.target.workspace} toolbar />;
+}
+
+function LinkedCourse({ session, toolbar = false }: { session: WorkspaceId; toolbar?: boolean }) {
+  const hold = useHeld(CourseLink, { session: sessionOf(session) }, []);
+  const access = hold.kind === "ready" ? hold.held.plain : undefined;
+  const { overlap, error } = useAction(access);
+  const href = useLinkHref();
+  const [link, setLink] = useState<string>();
+  useEffect(() => {
+    if (!access) return;
+    let active = true;
+    void overlap(ctx => access.path({}, ctx)).then(result => {
+      if (!active || result.kind !== "done") return;
+      if (!result.value) return setLink("");
+      const path = homePath(courseRoute.format(result.value), CoursesApp);
+      if (toolbar) setLink(path);
+      else redirect(path);
+    });
+    return () => { active = false; };
+  }, [access, toolbar, overlap]);
+  if (toolbar) return link ? <TitleBarItem>
+    <ButtonLink hierarchy="tertiary" density="compact" href={href(link)} aria-label="Open in Dojo.foo">
+      <OpenInDojo />
+    </ButtonLink>
+  </TitleBarItem> : null;
+  return error ?? (hold.kind === "failed" ? hold.error : hold.kind === "unavailable" || link === "" ? "Course unavailable." : "Opening course…");
+}
+
+function LibraryApp({ route }: AppProps<string>) {
   const text = useMessageText();
   const href = useLinkHref();
   useChrome(false);

@@ -27,6 +27,8 @@ export function codeColors(theme: Record<string, unknown>) {
 }
 
 export { AgentChatWorkspace } from "@dojofoo/uix/containers/learning-workspace";
+export { courseColor } from "@dojofoo/uix/components/course-card";
+export { ChaptersIcon } from "@dojofoo/uix/components/course-authoring-sidebar";
 export { Icon } from "@dojofoo/uix/components/app-shell";
 export { AiBrain01Icon, BackIcon, BubbleChatIcon, File02Icon, PictureInPictureOnIcon } from "@dojofoo/uix/icons";
 export { ComposerSpinner } from "@dojofoo/uix/components/composer";

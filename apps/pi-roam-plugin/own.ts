@@ -28,6 +28,11 @@ export const Library = dojoPlugin.remote("library", {
     open: method(obj({ start: bool() }), str()), mentor: method(obj({ run: str(), lesson: str({ max: 512 }) }), SessionId) },
 });
 
+export const CourseLink = dojoPlugin.remote("course-link", {
+  version: 1, params: { session: SessionId }, hostAddress: () => Server(),
+  admission: obj({}), methods: { path: method(obj({}), str()) },
+});
+
 const mentor = oneOf("lesson", "kata", "author");
 export const Material = dojoPlugin.remote("material", {
   version: 5, params: {}, hostAddress: () => Server(),

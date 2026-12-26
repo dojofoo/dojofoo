@@ -13,18 +13,24 @@ import { CodeBlock, AgentChatWorkspace, BackIcon, BubbleChatIcon, File02Icon, Pi
 import { Inventory } from "../own.ts";
 
 export function ToolsApp({ current, back }: { current?: ActiveChat; back: () => void }) {
-  const root = useWorkspace(PI_WORKSPACE, ["children"]);
+  const active = useWorkspace(current?.session, ["info", "activity"]);
+  const root = useWorkspace(current ? undefined : PI_WORKSPACE, ["children"]);
+  if (current && active.kind === "ready") {
+    const { info, activity } = active.held.data;
+    if (info.present && info.private && info.kind === SessionWorkspace.name)
+      return <Workspace course authoring={!!current.authoring} back={back} key={current.session} session={current.session} updated={activity.touchedAt} />;
+  }
   const sessions = root.kind === "ready" ? root.held.data.children.rows.filter(row =>
-    row.kind === SessionWorkspace.name && (current ? row.workspace === current.session : row.name === "Dojo Tools") &&
+    row.kind === SessionWorkspace.name && row.name === "Dojo Tools" &&
     row.presence.kind === "present" && row.presence.access.private) : [];
 
-  if (root.kind === "loading") return "Loading Courses…";
+  if ((current ? active : root).kind === "loading") return "Loading Courses…";
   if (root.kind === "failed") return root.error;
   const row = sessions[0];
   if (sessions.length !== 1 || row?.presence.kind !== "present") return <div className="ui-as grid h-full place-content-center gap-4 bg-(--page) text-(--ink)">
     {current ? "Chat session unavailable." : "Open a lesson and choose Inspect Sensei in search to view its chat tools."}
     <Button onClick={back}>Back to courses</Button></div>;
-  return <Workspace course={!!current} authoring={!!current?.authoring} back={back} key={row.workspace} session={sessionOf(row.workspace)} updated={row.presence.touchedAt} />;
+  return <Workspace course={false} authoring={false} back={back} key={row.workspace} session={sessionOf(row.workspace)} updated={row.presence.touchedAt} />;
 }
 
 const tabs = ["Chatbot", "Context", "Plugin window"].map(path => ({ path, label: path }));

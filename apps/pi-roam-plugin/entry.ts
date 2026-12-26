@@ -1,2 +1,2 @@
 export * from "./uix";
-export { HostedCourses } from "@dojofoo/ui/hosted";
+export { HostedCourses, courseArt } from "@dojofoo/ui/hosted";

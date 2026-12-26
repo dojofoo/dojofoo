@@ -235,6 +235,15 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
   await standalone.goto(url + "/learn/" + course.runId);
   await standalone.getByText(/wpm · 100%/).first().waitFor();
   await standalone.close();
+  await page.goto(origin + "/?app=pi.coding.app");
+  for (const folder of ["Courses", "Touch typing"]) {
+    await page.getByRole("button", { name: "Show what is in " + folder, exact: true }).click();
+  }
+  await page.getByRole("button", { name: "Actions for Sensei · Touch typing" }).click();
+  await page.getByText("Open in Dojo.foo", { exact: true }).click();
+  await expect(page).toHaveURL(lessonAddress);
+  await page.getByText("Course context verified.", { exact: true }).filter({ visible: true }).waitFor();
+  await drill.waitFor();
   await checkMounts({ cli, browser, url, env, scratch, port: await port() });
   await page.getByRole("link", { name: "Home" }).click();
   await home.click();
@@ -347,7 +356,7 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
   await page.getByRole("button", { name: "Exit fullscreen" }).click();
 
-  install("double", "test: node {template}\nrunner:\n  adapter: exit-code\nkatas:\n  - name: start\n    template: lessons/start/kata.cjs\n  - name: followup\n    template: lessons/followup/kata.cjs", {
+  install("double", "test: node {template}\nrunner:\n  adapter: exit-code\nchapters:\n  - id: foundations\n    title: Foundations\n    path: lessons/start\n    lessons:\n      - id: start\n        template: lessons/start/kata.cjs\n  - id: advanced\n    title: Advanced\n    path: lessons/followup\n    lessons:\n      - id: followup\n        template: lessons/followup/kata.cjs", {
     "DOJO.md": "Teach the learner.",
     "lessons/followup/README.md": "Another lesson.",
     "lessons/followup/SENSEI.md": "Ask a question.",
@@ -427,6 +436,17 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
   await page.getByText("LATER_FILE_SENTINEL", { exact: false }).first().waitFor();
   await expect(page.getByText("Checked your file.", { exact: true })).toHaveCount(0);
   await screen("next-lesson");
+  await page.goto(origin + "/?app=pi.coding.app");
+  for (const folder of ["Double", "C01 · Foundations", "L01 · Start"]) {
+    await page.getByRole("button", { name: "Show what is in " + folder, exact: true }).click();
+  }
+  await page.getByRole("link", { name: /Sensei · L01 · Start/ }).click();
+  const toolbar = page.getByRole("link", { name: "Open in Dojo.foo" });
+  await toolbar.waitFor();
+  await screen("coding-toolbar");
+  await toolbar.click();
+  await expect(page).toHaveURL(/\/learn\/[a-f0-9-]+\/start\?app=dojo.foo.app$/);
+  await page.getByText("Checked your file.", { exact: true }).first().waitFor();
   // The MDX editor has its own save/check path. Only its OnPass hook finishes this lesson.
   const workshop = join(scratch, "workshop");
   cpSync(resolve(import.meta.dirname, "../../../packages/ui/test/fixtures/mdx-kata"), workshop, { recursive: true });
