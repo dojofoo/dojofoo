@@ -2,7 +2,7 @@ import { useCourses } from "@/components/course-host";
 import { useState } from "react";
 import { EvalsReportPanel } from "@dojofoo/uix/components/evals";
 import { Button } from "@dojofoo/uix/components/button";
-import type { CourseSection } from "@dojofoo/components/server";
+import type { CourseSection } from "@dojofoo/course-sdk";
 import type { InteractiveSnapshot } from "@/server/interactive/service";
 import { TeachingMarkdown } from "./teaching-markdown";
 

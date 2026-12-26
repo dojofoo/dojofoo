@@ -1,4 +1,4 @@
-import type { CourseNode, CourseSection } from "@dojofoo/components/server";
+import type { CourseNode, CourseSection } from "@dojofoo/course-sdk";
 import { compileTeachingDocument } from "../teaching-markdown";
 import { teachingDocumentKey, type TeachingBlock } from "../../lib/teaching-document";
 import type { InteractiveSnapshot } from "./service";

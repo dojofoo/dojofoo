@@ -181,7 +181,7 @@ try {
   if (setup.completed !== false || setup.workspace !== realpathSync(projectRoot) || setup.user.name !== "Anonymous") {
     throw new Error("Dojo CLI did not expose first-run setup for its launch workspace.");
   }
-  execFileSync(process.execPath, ["--test", resolve(cliRoot, "../../apps/pi-roam-plugin/test/smoke.mjs")], {
+  execFileSync(process.execPath, ["--test", resolve(cliRoot, "../pi-roam-plugin/test/smoke.mjs")], {
     env: { ...process.env, DOJOFOO_HOME: resolve(scratch, "ui-home"), DOJO_SMOKE_URL: base },
     stdio: "inherit", timeout: 45_000,
   });

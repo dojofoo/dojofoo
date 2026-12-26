@@ -1,5 +1,5 @@
 import type { KeyedTokensInfo } from "@shikijs/magic-move/types";
-import type { CourseNode } from "@dojofoo/components/server";
+import type { CourseNode } from "@dojofoo/course-sdk";
 
 /** The reader and Sensei see the same introduction before the activity opens. */
 export const introductionMaterial = (document: CourseNode[]) => document.filter(node =>

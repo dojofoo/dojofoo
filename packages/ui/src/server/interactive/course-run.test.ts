@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { afterEach, expect, it } from "vitest";
-import { readMdxCourse } from "@dojofoo/components/server";
+import { readMdxCourse } from "@dojofoo/course-sdk/testing";
 import { CourseRun, practiceToken } from "./course-run";
 
 const roots: string[] = [];

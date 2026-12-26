@@ -4,7 +4,6 @@
 @import "@dojofoo/uix/fonts.css";
 
 @source "../../uix/src/**/*.{ts,tsx}";
-@source "../../components/src/**/*.tsx";
 
 @font-face {
   font-family: "Iosevka";

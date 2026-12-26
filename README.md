@@ -33,7 +33,7 @@ if you want to set up the project's coding agent skills.
 
 See [Quickstart](https://dojo.foo/docs/quickstart) for pnpm, Bun and Yarn,
 [Standalone](https://dojo.foo/docs/installation) for the local app, or
-[Pi Roam](apps/pi-roam-plugin/README.md) to use the same courses in Roam.
+[Pi Roam](packages/pi-roam-plugin/README.md) to use the same courses in Roam.
 
 The agent follows the kata's `SENSEI.mdx` or `SENSEI.md`, runs your tests, and
 reacts to what you wrote. It won't auto-solve the kata. You do the typing.

@@ -106,48 +106,6 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(msw@3.0.8(@types/node@26.6.11)(graphql@16.14.2)(typescript@6.0.3)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
-  apps/pi-roam-plugin:
-    devDependencies:
-      '@base-ui/react':
-        specifier: ^1.9.0
-        version: 1.9.0(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@dojofoo/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
-      '@dojofoo/uix':
-        specifier: workspace:*
-        version: link:../../packages/uix
-      '@earendil-works/pi-roam':
-        specifier: 1.12.0
-        version: 1.12.0(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@smithy/signature-v4@5.7.5)(@testing-library/dom@10.4.2)(google-auth-library@10.9.1)(undici@8.14.0)(zod@4.6.7)
-      '@mingcute/react':
-        specifier: 3.1.0
-        version: 3.1.0(react@19.3.0)
-      '@playwright/test':
-        specifier: ^1.65.1
-        version: 1.65.1
-      '@types/node':
-        specifier: ^26.6.11
-        version: 26.6.11
-      '@types/react':
-        specifier: ^19.3.3
-        version: 19.3.3
-      '@types/react-dom':
-        specifier: ^19.3.0
-        version: 19.3.0(@types/react@19.3.3)
-      react:
-        specifier: 19.3.0
-        version: 19.3.0
-      react-dom:
-        specifier: 19.3.0
-        version: 19.3.0(react@19.3.0)
-      typescript:
-        specifier: 6.0.3
-        version: 6.0.3
-      vite:
-        specifier: ^8.4.0
-        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
-
   apps/web:
     dependencies:
       '@dojofoo/ui':
@@ -374,6 +332,9 @@ importers:
       '@ai-sdk/harness-pi':
         specifier: 1.0.173
         version: 1.0.173(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(ws@8.23.4)(zod@4.6.7)
+      '@dojofoo/course-sdk':
+        specifier: workspace:*
+        version: link:../course-sdk
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -455,31 +416,6 @@ importers:
         version: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(msw@3.0.8(@types/node@26.6.11)(graphql@16.14.2)(typescript@6.0.3)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
     publishDirectory: .package
 
-  packages/components:
-    dependencies:
-      '@dojofoo/uix':
-        specifier: workspace:*
-        version: link:../uix
-      '@mdx-js/mdx':
-        specifier: 3.1.1
-        version: 3.1.1
-      react:
-        specifier: ^19.2.8
-        version: 19.3.1
-      react-dom:
-        specifier: ^19.2.8
-        version: 19.3.1(react@19.3.1)
-      yaml:
-        specifier: ^2.9.1
-        version: 2.9.1
-    devDependencies:
-      '@types/react':
-        specifier: ^19.3.3
-        version: 19.3.3
-      '@types/react-dom':
-        specifier: ^19.3.0
-        version: 19.3.0(@types/react@19.3.3)
-
   packages/config:
     dependencies:
       '@dojofoo/protocol':
@@ -508,7 +444,21 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(msw@3.0.8(@types/node@26.6.11)(graphql@16.14.2)(typescript@6.0.3)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
-  packages/course-sdk: {}
+  packages/course-sdk:
+    dependencies:
+      '@mdx-js/mdx':
+        specifier: 3.1.1
+        version: 3.1.1
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
 
   packages/evals:
     dependencies:
@@ -653,6 +603,52 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.9.0)(@types/node@26.6.11)(msw@3.0.8(@types/node@26.6.11)(graphql@16.14.2)(typescript@6.0.3)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/pi-roam-plugin:
+    dependencies:
+      dojofoo:
+        specifier: workspace:^
+        version: link:../cli
+    devDependencies:
+      '@base-ui/react':
+        specifier: ^1.9.0
+        version: 1.9.0(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@dojofoo/ui':
+        specifier: workspace:*
+        version: link:../ui
+      '@dojofoo/uix':
+        specifier: workspace:*
+        version: link:../uix
+      '@earendil-works/pi-roam':
+        specifier: 1.12.0
+        version: 1.12.0(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@smithy/signature-v4@5.7.5)(@testing-library/dom@10.4.2)(google-auth-library@10.9.1)(undici@8.14.0)(zod@4.6.7)
+      '@mingcute/react':
+        specifier: 3.1.0
+        version: 3.1.0(react@19.3.0)
+      '@playwright/test':
+        specifier: ^1.65.1
+        version: 1.65.1
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vite:
+        specifier: ^8.4.0
+        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+
   packages/protocol:
     devDependencies:
       '@types/node':
@@ -682,9 +678,6 @@ importers:
       '@dojofoo/avatar':
         specifier: workspace:*
         version: link:../avatar
-      '@dojofoo/components':
-        specifier: workspace:*
-        version: link:../components
       '@dojofoo/config':
         specifier: workspace:*
         version: link:../config

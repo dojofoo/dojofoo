@@ -2,7 +2,7 @@ import { useShortcut } from "@dojofoo/uix/lib/shortcuts";
 import { LeaveEditorDialog } from "@/components/leave-editor-dialog";
 import { useCourses, CourseBrand, CourseMentor } from "@/components/course-host";
 import type { CourseAppearance } from "@dojofoo/config";
-import type { MdxCourse } from "@dojofoo/components/server";
+import type { MdxCourse } from "@dojofoo/course-sdk";
 import { CourseCredit } from "@/components/course-credit";
 import type { CoursePosition } from "@/server/control/routes";
 import { AiMagicIcon } from "@dojofoo/uix/icons";

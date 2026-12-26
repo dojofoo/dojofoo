@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
-const targets = ["apps/pi-roam-plugin", "packages/cli", "apps/web"];
+const targets = ["packages/course-sdk", "packages/pi-roam-plugin", "packages/cli", "apps/web"];
 const manifests = ["package.json", ":(glob)apps/*/package.json", ":(glob)packages/*/package.json"];
 
 function note(base, head) {

@@ -12,8 +12,8 @@ const name = "dojo:lesson";
 /** Announce a completion as a window event, so a listener needs no import from the page that finished the lesson.
  *  TODO: no listener yet. Uses this is meant for: a short unlock animation on the next sidebar lesson, a confetti
  *  celebration on `course.completed`, a one-question rating form for the lesson just finished (sent to the course
- *  author with consent), and a Sensei recap turn before the next lesson. A lesson component (`@dojofoo/components`,
- *  for example `<Confetti />` on a last slide) would subscribe with `onLessonEvent` rather than the page calling it. */
+ *  author with consent), and a Sensei recap turn before the next lesson. A lesson component could
+ *  subscribe with `onLessonEvent` to celebrate completion on the last slide. */
 export function emitLessonEvent(event: LessonEvent): void {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent<LessonEvent>(name, { detail: event }));
 }

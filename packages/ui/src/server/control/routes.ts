@@ -27,7 +27,7 @@ import { installStarter, starterCourseIds, uninstallCourse, updateCourse } from 
 import { isLessonTrial, courseInstallations, courseTitle, findInstalledCourse, parseGithubSource, readInstalledSource, type CourseInstallation } from "@dojofoo/config/course-installations";
 
 import { getInteractiveLesson } from "../interactive/service";
-import type { MdxCourse } from "@dojofoo/components/server";
+import type { MdxCourse } from "@dojofoo/course-sdk";
 
 export type CoursePosition = { lessonId: string; lessonTitle: string; lessonIndex: number; totalLessons: number; completedLessons: number; complete: boolean; slide?: number; totalSlides?: number };
 

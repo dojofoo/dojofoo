@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
-import type { CourseNode, CourseSection, MdxCourse } from "@dojofoo/components/server";
+import type { CourseNode, CourseSection, MdxCourse } from "@dojofoo/course-sdk";
 import type { TestReport } from "../lesson/service";
 import { analyzePractice } from "./practice-analysis";
 import { PracticeHistory, type PracticeAttempt, type PracticeBlock, type PracticeProfile, type PracticeWatch } from "./practice-history";

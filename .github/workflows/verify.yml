@@ -41,6 +41,7 @@ jobs:
       # browser suites run nightly for the packages that changed (nightly.yml).
       - run: pnpm build:check
       - run: pnpm check
+      - run: pnpm --filter @dojofoo/course-sdk test:package
       - run: pnpm --filter dojofoo test:smoke
       # Keep the CLI on its minimum Node version. The Roam CLI requires Node 26.15.1.
       - uses: actions/setup-node@v7
@@ -49,7 +50,7 @@ jobs:
       - run: pnpm --filter @dojofoo/roam-plugin check
       - run: pnpm --filter @dojofoo/roam-plugin test
       - name: Verify the packaged plugin in Pi Roam
-        working-directory: apps/pi-roam-plugin
+        working-directory: packages/pi-roam-plugin
         run: |
           tarball=$(pnpm --config.ignore-scripts=true pack --json --pack-destination "$RUNNER_TEMP" | node -p "JSON.parse(require('node:fs').readFileSync(0)).filename")
           tar -xzf "$tarball" -C "$RUNNER_TEMP"

@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { dojoDir, readCourseManifest } from "@dojofoo/config";
-import { readSlideLessons } from "@dojofoo/components/server";
+import { readSlideLessons } from "@dojofoo/course-sdk/testing";
 import { scoreSlideTrial, type SlideTrial, type SlideTrialEvent } from "../../lib/slide-trial";
 import { getInteractiveLesson, type InteractiveSnapshot } from "./service";
 import { courseTelemetryEnabled, exportSlideTrial } from "./telemetry";

@@ -2,8 +2,8 @@ import { readFileSync, readdirSync, realpathSync } from "node:fs";
 import { basename, dirname, relative, resolve, sep } from "node:path";
 import { createProcessor } from "@mdx-js/mdx";
 import { parse } from "yaml";
-export { readMdxCourse } from "./course-reader";
-export type { CourseSection, MdxCourse, CourseNode, CourseComponent } from "./course-contract";
+export { readMdxCourse } from "./mdx/course-reader.js";
+export type { CourseSection, MdxCourse, CourseNode, CourseComponent } from "./schema.js";
 
 export type SlideLesson = {
   id: string; title: string; source: string; requires: string[]; sensei?: string; finishLabel: string;

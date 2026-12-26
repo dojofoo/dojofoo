@@ -31,7 +31,7 @@ The [typing course](../courses/touch-typing) is installed from its own folder. I
 </Description>
 ```
 
-[The reader](../packages/components/src/course-reader.ts) resolves a lesson tag ending in `View` from the course's `views/` directory. MDX remains declarative. The [host](../packages/ui/src/components/course-view.tsx) checks the source digest and runs the module in a sandboxed frame. No typing code is bundled in Dojo.
+[The reader](../packages/course-sdk/src/mdx/course-reader.ts) resolves a lesson tag ending in `View` from the course's `views/` directory. MDX remains declarative. The [host](../packages/ui/src/components/course-view.tsx) checks the source digest and runs the module in a sandboxed frame. No typing code is bundled in Dojo.
 
 ## Stable author imports
 

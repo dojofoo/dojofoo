@@ -14,7 +14,7 @@ whose steps and per-criterion findings can be inspected locally and in Langfuse.
 - `courses/how-to-run-a-dojo` contains four chapters and twelve slides. Content,
   MDX composition and optional Sensei guidance have separate files. There is no
   required agent conversation or quiz.
-- `@dojofoo/components` parses the declarative `LESSON.mdx` subset with the MDX
+- `@dojofoo/course-sdk/testing` parses the declarative `LESSON.mdx` subset with the MDX
   parser and renders native `Slides`. `ChapterProvider` and
   `useChapterCompletion` own finish/retry behavior; the existing progress service
   persists confirmed chapter completion. Legacy JSON courses remain supported.

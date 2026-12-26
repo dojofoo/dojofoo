@@ -1,7 +1,7 @@
 import { useCourseFigure } from "./course-credit";
 import { useState } from "react";
 import { Button } from "@dojofoo/uix/components/button";
-import type { MdxCourse } from "@dojofoo/components/server";
+import type { MdxCourse } from "@dojofoo/course-sdk";
 import type { PracticeMap as Measurements } from "@/server/interactive/course-run";
 
 const label = (name: string) => name.replace(/([a-z])([A-Z])/gu, "$1 $2");

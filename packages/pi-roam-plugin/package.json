@@ -7,7 +7,7 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/dojofoo/dojofoo.git",
-    "directory": "apps/pi-roam-plugin"
+    "directory": "packages/pi-roam-plugin"
   },
   "publishConfig": { "access": "public" },
   "description": "Learn and author courses in Pi Roam with private Sensei and Kyoshi chats and the same progress as standalone Dojo.",
@@ -43,6 +43,9 @@
     "test": "node --test test/surface.mjs",
     "test:host": "node --test test/access.mjs test/host.mjs",
     "prepack": "pnpm run build"
+  },
+  "dependencies": {
+    "dojofoo": "workspace:^"
   },
   "peerDependencies": {
     "@earendil-works/pi-roam": "^1.10.0"

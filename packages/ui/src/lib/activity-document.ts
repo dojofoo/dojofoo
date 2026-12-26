@@ -1,8 +1,12 @@
-import { bootstrap, components } from "@dojofoo/course-sdk/runtime";
+import bootstrap from "./activity-frame.js?raw";
+import { components, hooks } from "@dojofoo/course-sdk/runtime";
 
 const url = (mime: string, text: string) => `data:${mime};charset=utf-8,${encodeURIComponent(text)}`;
 export function activityDocument(css?: string) {
-  const imports = { "@dojofoo/course-sdk/components": url("text/javascript", components) };
+  const imports = {
+    "@dojofoo/course-sdk/components": url("text/javascript", components),
+    "@dojofoo/course-sdk/hooks": url("text/javascript", hooks),
+  };
   const nonce = crypto.randomUUID();
   return `<!doctype html><html><head>
     <meta charset="utf-8">

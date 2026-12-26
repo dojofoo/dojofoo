@@ -45,7 +45,7 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
   writeFileSync(join(dir, "models.json"), JSON.stringify(provider.config));
   const uiPort = await port();
   const url = "http://127.0.0.1:" + uiPort;
-  const cli = process.env.ROAM_TEST_CLI || resolve(import.meta.dirname, "../../../packages/cli/dist/index.js");
+  const cli = process.env.ROAM_TEST_CLI || resolve(import.meta.dirname, "../../cli/dist/index.js");
   const lock = join(env.DOJOFOO_HOME, "ui.lock");
   const ui = spawn(process.execPath, [cli, "ui", "--no-open", "--no-portless", "--port", uiPort],
     { env, cwd: workspace, stdio: "ignore" });
@@ -70,7 +70,7 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
     }
   });
   await expect.poll(async () => fetch(url + "/api/health").then(r => r.ok, () => false), { timeout: 15000 }).toBe(true);
-  Object.assign(env, { DOJO_CLI: cli });
+  delete env.DOJO_CLI;
   const link = roam("start", "--port", "0").match(/http:\/\/127\.0\.0\.1:\d+\/\S*/)?.[0];
   if (!link) throw Error("No local Roam sign-in link");
   const origin = new URL(link).origin;
@@ -316,8 +316,7 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
   } finally { rmSync(lock, { force: true }); }
   const other = await context.newPage();
   await other.goto(page.url());
-  await other.getByRole("button", { name: "Start Dojo" }).waitFor();
-  await page.getByRole("button", { name: "Start Dojo" }).click();
+  // Opening Courses starts the installed CLI. The disconnected tab rejoins it.
   for (const tab of [page, other]) {
     await expect(tab).toHaveURL(origin + "/-/explore?app=dojo.foo.app");
     await tab.getByRole("button", { name: "Details Touch typing" }).waitFor();
@@ -338,7 +337,7 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
     execFileSync(process.execPath, [cli, "add", source], { cwd: workspace, env, stdio: "pipe" });
   };
   install("video", "mode: interactive\ntitle: Video lesson\nlessons: intro.json", {
-    "sample.webm": readFileSync(resolve(import.meta.dirname, "../../../packages/uix/public/fixtures/lesson-video.webm")),
+    "sample.webm": readFileSync(resolve(import.meta.dirname, "../../uix/public/fixtures/lesson-video.webm")),
     "intro.json": JSON.stringify({ id: "intro", title: "Video lesson", steps: [
       { type: "present", id: "watch", title: "Watch", content: '<Video title="Sample" src="sample.webm" />' },
     ] }),
@@ -449,7 +448,7 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
   await page.getByText("Checked your file.", { exact: true }).first().waitFor();
   // The MDX editor has its own save/check path. Only its OnPass hook finishes this lesson.
   const workshop = join(scratch, "workshop");
-  cpSync(resolve(import.meta.dirname, "../../../packages/ui/test/fixtures/mdx-kata"), workshop, { recursive: true });
+  cpSync(resolve(import.meta.dirname, "../../ui/test/fixtures/mdx-kata"), workshop, { recursive: true });
   execFileSync(process.execPath, [cli, "add", workshop], { cwd: workspace, env, stdio: "pipe" });
   await page.goto(origin + "/?app=dojo.foo.app");
   await page.getByRole("link", { name: /^MDX editor example/ }).click();

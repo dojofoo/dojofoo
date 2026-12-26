@@ -12,8 +12,8 @@ import { ScrollArea } from "@dojofoo/uix/components/scroll-area";
 import { Icon } from "@dojofoo/uix/components/app-shell";
 import { RevisitIcon } from "@dojofoo/uix/icons";
 import { CheckboxIndicator } from "@dojofoo/uix/components/checkbox-indicator";
-import { Course } from "@dojofoo/components";
-import type { CourseComponent, CourseNode } from "@dojofoo/components/server";
+import { Course } from "./course-overview";
+import type { CourseComponent, CourseNode } from "@dojofoo/course-sdk";
 import { courseAssetUrl } from "@/lib/course-asset-url";
 import { introductionMaterial } from "@/lib/teaching-document";
 import type { InteractiveSnapshot } from "@/server/interactive/service";
@@ -82,13 +82,13 @@ export function MdxCourseMaterial({ snapshot, workspace, busy, onSelect, onRecor
       if (node.kind === "markdown") return <CourseContent key={index} basePath={sourceBase(source)} workspaceId={workspace} courseId={snapshot.dojo} prepared={snapshot.preparedMarkdown}>{node.value}</CourseContent>;
       if (node.name.startsWith("Course.")) {
         // The reader validates these literal props and media paths before rendering.
-        const { src, alt, caption, href, note, title, summary } = node.props as Record<string, string>;
+        const { src, alt, caption, href, note, title, summary, ratio } = node.props as Record<string, string>;
         const media = src && courseAssetUrl(src, sourceBase(source), workspace, snapshot.dojo, resolveAsset);
         const body = render(node.children, source);
         switch (node.name) {
           case "Course.Overview": return <Course.Overview key={index} label={title ?? section.title} title={title} summary={summary}>{body}</Course.Overview>;
           case "Course.Footer": return null; // Mounted outside the scrolling introduction.
-          case "Course.Header": return <Course.Header key={index}>{media ? <Course.Image src={media} alt={alt} /> : body}</Course.Header>;
+          case "Course.Header": return <Course.Header key={index} ratio={ratio}>{media ? <Course.Image src={media} alt={alt} /> : body}</Course.Header>;
           case "Course.Image": return <Course.Image key={index} src={media} alt={alt} caption={caption} />;
           case "Course.Video": return <Course.Video key={index} src={media} title={title} />;
           case "Course.Features": return <Course.Features key={index}>{body}</Course.Features>;

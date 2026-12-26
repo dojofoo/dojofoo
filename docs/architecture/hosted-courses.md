@@ -2,7 +2,7 @@
 
 Mount `HostedCourses` from `@dojofoo/ui/hosted` inside
 `HostedRoot` from `@dojofoo/uix/hosted`. Import `@dojofoo/ui/hosted.css`. Roam's entry is
-[web/app.tsx](../../apps/pi-roam-plugin/web/app.tsx).
+[web/app.tsx](../../packages/pi-roam-plugin/web/app.tsx).
 
 ## Where changes belong
 
@@ -36,11 +36,28 @@ instructions. [UIX's build adapter](../../packages/uix/hosted-assets.mjs)
 extracts legacy styles and adapts Monaco to the host CSP. Review these
 transforms when upgrading Monaco, Zod or Vite.
 
+## Local Pi Roam installation
+
+Use Node.js 26.15.1 or later. The workspace links the plugin to the CLI source
+package. Build the CLI before opening Courses.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter dojofoo... build
+pnpm --filter @dojofoo/roam-plugin build
+pnpm --filter @dojofoo/roam-plugin check
+pi-roam plugin install "$PWD/packages/pi-roam-plugin"
+```
+
+Roam loads that folder directly. Rebuild and run `pi-roam apply` after edits.
+Opening Courses reuses a compatible server or starts the plugin's CLI. Set
+`DOJO_CLI` before starting Roam to test another JavaScript entry point.
+
 ## Compatibility checks
 
-Roam's [composer](../../apps/pi-roam-plugin/web/composer.tsx) uses native
+Roam's [composer](../../packages/pi-roam-plugin/web/composer.tsx) uses native
 footer slots. Icon placement and saving before Send still depend on Roam's
-markup. The [Home fallback](../../apps/pi-roam-plugin/web/navigation.tsx)
+markup. The [Home fallback](../../packages/pi-roam-plugin/web/navigation.tsx)
 is for the single tile in Roam 1.10. Keep those assumptions in the plugin.
 
 Each mount has separate editor models. Monaco applies syntax colors across
@@ -50,5 +67,12 @@ a bundle. Roam shares them between its settings panel and the course.
 Run `pnpm --filter @dojofoo/roam-plugin test:host` after building the CLI
 and plugin. It exercises Roam and opens two independent libraries in one
 browser page. Check the Editor preview, location picker and kata screenshots
-when updating Roam. See the [plugin README](../../apps/pi-roam-plugin/README.md)
-for the packaged upgrade check.
+when updating Roam.
+
+The host test uses Playwright Chromium, a local test provider and a live course download.
+Set `ROAM_BROWSER=chrome` for installed Chrome, `ROAM_SHOTS` for screenshots or
+`ROAM_PLUGIN` to the unpacked package directory to test a tarball.
+
+For an upgrade test, set `ROAM_UPGRADE_FROM` to an unpacked previous release and run
+`pnpm --filter dojofoo test:smoke`. It opens the old plugin, changes lessons in
+standalone Dojo, then restarts Pi with the new plugin and checks the lesson and chat.

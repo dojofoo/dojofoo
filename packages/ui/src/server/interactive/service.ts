@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { readSlideLessons } from "@dojofoo/components/server";
+import { readSlideLessons } from "@dojofoo/course-sdk/testing";
 import { dirname, relative, resolve } from "node:path";
 import { dojoDir, readCourseManifest, readDojoRc, type DojoManifest, readIntroduction, type CourseIntroduction } from "@dojofoo/config";
 import { touchCourseRun } from "@dojofoo/config/local-state";
-import type { CourseSection, MdxCourse } from "@dojofoo/components/server";
+import type { CourseSection, MdxCourse } from "@dojofoo/course-sdk";
 import type { CourseRunState } from "./course-run";
 import { sectionSnapshot } from "./section-service";
 

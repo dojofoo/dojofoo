@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { dojoDir, readCourseManifest, readDojoRc } from "@dojofoo/config";
 import { observeCourseRun } from "@dojofoo/config/local-state";
-import { readMdxCourse, type CourseSection } from "@dojofoo/components/server";
+import { readMdxCourse, type CourseSection } from "@dojofoo/course-sdk/testing";
 import { CourseRun, preferenceKey } from "./course-run";
 import type { InteractiveSnapshot } from "./service";
 

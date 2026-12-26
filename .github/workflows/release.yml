@@ -58,7 +58,7 @@ jobs:
         run: |
           # Wait for npm to finish scanning each public package. Never republish on timeout.
           cd "$RUNNER_TEMP"
-          jq -r '.[] | select(.name == "dojofoo" or .name == "@dojofoo/roam-plugin") | "\(.name)@\(.version)"' <<< "$PUBLISHED" |
+          jq -r '.[] | select(.name == "dojofoo" or .name == "@dojofoo/course-sdk" or .name == "@dojofoo/roam-plugin") | "\(.name)@\(.version)"' <<< "$PUBLISHED" |
           while read -r package; do
             for attempt in $(seq 1 60); do
               if npm pack "$package" --ignore-scripts --silent; then

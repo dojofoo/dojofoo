@@ -12,7 +12,7 @@ Vercel owns website promotion through its installed GitHub integration.
 3. Merge that release PR. The `Release` workflow builds, verifies the package,
    and runs Changesets publication/tagging. Private packages are versioned and
    tagged (`privatePackages.version` and `privatePackages.tag` are both `true`),
-   while the CLI and `@dojofoo/roam-plugin` are published to npm.
+   while the CLI, `@dojofoo/course-sdk` and `@dojofoo/roam-plugin` publish to npm.
 4. `@dojofoo/web@<version>` must point to the main commit that changed the matching
    version in `apps/web/package.json`. `web-release.yml` verifies this and writes
    the GitHub commit status `dojofoo/web-release-tag` on that exact SHA.
@@ -33,13 +33,19 @@ Dependabot opens security and version PRs. Review and merge them like any
 other change. On each main push, the release job recreates pending patch
 changesets for Dependabot and Renovate commits since the last version bump.
 Turbo identifies affected apps and their dependents from workspace manifests
-and the pnpm lockfile. Only the CLI, Roam plugin and website receive these
-automatic notes. If Turbo cannot attribute a lockfile-only fix, all three
+and the pnpm lockfile. Only the CLI, course SDK, Roam plugin and website receive these
+automatic notes. If Turbo cannot attribute a lockfile-only fix, all four
 receive a patch. Verification stages a preview note in the CI checkout.
 Fixture-only and GitHub Actions updates get an empty preview and no release.
 
 The notes exist only in the release checkout. Changesets consumes them when
 preparing the version PR. Human-authored upgrades still need a changeset.
+
+## Course SDK
+
+Changesets versions `@dojofoo/course-sdk` independently. Its npm trusted publisher
+must authorize this repository’s `release.yml`. Verify the packed SDK from a clean
+directory with `pnpm --filter @dojofoo/course-sdk test:package` before publishing.
 
 ## Pi Roam plugin
 
@@ -51,7 +57,7 @@ first publication permissions before merging the first plugin release PR.
 
 The Verify workflow runs the cross-host smoke test on Node 24, then validates
 the source and packed plugin with the Node version required by Roam. Verify
-the released pair in a clean Roam installation using the [plugin guide](../../apps/pi-roam-plugin/README.md#install-from-npm).
+the released pair in a clean Roam installation using the [plugin guide](../../packages/pi-roam-plugin/README.md).
 
 ## Vercel configuration
 

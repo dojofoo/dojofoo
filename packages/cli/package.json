@@ -29,7 +29,8 @@
   },
   "publishConfig": {
     "access": "public",
-    "directory": ".package"
+    "directory": ".package",
+    "linkDirectory": false
   },
   "files": [
     "dist",
