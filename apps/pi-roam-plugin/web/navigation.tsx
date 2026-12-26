@@ -5,10 +5,10 @@ import { OpenMenu } from "@earendil-works/pi-roam/v1/web/commands";
 import { Theme } from "@earendil-works/pi-roam/v1/web/chrome";
 import { BuildingLogo, HomeParts, type HomeTileProps } from "@earendil-works/pi-roam/v1/web/home";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { CoursesApp } from "../contract.ts";
 import { messages } from "../messages.ts";
-import { SearchTarget, runViewTransition, usePageMode } from "../dist/uix.js";
+import { courseArt, courseColor, ChaptersIcon, SearchTarget, runViewTransition, usePageMode } from "../dist/uix.js";
 import blackLogo from "../dist/dojofoo-black.svg?url";
 import monoLogo from "../dist/dojofoo-mono.svg?url";
 
@@ -34,6 +34,46 @@ export function useRoamMode() {
   const [theme] = usePreference(Theme);
   const systemDark = useSyncExternalStore(watchTheme, () => dark.matches);
   return theme === "system" ? (systemDark ? "dark" : "light") : theme;
+}
+
+export function OpenInDojo() {
+  const light = useRoamMode() === "light";
+  return <span data-dojo-root="" data-ui-font="common">
+    <span className={`inline-flex items-center gap-1 font-sans text-[length:var(--fs-caption)] leading-(--lh-caption) [font-variation-settings:var(--fw-semibold)] ${light ? "text-black" : "text-white"}`}>
+      Open in <img alt="Dojo.foo" width={42} height={20} src={light ? blackLogo : monoLogo} />
+    </span>
+  </span>;
+}
+
+// The top line of the shared wordmark, without the FOO ribbon.
+function DojoIcon() {
+  const logo = useRoamMode() === "light" ? blackLogo : monoLogo;
+  return <svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 2225 2225">
+    <svg y="705" width="2225" height="815" overflow="hidden">
+      <image href={logo} x="-171" width="2567" height="1210.9" />
+    </svg>
+  </svg>;
+}
+
+export function CourseFolderIcon({ name, depth, summary }: {
+  name: string; depth: number; summary?: Record<string, unknown> | null;
+}) {
+  const mask = useId();
+  if (depth === 2) return <DojoIcon />;
+  if (depth > 3) return <ChaptersIcon capOnly />;
+  const initial = Array.from(name.trim())[0]?.toUpperCase();
+  const id = typeof summary?.course === "string" ? summary.course : name.toLowerCase().replaceAll(" ", "-");
+  const color = courseColor(courseArt(id, {
+    color: typeof summary?.color === "string" ? summary.color : undefined,
+    hue: typeof summary?.hue === "number" ? summary.hue : undefined,
+  }));
+  return <svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 20 20">
+    <mask id={mask}>
+      <rect width="20" height="20" fill="white" />
+      <text x="10" y="14.5" fill="black" fontSize="13" fontWeight="800" textAnchor="middle">{initial}</text>
+    </mask>
+    <path mask={`url(#${mask})`} fill={color} d="M10 1C17.6 1 19 2.4 19 10S17.6 19 10 19 1 17.6 1 10 2.4 1 10 1Z" />
+  </svg>;
 }
 
 // Wait for the shell before capturing its logo in the legacy Home transition.

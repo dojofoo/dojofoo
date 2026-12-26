@@ -58,6 +58,14 @@ or draft on this installation. The paired logos return to Roam Home.
 
 ## Chat and drafts
 
+In **Coding**, expand **Courses**. A shared Sensei chat lives under the course.
+Kata chats live in numbered lesson folders, grouped by chapter when the course defines
+them. Choose **Open in Dojo.foo** in the chat toolbar or its **⋯** menu to return to the lesson. Draft chats
+live under **Dojo Drafts**.
+
+Opening Courses moves existing private Dojo chats from the top level when their
+courses are available. Chats in other folders stay where you put them.
+
 Sign in to a model provider in Roam. Use **Cmd+K** → **Inspect Sensei** or
 **Inspect Kyoshi** to see the conversation, instructions and tools without sending a message.
 

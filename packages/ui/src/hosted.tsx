@@ -1,5 +1,6 @@
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { useLayoutEffect, useState } from "react";
+export { courseArt } from "./lib/course-color";
 import { getRouter } from "./router";
 import { CourseHostContext, type CourseHost } from "./components/course-host";
 

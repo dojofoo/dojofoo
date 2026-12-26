@@ -1,6 +1,9 @@
-import { oneOf, str } from "@earendil-works/pi-roam/v1";
+import { defineSummary, num, obj, oneOf, opt, str } from "@earendil-works/pi-roam/v1";
 import { dojoPlugin } from "./plugin.ts";
 
+export const Folder = dojoPlugin.workspace("folder", { leaf: false, input: obj({}),
+  summary: defineSummary({ version: 1, fields: [], schema: obj({ course: str(), color: opt(str()), hue: opt(num()) }) }),
+});
 export const CoursesApp = dojoPlugin.app("app");
 
 export const Avatar = dojoPlugin.preference("avatar", {

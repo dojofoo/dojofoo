@@ -1,7 +1,7 @@
 import { contribute, defineFacet } from "@earendil-works/pi-roam/v1";
-import { Http } from "@earendil-works/pi-roam/v1/server";
+import { Http, workspaceServer } from "@earendil-works/pi-roam/v1/server";
 import { Preferences } from "@earendil-works/pi-roam/v1/server/preferences";
-import { Appearance, Avatar } from "./contract.ts";
+import { Appearance, Avatar, Folder } from "./contract.ts";
 import { Library } from "./own.ts";
 import { dojoPlugin } from "./plugin.ts";
 import { localDojo } from "./server/local.ts";
@@ -12,6 +12,7 @@ import { serveMaterial } from "./server/material.ts";
 export default defineFacet((host, facet) => {
   facet.contribute(Preferences, [Avatar, Appearance]);
   const dojo = localDojo();
+  workspaceServer(host, Folder, { making: async () => ({ private: true }) });
   serveStore(host);
   serveLibrary(host, dojo);
   serveMaterial(host, dojo);
