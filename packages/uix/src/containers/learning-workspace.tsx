@@ -9,12 +9,12 @@ import { Breadcrumbs, type Crumb } from "../components/breadcrumbs";
 import { CommandPalette } from "../components/command-palette";
 import type { CommandGroup } from "../components/command-menu";
 import { ArrowDown01Icon, Cancel01Icon, ChatAiIcon, EvalsIcon, Settings04Icon } from "../lib/icons";
-import { learningWorkspaceCss as css } from "../lib/learning-workspace-styles";
+import "../styles/learning-workspace.css";
 
 export const WorkspaceSettings = createContext<{ open: boolean; showTab?: (label: string) => void }>({ open: false });
 
 /** Controlled editor/material/conversation layout; applications own all content and requests. */
-export function AgentChatWorkspace({ crumbs, editor, details, stageClassName, evals, header, composer, children, scroller, conversation, defaultSettingsOpen = false, defaultEvalsOpen = false, evalsOpen: controlledEvalsOpen, onEvalsOpenChange, contentKind = "code", settingsTabs, commands = [], onCommand, askAssistant = true, ...shell }: Omit<AppShellProps, "children" | "scrollMain" | "aside" | "asideColumns" | "asideCovered"> & {
+export function AgentChatWorkspace({ crumbs, editor, details, stageClassName, evals, header, composer, children, scroller, conversation, defaultChatOpen, defaultSettingsOpen = false, defaultEvalsOpen = false, evalsOpen: controlledEvalsOpen, onEvalsOpenChange, contentKind = "code", settingsTabs, commands = [], commandShortcut, onCommand, askAssistant = true, ...shell }: Omit<AppShellProps, "children" | "scrollMain" | "aside" | "asideColumns" | "asideCovered"> & {
   /** The trail in the window's toolbar – e.g. the mode, then the chapter; "Evals" follows while they are open */
   crumbs: Crumb[];
   editor: ReactNode;
@@ -33,6 +33,8 @@ export function AgentChatWorkspace({ crumbs, editor, details, stageClassName, ev
   scroller?: Ref<HTMLDivElement>;
   /** Only offer a free-form question when the host can accept one. */
   askAssistant?: boolean;
+  /** When omitted, chat starts visible on wide screens and closed on narrow screens. */
+  defaultChatOpen?: boolean;
   /** Start with the settings (the brief) open */
   defaultSettingsOpen?: boolean;
   /** The current content determines which settings section opens. */
@@ -45,6 +47,7 @@ export function AgentChatWorkspace({ crumbs, editor, details, stageClassName, ev
   onEvalsOpenChange?: (open: boolean) => void;
   /** More groups for the command menu (⌥K or the sidebar's search), after the workspace's own */
   commands?: CommandGroup[];
+  commandShortcut?: string[];
   /** Runs a command from those groups, or "ask" with the typed text */
   onCommand?: (id: string, query?: string) => void;
 }) {
@@ -54,9 +57,9 @@ export function AgentChatWorkspace({ crumbs, editor, details, stageClassName, ev
     if (settingsTabs?.some(tab => tab.label === label)) paneViewTransition(() => setSettingsOpen(label));
   };
   const toggleSettings = () => paneViewTransition(() => setSettingsOpen((open) => !open));
-  const [chatHidden, setChatHidden] = useState(false);
+  const [chatHidden, setChatHidden] = useState(defaultChatOpen === false);
   // Narrow screens keep their separate conversation drawer.
-  const [chatOpen, setChatOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(defaultChatOpen === true);
   const [internalEvalsOpen, setInternalEvalsOpen] = useState(defaultEvalsOpen);
   const evalsOpen = controlledEvalsOpen ?? internalEvalsOpen;
   const setEvalsOpen = (open: boolean) => {
@@ -97,8 +100,7 @@ export function AgentChatWorkspace({ crumbs, editor, details, stageClassName, ev
     // Narrow, the settings are a drawer from the right, like the sidebar's; wide, they cover the conversation's column
     drawer={<ContentSettings kind={contentKind} tabs={settingsTabs} requestedTab={typeof settings === "string" ? settings : undefined}
       onClose={() => paneViewTransition(() => setSettingsOpen(false))} />} drawerOpen={settingsOpen} onDrawerOpenChange={open => paneViewTransition(() => setSettingsOpen(open))}>
-    <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} groups={[...commands, workspaceCommands]} onRun={runCommand} assistant={askAssistant} placeholder="Search lessons, files and commands…" />
-    <style href="ui-screen-agent-chat" precedence="default">{css}</style>
+    <CommandPalette shortcut={commandShortcut ?? ["⌥", "K"]} open={paletteOpen} onOpenChange={setPaletteOpen} groups={[...commands, workspaceCommands]} onRun={runCommand} assistant={askAssistant} placeholder="Search lessons, files and commands…" />
     <div className="ui-as-chat" data-brief={settingsOpen || undefined}>
       <section aria-label="Course editor" className="ui-as-chat__main ui-as-chat__ide">
         <header className="ui-as-chat__bar">

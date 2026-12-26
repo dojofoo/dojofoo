@@ -1,3 +1,4 @@
+import { courseRequest, courseHost } from "./course-host";
 import type { AgentInstallation } from "@dojofoo/config/agents";
 import { useEffect, useState, type ReactNode } from "react";
 import { AppShell, ShellStyles } from "@dojofoo/uix/components/app-shell";
@@ -14,7 +15,7 @@ export type LocalSetup = { completed: boolean; workspace: string; agents?: strin
 // Keep the local setup while navigating; refresh it without replacing the page.
 let resolvedSetup: LocalSetup | null = null;
 async function json<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, init);
+  const response = await courseRequest(url, init);
   if (!response.ok) {
     const body = await response.json();
     throw new Error(body.error || `Request failed (${response.status})`);
@@ -48,7 +49,7 @@ export function LocalDashboard({ children }: { children: (setup: LocalSetup) => 
       {error && <><p className="m-0 text-sm text-(--muted)">{error}</p><Button onClick={() => { setError(""); setAttempt(value => value + 1); }}>Try again</Button></>}
     </div>
   </main>;
-  return setup.completed ? children(setup) : <LocalOnboarding setup={setup} onFinish={updateSetup} />;
+  return courseHost || setup.completed ? children(setup) : <LocalOnboarding setup={setup} onFinish={updateSetup} />;
 }
 
 function LocalOnboarding({ setup, onFinish }: { setup: LocalSetup; onFinish: (setup: LocalSetup) => void }) {

@@ -1,43 +1,27 @@
 ---
 title: Quickstart
-description: From an empty folder to your first lesson in a few minutes.
+description: Run the dojofoo CLI and open your first lesson.
 ---
 
-You need Node.js 24 or newer and a supported coding agent – see
-[Installation](/docs/installation).
+Open a terminal in the folder where you want to learn. Use Node.js 24 or newer.
+Choose your package runner and copy the command. No global installation is required.
 
-## 1. Set up the project
+<InstallCommand />
 
-In the folder you open in your agent:
+## Open your first course
 
-```sh
-npx dojofoo install
-```
+The CLI opens Dojo in your browser and prints the address in the terminal.
+Finish the first-run setup, then choose **Explore courses**. Try **How to use dojofoo**
+for a guided tour, or install **Touch typing** and select **Continue** to practice.
 
-It detects the agent you're running, or asks. To choose yourself, pass a flag such as
-`--claude` or `--codex` – see [install](/docs/commands/install).
+## Come back later
 
-## 2. Add a course
+Run the same command in the same folder to resume. The examples in these docs use
+`npx dojofoo`. If you use another runner, keep the arguments after `dojofoo`.
+For example, `npx dojofoo --help` becomes `pnpm dlx dojofoo --help`.
 
-```sh
-npx dojofoo add dojofoo/effect-ts
-```
+Yarn uses npx through `yarn dlx` because Yarn alone tries to download packages
+that ship inside Dojo. With npm, `npm exec -- dojofoo` also works.
 
-The course lands in `courses/effect-ts/`, and any tools it pins are installed with
-[mise](/docs/installation#course-environments). Find more courses in the
-[marketplace](/docs/marketplace).
-
-## 3. Start learning
-
-```sh
-npx dojofoo
-```
-
-It opens the lesson UI at `https://dojo.localhost` (or `http://localhost:4567`): the lesson, an
-editor, the tests and the sensei side by side. The sensei introduces the course, then the first
-lesson, runs the tests and asks about your approach. See [ui](/docs/commands/ui).
-
-<Callout type="info">
-  Stuck? Ask for a hint. The sensei narrows the problem down with you instead of writing the
-  answer.
-</Callout>
+See [Standalone](/docs/installation) for local setup, or
+[Pi Roam](/docs/installation/pi-roam) to open the same courses in Roam.

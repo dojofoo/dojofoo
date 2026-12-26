@@ -12,7 +12,7 @@ Vercel owns website promotion through its installed GitHub integration.
 3. Merge that release PR. The `Release` workflow builds, verifies the package,
    and runs Changesets publication/tagging. Private packages are versioned and
    tagged (`privatePackages.version` and `privatePackages.tag` are both `true`),
-   while the public CLI is published to npm.
+   while the CLI and `@dojofoo/roam-plugin` are published to npm.
 4. `@dojofoo/web@<version>` must point to the main commit that changed the matching
    version in `apps/web/package.json`. `web-release.yml` verifies this and writes
    the GitHub commit status `dojofoo/web-release-tag` on that exact SHA.
@@ -26,6 +26,18 @@ GitHub suppresses push workflows for tags created with `GITHUB_TOKEN`, so the
 does not authorize an untagged commit, substitute latest main, or re-authorize
 an older version on unrelated main pushes. The authorization uses only GitHub's
 short-lived `GITHUB_TOKEN` with `statuses: write`.
+
+## Pi Roam plugin
+
+Run `pnpm run version` in the release workflow. It runs Changesets, then keeps
+the Roam manifest version and bracketed changelog heading aligned with npm.
+The GitHub publisher for `@dojofoo/roam-plugin` needs authorization for the
+same repository and `release.yml` workflow as the CLI. Verify the npm scope and
+first publication permissions before merging the first plugin release PR.
+
+The Verify workflow runs the cross-host smoke test on Node 24, then validates
+the source and packed plugin with the Node version required by Roam. Verify
+the released pair in a clean Roam installation using the [plugin guide](../../apps/pi-roam-plugin/README.md#install-from-npm).
 
 ## Vercel configuration
 

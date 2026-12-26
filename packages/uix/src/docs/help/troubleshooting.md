@@ -13,11 +13,6 @@ npx dojofoo install --claude
 
 The options are `--claude`, `--opencode`, `--codex`, `--agy` and `--pi`.
 
-## `/kata` doesn't exist in my agent
-
-`/kata` is deprecated. Run `npx dojofoo` in the project instead – it opens the lesson in your
-browser.
-
 ## The lesson UI doesn't open
 
 `https://dojo.localhost` needs Portless. Without it, the UI runs at `http://localhost:4567`; to

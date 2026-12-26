@@ -1,3 +1,4 @@
+import "../styles/content-settings.css";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "./button";
 import { MenuButton } from "./app-shell";
@@ -52,7 +53,6 @@ export function ContentSettings({ kind = "code", tabs = [], requestedTab, onClos
     onKeyDown={event => {
       if (event.key === "Escape" && !event.defaultPrevented) { event.stopPropagation(); onClose(); }
     }}>
-    <style href="ui-content-settings" precedence="default">{css}</style>
     <header className="ui-content-settings__header"><b>Content settings</b><button type="button" className="ui-content-settings__close" aria-label="Close settings" onClick={onClose}><Icon icon={Cancel01Icon} size={15} /></button></header>
     <SegmentedControl kind="tabs" fill label="Content settings sections" options={options} value={label} onChange={setSelected} className="ui-content-settings__tabs" />
     <div className="ui-content-settings__body scroll-fade" role="tabpanel" aria-label={label}>
@@ -97,21 +97,3 @@ export function Toggle({ label, note, checked, disabled, onChange }: { label: st
 export function Choice({ label, value, options, onChange }: { label: string; value: string; options: string[][]; onChange: (value: string) => void }) {
   return <Row label={label}><MenuButton label={label} value={value} options={options.map(([value, label]) => ({ value, label }))} onChange={onChange} /></Row>;
 }
-const css = `
-.ui-content-settings.ui-as-brief { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; color: var(--fluid-foreground); }
-.ui-content-settings__header { display: flex; flex: none; align-items: center; justify-content: space-between; height: 52px; padding: 0 20px; font-size: var(--fs-body); }
-.ui-content-settings__header b { font-weight: 550; }
-.ui-content-settings__close { display: grid; place-items: center; width: 28px; height: 28px; border-radius: calc(6px * var(--squircle-factor, 1)); }
-.ui-content-settings__close:hover { background: var(--fluid-hover); }
-.ui-content-settings__tabs { flex: none; width: auto !important; margin: 16px 20px 4px; }
-.ui-content-settings__body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; }
-.ui-content-settings__intro { margin: 0 0 14px; color: var(--fluid-muted); font-size: var(--fs-body); line-height: 1.5; }
-.ui-content-settings__row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 10px 0; font-size: var(--fs-body); }
-.ui-content-settings__row > span { min-width: 0; }
-.ui-content-settings__row small { display: block; max-width: 28ch; margin-top: 4px; color: var(--fluid-muted); font-size: var(--fs-caption); line-height: 1.4; }
-.ui-content-settings__row > .ui-as-anchor { flex: none; max-width: 52%; }
-.ui-content-settings__row .ui-as-tool { min-height: 32px; }
-.ui-content-settings__footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--fluid-hairline); }
-.ui-content-settings__footer small { color: var(--fluid-muted); font-size: var(--fs-caption); }
-.ui-content-settings :is(button):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-`;

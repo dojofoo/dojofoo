@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 
-export type UiTransition = "ui-navigation" | "ui-theme" | "ui-pane" | "ui-card";
+export type UiTransition = "ui-host" | "ui-navigation" | "ui-theme" | "ui-pane" | "ui-card" | "ui-tab";
 /** The same navigation contract for TanStack Router and interactive Storybook previews. */
 export const routerViewTransition = { types: ({ pathChanged }: { pathChanged: boolean }) => pathChanged ? ["ui-navigation"] : false as const };
 
@@ -21,7 +21,7 @@ export function observeRouterViewTransition() {
  */
 export function routerNavigationTransition(depth: (pathname: string) => number) {
   return { types: ({ pathChanged, fromLocation, toLocation }: { pathChanged: boolean; fromLocation?: { pathname: string }; toLocation: { pathname: string } }) => {
-    if (!pathChanged) return false as const;
+    if (!pathChanged || (typeof document !== "undefined" && document.activeViewTransition?.types.has("ui-host"))) return false as const;
     const from = fromLocation ? depth(fromLocation.pathname) : undefined;
     const to = depth(toLocation.pathname);
     return from === undefined || from === to ? ["ui-navigation"] : ["ui-navigation", to > from ? "ui-forward" : "ui-back"];
@@ -38,7 +38,7 @@ export function runViewTransition(update: () => void, type: UiTransition = "ui-n
     return;
   }
   const routeTransition = document.activeViewTransition;
-  if (routeTransition && routeTransition !== active) {
+  if (routeTransition && (routeTransition !== active || routeTransition.types.has("ui-host"))) {
     // A router transition already covers this update. Starting a second one
     // aborts its snapshot and leaves the router's ready promise rejected.
     update();
@@ -47,7 +47,7 @@ export function runViewTransition(update: () => void, type: UiTransition = "ui-n
   active?.skipTransition();
   const commit = () => {
     committing = true;
-    try { flushSync(update); } finally { committing = false; }
+    try { return flushSync(update); } finally { committing = false; }
   };
   const typed = CSS.supports("selector(:active-view-transition-type(ui-navigation))");
   const transition = typed ? document.startViewTransition({ update: commit, types: [type, ...(direction ? [direction] : [])] }) : document.startViewTransition(commit);

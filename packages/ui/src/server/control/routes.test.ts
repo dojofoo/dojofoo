@@ -24,8 +24,8 @@ afterEach(() => {
   }
 });
 
-function fixture() {
-  const root = mkdtempSync(join(tmpdir(), "dojofoo-control-workspace-"));
+function fixture(prefix = "dojofoo-control-workspace-") {
+  const root = mkdtempSync(join(tmpdir(), prefix));
   const stateHome = mkdtempSync(join(tmpdir(), "dojofoo-control-home-"));
   temporaryPaths.push(root, stateHome);
   writeFileSync(resolve(root, ".dojorc"), JSON.stringify({
@@ -62,6 +62,20 @@ describe("local control-plane API", () => {
     expect(listDojoRuns({ stateHome })).toEqual([]);
     expect(JSON.parse(readFileSync(resolve(root, ".dojorc"), "utf8")).progress.starter).toBeUndefined();
     expect(await (await app.request("/courses")).json()).toEqual([]);
+  });
+
+  it("opens each manual trial by run without shadowing the learner installation", async () => {
+    const { root, stateHome } = fixture();
+    const workspaceId = observeWorkspacePath(root, { stateHome });
+    const app = buildControlRoutes({ stateHome });
+    for (let i = 0; i < 2; i++) {
+      const trial = fixture("dojofoo-trial-");
+      const run = observeLocalContext(trial.root, { stateHome, kind: "learner" })!;
+      const response = await app.request("/learning-sessions/" + run.dojoRunId);
+      expect(await response.json()).toMatchObject({ workspaceId: run.workspaceId, runId: run.dojoRunId });
+    }
+    expect(await (await app.request("/courses")).json()).toMatchObject([{ workspaceId }]);
+    expect(await (await app.request("/courses/starter")).json()).toMatchObject({ workspaceId });
   });
 
   it("an evaluation trial of an installed course does not make the dashboard refuse", async () => {
@@ -317,6 +331,21 @@ describe("local control-plane API", () => {
     const app = buildControlRoutes({ stateHome });
     const descriptor = await (await app.request("/courses/guided")).json();
     expect(descriptor.position).toMatchObject({ lessonTitle: "Guided course", slide: 1, totalSlides: 2 });
+    const path = `/learning-sessions/${descriptor.runId}/sensei`;
+    const { token } = await (await app.request("/launch-token")).json();
+    const headers = { "x-dojofoo-launch-token": token };
+    expect((await app.request(path)).status).toBe(403);
+    expect((await app.request(path, { headers: { ...headers, origin: "https://example.com" } })).status).toBe(403);
+    expect((await app.request("/learning-sessions/missing/sensei", { headers })).status).toBe(404);
+    writeFileSync(resolve(root, "AGENTS.md"), "Other agent instructions");
+    writeFileSync(resolve(root, ".dojos", "starter", "DOJO.md"), "Other course");
+    writeFileSync(resolve(root, ".dojos", "guided", "DOJO.md"), "Teach this course");
+    const material = await (await app.request(path, { headers })).json();
+    expect(material.context.course.id).toBe("guided");
+    expect(material.instructions).toContain("Teach this course");
+    expect(material.instructions).toContain("# Interactive teaching");
+    expect(material.instructions).not.toContain("native file and shell tools");
+    expect(JSON.stringify(material)).not.toMatch(/Other agent instructions|Other course/);
     // The learner moves to the next slide
     vi.stubEnv("DOJOFOO_HOME", stateHome);
     expect((await uiServer.request(`/api/workspaces/${descriptor.workspaceId}/courses/guided/lessons/read/progressions`, { method: "POST" })).status).toBe(200);

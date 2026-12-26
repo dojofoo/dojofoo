@@ -51,6 +51,20 @@ function fixture() {
 }
 
 describe("an interactive course", () => {
+  it("serves seekable video ranges within the requested course", async () => {
+    const { root, course } = fixture();
+    writeFileSync(resolve(root, ".dojos/second/demo.webm"), "0123456789");
+    const get = (range: string) => app.request(course("second").base + "/asset?path=demo.webm", { headers: { range } });
+    const part = await get("bytes=2-5");
+    expect(part.status).toBe(206);
+    expect(part.headers.get("content-range")).toBe("bytes 2-5/10");
+    expect(await part.text()).toBe("2345");
+    expect(await (await get("bytes=8-")).text()).toBe("89");
+    expect(await (await get("bytes=-3")).text()).toBe("789");
+    expect((await get("bytes=10-")).status).toBe(416);
+    expect((await get("bytes=7-4")).status).toBe(416);
+  });
+
   it("is addressed exactly, with its assets, while the old entry keeps serving the current course", async () => {
     const { root, workspaceId, course } = fixture();
     const second = course("second");

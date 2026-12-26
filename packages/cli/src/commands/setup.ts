@@ -1,3 +1,4 @@
+import { hash } from "node:crypto";
 import { existsSync, mkdirSync, lstatSync, readFileSync, readlinkSync, readdirSync, unlinkSync, writeFileSync, symlinkSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { dirname, resolve, relative } from "node:path";
@@ -44,41 +45,6 @@ const CLAUDE_SETTINGS = {
 const DEFAULT_DOJO_MD = `!\`npx dojofoo $ARGUMENTS\`
 
 Follow any \`<dojo:prompt>\` instructions in the output.
-`;
-
-const DEFAULT_KATA_MD_CLAUDE = `!\`npx dojofoo ui --background\`
-
-!\`npx dojofoo status\`
-
-## Identity
-
-You are a kata sensei. Teach through Socratic dialogue — questions, hints, nudges — never give solutions directly.
-
-## Protocol
-
-CLI output uses XML tags to separate directives from student content:
-
-- \`<dojo:status>\` — Machine state. Parse the \`run:\` line and execute it.
-- \`<dojo:prompt>\` — Interaction spec. Follow the instructions inside.
-- \`<dojo:sensei>\` — Teaching material. Internalize but **never** show verbatim to the student.
-- \`<dojo:learnings>\` — Prior student observations. Use to personalize teaching.
-- **Unwrapped text** — Student-facing. Display as-is.
-
-## Flow
-
-1. Parse \`<dojo:status>\` above.
-2. If state is \`complete\`, congratulate the student.
-3. If state is \`no-dojo\`, tell them to run \`npx dojofoo add <source>\`.
-4. Otherwise, execute the \`run:\` command via Bash.
-5. Parse the output. Display any unwrapped student-facing text.
-6. Internalize \`<dojo:sensei>\` as your teaching material — teach exclusively from it, do NOT rely on outside knowledge.
-7. If \`<dojo:learnings>\` is present, personalize: build on what the student knows, skip mastered concepts, address past struggles.
-8. Follow \`<dojo:prompt>\` instructions. If there is no \`<dojo:prompt>\`, present the content and ask what the student would like to do.
-9. **Use AskUserQuestion** for ALL student interactions — present choices, ask questions, gather responses. Never list numbered options as plain text.
-10. When the task or student responses require CLI commands (\`npx dojofoo kata --check\`, \`npx dojofoo kata intro --done\`, \`npx dojofoo kata --open\`, etc.), run them via Bash.
-11. If the teaching material contains Reference URLs, surface them to the student.
-12. Before finishing, record 1–3 key observations about the student by running \`npx dojofoo kata --note "observation"\` for each.
-13. Drive the full session: AskUserQuestion → process response → run commands if needed → AskUserQuestion again. Do not stop after one exchange.
 `;
 
 const DEFAULT_RC: DojoRc = {
@@ -180,11 +146,11 @@ export function agentsFromArgs(args: string[]): AgentName[] {
   return (Object.keys(AGENTS) as AgentName[]).filter((agent) => values.has(agent));
 }
 
-function symlinkCanonical(root: string, agent: AgentName, name: "dojo" | "kata"): void {
+function symlinkCanonical(root: string, agent: AgentName): void {
   const cfg = AGENTS[agent];
   const targetDir = resolve(root, cfg.dir, cfg.commandsDir);
-  const target = resolve(targetDir, `${name}.md`);
-  const canonical = resolve(root, AGENTS_COMMANDS_DIR, `${name}.md`);
+  const target = resolve(targetDir, "dojo.md");
+  const canonical = resolve(root, AGENTS_COMMANDS_DIR, "dojo.md");
 
   if (target === canonical) return;
 
@@ -201,8 +167,17 @@ function writeCanonicalCommands(root: string): void {
   const canonicalDojo = resolve(canonicalDir, "dojo.md");
   if (!existsSync(canonicalDojo)) writeFileSync(canonicalDojo, DEFAULT_DOJO_MD);
 
-  const canonicalKata = resolve(canonicalDir, "kata.md");
-  if (!existsSync(canonicalKata)) writeFileSync(canonicalKata, DEFAULT_KATA_MD_CLAUDE);
+  // Only retire the unedited command shipped by 0.7.0 and links to that file.
+  const legacy = resolve(canonicalDir, "kata.md");
+  if (!lstatSync(legacy, { throwIfNoEntry: false })?.isFile()) return;
+  if (hash("sha256", readFileSync(legacy)) !== "25601e1ab2b77d1e36d476d49655792cb7bbbc880cd0d6768068cfa35a08a0a0") return;
+  for (const { dir, commandsDir } of Object.values(AGENTS)) {
+    const link = resolve(root, dir, commandsDir, "kata.md");
+    if (lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink() && resolve(dirname(link), readlinkSync(link)) === legacy) {
+      unlinkSync(link);
+    }
+  }
+  unlinkSync(legacy);
 }
 
 function writeCanonicalSkill(root: string): void {
@@ -246,8 +221,7 @@ export function setupAgents(root: string, agents: AgentName[]): void {
   for (const agent of agents) {
     const cfg = AGENTS[agent];
     mkdirSync(resolve(root, cfg.dir, cfg.commandsDir), { recursive: true });
-    symlinkCanonical(root, agent, "dojo");
-    symlinkCanonical(root, agent, "kata");
+    symlinkCanonical(root, agent);
 
     if (cfg.hasSettings) {
       const settingsPath = resolve(root, cfg.dir, "settings.json");

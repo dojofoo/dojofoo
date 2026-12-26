@@ -80,7 +80,7 @@ app.post("/:workspaceId/courses/:courseId/lessons/:lessonId/checks", async (c) =
   try {
     const { root, courseId, lessonId } = context(c);
     const { lesson, observation } = await checkLesson(root, courseId, lessonId);
-    await offerCheckReport(localAgentRuntime, { path: root, workspaceId: c.req.param("workspaceId") }, courseId, lessonId, observation);
+    if (c.req.query("report") !== "manual") await offerCheckReport(localAgentRuntime, { path: root, workspaceId: c.req.param("workspaceId") }, courseId, lessonId, observation);
     return c.json({
       data: {
         type: "checks",

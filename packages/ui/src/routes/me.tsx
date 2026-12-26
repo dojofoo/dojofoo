@@ -1,8 +1,8 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { courseHost, courseRequest, CourseBrand } from "@/components/course-host";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import type { CourseAppearance } from "@dojofoo/config";
 import { AppShell, EmptyState } from "@dojofoo/uix/components/app-shell";
-import { BrandLogo } from "@dojofoo/uix/components/brand-logo";
 import { Button } from "@dojofoo/uix/components/button";
 import { CardFigure, CardMark, CardText, CardTitle, ColorCard } from "@dojofoo/uix/components/color-card";
 import { CertificateCard, courseColor } from "@dojofoo/uix/components/course-card";
@@ -28,7 +28,7 @@ function ProfilePage() {
   const [error, setError] = useState<string>();
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/control/courses", { signal: controller.signal })
+    courseRequest("/api/control/courses", { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error(`Could not load your courses (${response.status})`);
         setCourses(await response.json() as StudiedCourse[]);
@@ -43,7 +43,7 @@ function ProfilePage() {
   const stats: [string, number][] = [["Courses", courses?.length ?? 0], ["Finished", finished.length], ["Lessons done", lessonsDone]];
 
   return <div className="h-dvh overflow-hidden"><AppShell {...account} workspace="Dojo" sidebarWidth="18rem" showNews={false} showOnboarding={false}
-    brand={<Link to="/" aria-label="Dojo dashboard" className="flex items-center"><BrandLogo className="aspect-[2567/1211] h-6 w-auto" /></Link>}
+    brand={<CourseBrand />}
     navigation={dashboardNavigation()} navigationKey={dashboardNavigationKey} active={[]}
     onNavigate={id => { void navigate({ to: id === "explore" ? "/explore" : "/" }); }} onSearch={() => setPaletteOpen(true)}>
     <div className="lj-page" aria-busy={courses === undefined && !error ? true : undefined}>
@@ -56,7 +56,7 @@ function ProfilePage() {
           <h1 className="ui-ob-title">{name}</h1>
           {account.user.email && <p className="ui-ob-sub">{account.user.email}</p>}
         </div>
-        <Button variant="ghost" size="sm" onClick={() => { void navigate({ to: "/settings/$section", params: { section: "profile" }, state: { settingsDepth: 1 } }); }}>Edit profile</Button>
+        {!courseHost && <Button variant="ghost" size="sm" onClick={() => { void navigate({ to: "/settings/$section", params: { section: "profile" }, state: { settingsDepth: 1 } }); }}>Edit profile</Button>}
       </header>
 
       <dl className="mb-10 grid grid-cols-3 gap-3" aria-label="Summary">
@@ -76,6 +76,7 @@ function ProfilePage() {
             action={<Button onClick={() => { void navigate({ to: "/explore" }); }}>Explore courses</Button>} />
           : <div className="lj-grid lj-grid--cards">
             {courses.map(course => <ColorCard key={course.dojo} color={courseColor(courseArt(course.dojo, course.appearance))}
+              foreground={course.appearance?.foreground} shader={course.appearance?.shader}
               href={course.runId ? `/learn/${encodeURIComponent(course.runId)}` : undefined}
               aria-label={`${course.title}, ${percent(course.position)}% done`}
               header={<CardMark>{course.language}</CardMark>}

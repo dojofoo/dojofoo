@@ -6,9 +6,11 @@ import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 import { grammars } from "tm-grammars";
 
+export const editorCore = fileURLToPath(import.meta.resolve("modern-monaco/editor-core"));
+
 /** Ship modern-monaco's relative worker imports intact, without a runtime CDN. */
 export function monacoAssets(): Plugin {
-  const directory = dirname(fileURLToPath(import.meta.resolve("modern-monaco/editor-core")));
+  const directory = dirname(editorCore);
   const files = ["editor-core.mjs", "editor-worker-main.mjs", "editor-worker.mjs"];
   const version = JSON.parse(readFileSync(join(directory, "../package.json"), "utf8")).version;
   // These assets bypass Vite's chunk minifier. Fingerprint the source and toolchain before caching immutable URLs.

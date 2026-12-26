@@ -1,0 +1,218 @@
+@import "../../packages/uix/src/fonts.css";
+@scope (html:has([data-dojo-app]), html:active-view-transition-type(ui-host)) {
+  @import "../../packages/uix/src/styles/view-transitions.css";
+}
+
+@scope ([data-dojo-tools], body:has([data-dojo-app]) [data-base-ui-portal]:has([data-command-menu], [data-providers-models], [data-providers-levels], [data-me])) {
+  @layer theme, base, components, utilities;
+  @import "tailwindcss/theme.css" layer(theme);
+  @import "tailwindcss/utilities.css" layer(utilities) source(none);
+}
+
+@import "../../packages/uix/src/styles/primitive-utilities.css";
+
+@scope ([data-dojo-tools]) to ([data-roam-chat] > *) {
+  @import "tailwindcss/preflight.css" layer(base);
+  @layer base {
+    *, ::before, ::after { @apply corner-squircle; }
+  }
+  @import "../../packages/uix/src/styles/editor.css";
+  @import "../../packages/uix/src/styles/arc.css";
+  @import "../../packages/uix/src/styles/learner.css";
+  @import "../../packages/uix/src/styles/typography.css";
+  @import "../../packages/uix/src/styles/onboarding.css";
+  :scope { @apply contents; }
+}
+
+@source "web.tsx";
+@source "web";
+@source "../../packages/ui/src";
+@source "../../packages/components/src";
+@source "../../packages/uix/src/containers";
+@source "../../packages/uix/src/components";
+
+@plugin "@toolwind/corner-shape";
+@custom-variant control (& :is([data-composer-attach], [data-providers-picker], [data-figure]));
+
+/* The native tile keeps its pixel glyph wherever masking is unavailable. */
+@supports (mask-image: none) {
+  [data-app-tile="dojo.foo.courses"] [data-glyph] {
+    @apply w-[38.1966%]! grid-cols-1!;
+    & i { @apply hidden!; }
+    &::before {
+      @apply content-[''] row-span-full col-span-full my-1 mr-2 bg-current mask-contain mask-no-repeat mask-left;
+      mask-image: url("../../assets/brand/dojofoo-mono.svg");
+    }
+  }
+}
+
+/* Move Roam by the dashboard sidebar width without resizing its snapshot. */
+@keyframes dojo-home-shift {
+  to { translate: 18rem 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:active-view-transition-type(ui-host) {
+    & [data-frame]:has([data-home-view]) { @apply [view-transition-name:roam-screen]; }
+    & [data-dojo-app] .ui-as-main { @apply [view-transition-name:dojo-pane]; }
+    & [data-dojo-app] .ui-as-side { @apply [view-transition-name:dojo-side]; }
+    & [data-title-bar-home] svg, & [data-dojo-brand] svg { @apply [view-transition-name:roam-mark]; }
+    & [data-dojo-app] .ui-as-side__head { @apply [view-transition-name:dojo-brand]; }
+    &::view-transition-group(roam-mark) {
+      @apply z-10 [animation-duration:240ms] [animation-timing-function:cubic-bezier(.65,0,.35,1)];
+    }
+    &::view-transition-new(roam-mark) { @apply size-full animate-none; }
+    &::view-transition-old(roam-mark) { @apply hidden; }
+    &::view-transition-old(roam-screen) {
+      @apply animate-[dojo-home-shift_240ms_cubic-bezier(.65,0,.35,1)_both,ui-view-fade-out_160ms_ease-out_both];
+    }
+    &::view-transition-new(roam-screen) {
+      @apply animate-[dojo-home-shift_240ms_cubic-bezier(.65,0,.35,1)_reverse_both,ui-view-fade-in_160ms_ease-in_80ms_both];
+    }
+    &::view-transition-old(dojo-pane) { @apply animate-[ui-view-fade-out_120ms_ease-out_both]; }
+    &::view-transition-new(dojo-pane) { @apply animate-[ui-view-fade-in_160ms_ease-out_80ms_both]; }
+    &::view-transition-old(dojo-side) { @apply animate-[ui-menu-to-left_240ms_cubic-bezier(.65,0,.35,1)_both]; }
+    &::view-transition-new(dojo-side) { @apply animate-[ui-menu-from-left_240ms_cubic-bezier(.65,0,.35,1)_both]; }
+    &::view-transition-group(dojo-brand) { @apply z-[1]; }
+    &::view-transition-old(dojo-brand) { @apply animate-[ui-view-fade-out_80ms_ease-out_both]; }
+    &::view-transition-new(dojo-brand) { @apply animate-[ui-view-fade-in_80ms_ease-out_160ms_both]; }
+  }
+}
+
+/* Keep the native list measurable while its history and the composer connect. */
+@keyframes dojo-chat-enter {
+  from { opacity: 0; translate: 0 var(--chat-offset); }
+}
+[data-dojo-chat-shell] {
+  & > [role=status] { @apply hidden; }
+  & :where([data-transcript], [data-roam-chat] > * > [role=alert], [data-main-foot]) {
+    @apply [--chat-offset:-6px] animate-[dojo-chat-enter_160ms_var(--ease-moderate)_both] motion-reduce:animate-[ui-view-fade-in_80ms_ease-out_both];
+  }
+  & [data-main-foot] {
+    @apply [--chat-offset:10px] motion-safe:[animation-duration:240ms] motion-safe:[animation-timing-function:var(--ease-slow)];
+  }
+  &:has([data-chat-pending], [data-transcript-loading], [data-transcript-handed], [data-await-composer]:empty) {
+    & :is([data-transcript], [role=alert], [data-main-foot]) { @apply animate-none!; }
+    & > [role=status] { @apply grid; }
+    & [data-roam-chat] { @apply invisible; }
+  }
+  :is([data-aside-hidden], [data-narrow]:not([data-aside-open])) & {
+    & :is([data-transcript], [role=alert], [data-main-foot]) { @apply animate-none!; }
+  }
+}
+
+/* Only the panel and current breadcrumb change on tab navigation. */
+html:active-view-transition-type(ui-tab) [data-dojo-tools] [role=tabpanel] {
+  @apply [view-transition-name:match-element] [view-transition-class:ui-left_ui-menu];
+}
+
+html:active-view-transition-type(ui-tab) [data-dojo-tools] nav[aria-label=Breadcrumb] [aria-current=page] {
+  @apply [view-transition-name:dojo-current-crumb] [view-transition-class:ui-main];
+}
+
+/* Roam portals its menus to body, outside the Learn view. */
+@scope ([data-dojo-tools], body:has([data-dojo-app]) [data-base-ui-portal]:has([data-command-menu], [data-providers-models], [data-providers-levels], [data-me])) {
+  @import "../../packages/uix/src/styles/fluid.css";
+}
+
+@scope ([data-dojo-tools], body:has([data-dojo-app]) [data-base-ui-portal]:has([data-command-menu], [data-providers-models], [data-providers-levels], [data-me])) to ([data-roam-chat] > *) {
+  @import "../../packages/uix/src/styles/surface-tokens.css";
+  @import "../../packages/uix/src/styles/themes/index.css";
+  @import "../../packages/uix/src/styles/corners.css";
+  @import "../../packages/uix/src/styles/primitives.css";
+}
+
+@scope (body:has([data-dojo-app]) [data-base-ui-portal]:has([data-command-menu], [data-providers-models], [data-providers-levels], [data-me])) {
+  :scope:has([data-command-menu], [data-me]) [role=presentation][data-variant] { @apply bg-black/50! opacity-100! backdrop-blur-none!; }
+  [data-me] {
+    --semantic-color-background-surface: var(--surface-3);
+    --semantic-color-background-canvas: var(--surface-5);
+    --semantic-color-background-fill-secondary: var(--fluid-hover);
+    --semantic-color-background-fill-secondary-hover: var(--fluid-active);
+    --semantic-color-background-fill-ghost-hover: var(--fluid-hover);
+    --semantic-color-background-fill-selected: var(--fluid-active);
+    --semantic-color-background-fill-selected-hover: var(--fluid-active);
+    --semantic-color-border-secondary: var(--fluid-hairline);
+    --semantic-color-icon-primary: var(--fluid-foreground);
+    --semantic-color-text-accent: var(--brand);
+    @apply bg-(--surface-5)! text-(--fluid-foreground)! antialiased;
+    &:is([data-me=modal]) {
+      @apply border-0! [box-shadow:var(--shadow-5)]! corner-squircle rounded-[calc(12px*var(--squircle-factor))]!;
+    }
+    :is([data-me-section], button, input):not([data-dojo-tools] *) {
+      @apply corner-squircle rounded-[calc(8px*var(--squircle-factor))]!;
+    }
+    [data-me-name-field] { @apply bg-(--fluid-hover)! text-(--fluid-foreground)! border-(--fluid-hairline)!; }
+    [data-me-sign-out] { @apply text-(--fluid-foreground)!; }
+    [data-me-section] {
+      @apply min-h-10! gap-3! px-2.5! text-(--fluid-muted)! hover:bg-(--fluid-hover)!;
+      svg { @apply size-4!; }
+      &[aria-current=page] { @apply bg-(--fluid-active)! text-(--fluid-foreground)!; }
+    }
+  }
+  [data-command-menu] {
+    @apply max-w-[600px]! border-0! bg-(--surface-5)! text-(--fluid-foreground)! [box-shadow:var(--shadow-5)]!
+      corner-squircle rounded-[calc(12px*var(--squircle-factor))]! sm:top-[14vh]!;
+  }
+  :is([data-command-menu], [data-providers-models], [data-providers-levels], [data-me]) {
+    &, & *:not([data-dojo-tools] *) { @apply [font-family:var(--semantic-font-family-ui)]!; }
+    --semantic-font-family-ui: var(--ui-font, "Inter Variable", sans-serif);
+    --semantic-color-text-primary: var(--fluid-foreground);
+    --semantic-color-text-secondary: var(--fluid-muted);
+    --semantic-color-icon-secondary: var(--fluid-muted);
+    --semantic-color-border-primary: var(--fluid-hairline);
+    --semantic-typography-ui-primary: var(--fs-body)/var(--lh-body) var(--semantic-font-family-ui);
+    --semantic-typography-ui-secondary: var(--fs-caption)/var(--lh-caption) var(--semantic-font-family-ui);
+  }
+  [data-command-menu] {
+    &, & * { @apply antialiased [font-variation-settings:'opsz'_14]!; }
+    [role=search] input { @apply leading-5! font-normal!; }
+    [role=search] > span > [aria-hidden=true] [data-dojo-glyph] svg {
+      @apply fill-none stroke-current stroke-[1.8] [stroke-linecap:round] [stroke-linejoin:round];
+    }
+    [role=search] { @apply min-h-[52px]! gap-2.5! px-4! py-0! border-(--fluid-hairline)!; }
+    [role=search] svg { @apply size-[18px]!; }
+    [data-command-chip] svg { @apply size-3.5!; }
+    [role=listbox] { @apply gap-0! px-1.5! pt-1! pb-2!; }
+    [data-command-group] > [id]:not([role]) { @apply px-2.5! pt-2.5! pb-1! leading-5! font-medium!; }
+    [data-command-row] {
+      @apply min-h-10! gap-3! px-2.5! py-0! rounded-[calc(10px*var(--squircle-factor))]!;
+      > [aria-hidden=true]:first-child { @apply grid! size-[26px]! place-items-center!; }
+      svg { @apply size-4!; }
+    }
+    [data-command-row][data-highlighted] svg { @apply text-(--fluid-foreground)!; }
+  }
+  [data-command-menu] input { @apply text-[length:var(--fs-subtitle)]!; }
+  [data-command-chip] { @apply corner-squircle rounded-lg! border-(--fluid-hairline)! bg-(--fluid-hover)!; }
+  [data-command-group] { @apply gap-0!; }
+  [role=option] {
+    @apply corner-squircle rounded-[calc(8px*var(--squircle-factor))]! transition-colors duration-(--motion-fast) ease-(--ease-fast);
+  }
+  [role=option][data-highlighted] { @apply bg-(--fluid-hover)!; }
+  [data-command-label] { @apply min-w-0! shrink!; }
+  [data-command-hint] { @apply max-w-[40%]! shrink-0!; }
+
+  :is([data-providers-models], [data-providers-levels]) {
+    @apply p-1! border-0! after:border-0! bg-(--surface-3)! [box-shadow:var(--shadow-4)]! corner-squircle rounded-[calc(12px*var(--squircle-factor))]!;
+    [role=listbox] { @apply p-0! gap-px!; }
+    [role=option] {
+      @apply min-h-8! pointer-coarse:min-h-11! px-2.5! py-0! gap-[9px]! text-(--fluid-foreground)! cursor-pointer!;
+    }
+    [aria-selected=true] { @apply font-[550]!; }
+    [aria-selected=true]:not([data-highlighted]) { @apply bg-transparent!; }
+  }
+  [data-providers-models] > [role=group] {
+    @apply h-[34px]! mb-1! px-2.5! border-0! bg-(--fluid-hover)! corner-squircle rounded-[calc(10px*var(--squircle-factor))]!;
+  }
+  [data-providers-level] > :has([data-providers-check]) { @apply self-center! items-center!; }
+  [data-providers-check] svg { @apply size-4!; }
+  [data-providers-search] { @apply text-[length:var(--fs-body)]!; }
+  [data-providers-group] > [aria-hidden=true] {
+    @apply bg-(--surface-3)! text-[length:var(--fs-caption)]! text-(--fluid-muted)! font-[550]!;
+  }
+  [data-providers-model] > span:first-child { @apply text-[length:var(--fs-caption)]! text-(--fluid-muted)! font-normal!; }
+}
+
+@scope ([data-dojo-app] [data-sessions-location], body:has([data-dojo-app] [data-roam-chat]) [data-base-ui-portal] [data-command-menu]) {
+  [data-dojo-glyph] { @apply contents; }
+  svg:has(+ [data-dojo-glyph]) { @apply hidden!; }
+}

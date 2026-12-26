@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { createContext, useContext, useSyncExternalStore } from "react";
 import catalog from "../styles/themes/catalog.json";
 import { editorSchemes, type EditorSchemeId } from "./code-editor-theme";
 import { themeViewTransition } from "./view-transition";
@@ -106,8 +106,13 @@ function subscribePageMode(listener: () => void) {
   return () => observer.disconnect();
 }
 const pageMode = (): PageMode => (document.documentElement.matches('.dark, [data-theme="dark"]') ? "dark" : "light");
+export const HostedMode = createContext<{ mode: PageMode; setMode(mode: PageMode): void } | undefined>(undefined);
+export function useSetPageMode() {
+  return useContext(HostedMode)?.setMode ?? setPageMode;
+}
 export function usePageMode() {
-  return useSyncExternalStore(subscribePageMode, pageMode, () => "dark" as PageMode);
+  const local = useSyncExternalStore(subscribePageMode, pageMode, () => "dark" as PageMode);
+  return useContext(HostedMode)?.mode ?? local;
 }
 export function setPageMode(mode: PageMode) {
   if (pageMode() === mode) return;

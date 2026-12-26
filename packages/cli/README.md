@@ -7,6 +7,10 @@ Installable coding dojos that turn your AI agent into a sensei.
 Requires Node.js 24 or newer for the local agent and authoring runtime. Course
 toolchains are configured separately by each course.
 
+See [Quickstart](https://dojo.foo/docs/quickstart) for alternate package runners.
+Choose [Standalone](https://dojo.foo/docs/installation) for local agents or
+[Pi Roam](https://dojo.foo/docs/installation/pi-roam) to chat with your Roam provider.
+
 ```sh
 npx dojofoo               # open the dashboard and first-run setup
 npx dojofoo install       # set up your dojo (auto-detects your agent via env vars)

@@ -81,8 +81,9 @@ for (const [id, title] of [
       expect(blocks.length).toBeGreaterThan(0);
       expect(blocks.every(block => block.type === "html")).toBe(true);
       for (const match of current.content.matchAll(/https:\/\/dojo\.foo\/(docs|authoring)([^\s)#]*)/gu)) {
-        const path = `${match[1]}${match[2] || "/index"}`;
-        expect(existsSync(resolve(sources, "../apps/web/content", `${path}.mdx`)), path).toBe(true);
+        const path = `${match[1]}${match[2]}`;
+        const page = resolve(sources, "../apps/web/content", path);
+        expect(existsSync(`${page}.mdx`) || existsSync(resolve(page, "index.mdx")), path).toBe(true);
       }
     }
     else if (current.type === "question") {

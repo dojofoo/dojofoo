@@ -1,3 +1,4 @@
+import { courseHost } from "@/components/course-host";
 import { useEffect, useRef } from "react";
 
 export type PageSocketMessage = { method?: string; params?: unknown; id?: string | number; result?: unknown; error?: { message?: string } };
@@ -13,7 +14,7 @@ export function usePageSocket(page: { workspace?: string; course?: string; lesso
   const closed = useRef(onClose);
   closed.current = onClose;
   useEffect(() => {
-    if (!page.workspace || !page.course) return;
+    if (courseHost || !page.workspace || !page.course) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let delay = 250;

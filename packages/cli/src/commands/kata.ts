@@ -185,7 +185,7 @@ function kataIntroDone(root: string): void {
     const workspaceRel = relative(root, target.workspacePath);
     console.log(prompt(`run: ${CLI} kata --open
 
-Do NOT read ${workspaceRel} until the student runs /kata again — let them write the code first.`));
+Do NOT read ${workspaceRel} until the student asks for feedback — let them write the code first.`));
   }
 }
 
@@ -358,7 +358,7 @@ function check(root: string, args: string[]): void {
 Then ${invokeAsk()} to ask the student:
 - "Review" (Get feedback on idiomatic patterns and potential improvements) → read ${workspaceRel} and run: ${CLI} kata, suggest improvements (Socratic only)
 - "Move on" (Wrap up with key insight, then start next kata) → run: ${CLI} kata, follow On Completion (insight + bridge), then run: ${CLI} kata --start
-- "Pause" (Take a break, come back anytime) → give a friendly sign-off and remind them to run /kata when ready to continue`));
+- "Pause" (Take a break, come back anytime) → give a friendly sign-off and invite them to reopen the lesson when ready to continue`));
     return;
   }
 
@@ -371,7 +371,7 @@ Then ${invokeAsk()} to ask the student:
   console.log(prompt(`${invokeAsk()} to ask the student:
 - "Help me" (Get hints based on failing tests) → run: ${CLI} kata, use the Test Map
 - "Keep working" (Continue on your own) → encourage them
-- "Pause" (Take a break, come back anytime) → give a friendly sign-off and remind them to run /kata when ready to continue`));
+- "Pause" (Take a break, come back anytime) → give a friendly sign-off and invite them to reopen the lesson when ready to continue`));
 }
 
 function list(root: string): void {

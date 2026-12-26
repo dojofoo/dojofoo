@@ -1,5 +1,3 @@
-@custom-variant dark (&:is(.dark *));
-
 /* One mono everywhere: Iosevka, as in the app and the website (loaded by the app – see .storybook/preview). A plain
    @theme, so the variable exists for component CSS too, not only for the font-mono utility */
 @theme {
@@ -117,28 +115,6 @@
       from var(--button-disabled) calc(0.96 * pow(l, 1.25)) c h
     );
   }
-}
-
-@utility button-border-sibling {
-  background: linear-gradient(
-    to bottom right,
-    var(--button-border-surface),
-    color-mix(in oklch, var(--button-border-surface) 80%, white 20%) 80%
-  );
-}
-
-@keyframes input-water-touch {
-  0%, 100% {
-    transform: scale(1);
-  }
-  45% {
-    transform: scale(0.985);
-  }
-}
-
-@utility input-water-touch {
-  animation: input-water-touch 320ms cubic-bezier(0.16, 1, 0.3, 1);
-  transform-origin: center;
 }
 
 .dark {

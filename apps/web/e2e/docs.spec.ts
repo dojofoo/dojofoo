@@ -67,10 +67,10 @@ test("docs pages navigate in place, copy their Markdown, link their sections and
   await expect(page).toHaveURL(/\/docs$/);
   await expect(page.getByRole("heading", { name: "Usage", exact: true })).toBeInViewport();
   const opened = page.context().waitForEvent("page");
-  await tree.getByRole("link", { name: "Installation", exact: true }).click({ modifiers: ["ControlOrMeta"] });
+  await tree.getByRole("link", { name: "Standalone", exact: true }).click({ modifiers: ["ControlOrMeta"] });
   const tab = await opened;
   await expect(tab).toHaveURL(/\/docs\/installation$/);
-  await expect(tab.getByRole("heading", { name: "Installation", exact: true })).toBeVisible();
+  await expect(tab.getByRole("heading", { name: "Standalone", exact: true })).toBeVisible();
   await tab.close();
   expect(errors).toEqual([]);
 });
@@ -100,9 +100,24 @@ test("Installation uses shared command controls and preserves the agent setup pr
       writeText: async (text: string) => { document.documentElement.dataset.copiedCommand = text; },
     } });
   });
-  await page.goto("/docs/installation");
+  await page.goto("/docs/quickstart");
   await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
-  await expect(page.getByRole("heading", { name: "Installation", exact: true })).toBeVisible();
+  const article = page.getByRole("article");
+  for (const [runner, command] of [
+    ["pnpm", "pnpm dlx dojofoo"], ["Bun", "bunx dojofoo"],
+    ["Yarn", "yarn dlx -p npm npx dojofoo"], ["npx", "npx dojofoo"],
+  ] as const) {
+    await article.getByRole("tab", { name: runner, exact: true }).click();
+    await article.getByRole("button", { name: "Copy " + command, exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-copied-command", command);
+  }
+  const pages = page.getByRole("complementary", { name: "Pages" });
+  await expect(pages.getByText("Installation", { exact: true })).toBeVisible();
+  await pages.getByRole("link", { name: "Pi Roam", exact: true }).click();
+  await expect(article).toContainText("pi-roam plugin install npm:@dojofoo/roam-plugin");
+  await pages.getByRole("link", { name: "Standalone", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-hydrated", "true");
+  await expect(page.getByRole("heading", { name: "Standalone", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Copy npx dojofoo install", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-copied-command", "npx dojofoo install");
   await page.getByRole("button", { name: "Copy Prompt", exact: true }).click();

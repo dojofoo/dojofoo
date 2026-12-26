@@ -42,6 +42,7 @@ const replyStep = (reply: Reply, event: { type: "send"; answers: Record<string, 
 
 export function AgentQuestion({
   className,
+  shortcutsRequireFocus,
   answers,
   disabled = false,
   failure,
@@ -50,6 +51,7 @@ export function AgentQuestion({
   questions,
 }: {
   className?: string;
+  shortcutsRequireFocus?: boolean;
   answers?: Record<string, AskUserAnswer>;
   disabled?: boolean;
   failure?: string;
@@ -62,6 +64,7 @@ export function AgentQuestion({
   return (
     <>
     <AskUserQuestions
+      shortcutsRequireFocus={shortcutsRequireFocus}
       answers={answers ?? (reply.status === "sent" ? reply.answers : undefined)}
       className={["max-sm:[&_.ui-button__icon]:hidden", className].filter(Boolean).join(" ")}
       shape="rounded"

@@ -93,21 +93,18 @@ describe("the workspace install writes", () => {
     expect(LAYOUT.map(({ agent }) => agent).sort()).toEqual(Object.keys(AGENTS).sort());
   });
 
-  it.each(LAYOUT)("for $agent: canonical commands, links to them, one skill and the settings", async ({ agent, commands, settings }) => {
+  it.each(LAYOUT)("for $agent: the dojo command, its link, one skill and the settings", async ({ agent, commands, settings }) => {
     await install(["--agent", agent]);
 
-    for (const name of ["dojo", "kata"]) {
-      const canonical = resolve(root, ".agents/commands", `${name}.md`);
-      expect(lstatSync(canonical).isFile()).toBe(true);
-      if (commands) {
-        const link = resolve(root, commands, `${name}.md`);
-        expect(readlinkSync(link)).toBe(`../../.agents/commands/${name}.md`);
-        expect(readFileSync(link, "utf8")).toBe(readFileSync(canonical, "utf8"));
-      }
+    const canonical = resolve(root, ".agents/commands/dojo.md");
+    expect(lstatSync(canonical).isFile()).toBe(true);
+    expect(lstatSync(resolve(root, ".agents/commands/kata.md"), { throwIfNoEntry: false })).toBeUndefined();
+    if (commands) {
+      const link = resolve(root, commands, "dojo.md");
+      expect(readlinkSync(link)).toBe("../../.agents/commands/dojo.md");
+      expect(readFileSync(link, "utf8")).toBe(readFileSync(canonical, "utf8"));
+      expect(lstatSync(resolve(root, commands, "kata.md"), { throwIfNoEntry: false })).toBeUndefined();
     }
-    const kataCommand = readFileSync(resolve(root, ".agents/commands/kata.md"), "utf8");
-    expect(kataCommand).toContain("npx dojofoo status");
-    expect(kataCommand).not.toContain("`dojo status`");
     expect(existsSync(resolve(root, ".agents/skills/dojofoo/SKILL.md"))).toBe(true);
     if (commands) expect(existsSync(resolve(root, commands, "../skills"))).toBe(false);
     for (const other of [".claude/settings.json", ".opencode/settings.json", ".codex/settings.json", ".pi/settings.json", ".agents/settings.json"]) {

@@ -13,14 +13,14 @@ export const kyoshiSkills = {
   "teaching-evals": ["SKILL.md"],
 } as const;
 
-export function kyoshiInstructions() {
+export function kyoshiInstructions(harness = read("NATIVE-HARNESS.md")) {
   const skills = Object.entries(kyoshiSkills).flatMap(([skill, files]) =>
     files.map(file => {
       const source = read(`skills/${skill}/${file}`);
       // Templates are shown verbatim under their file name, ready to fill.
       return file.endsWith(".tmpl") ? `### ${file}\n\n\`\`\`md\n${source}\n\`\`\`` : withoutFrontmatter(source);
     }));
-  return [read("KYOSHI.md"), ...skills, read("NATIVE-HARNESS.md")].join("\n\n");
+  return [read("KYOSHI.md"), ...skills, harness].join("\n\n");
 }
 
 export default defineInstructions({ content: `${kyoshiInstructions()}\n` });

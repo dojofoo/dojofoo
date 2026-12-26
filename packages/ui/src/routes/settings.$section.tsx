@@ -1,6 +1,6 @@
-import { Link, createFileRoute, notFound, useLocation, useRouter } from "@tanstack/react-router";
+import { CourseBrand } from "@/components/course-host";
+import { createFileRoute, notFound, useLocation, useRouter } from "@tanstack/react-router";
 import { AppShell } from "@dojofoo/uix/components/app-shell";
-import { BrandLogo } from "@dojofoo/uix/components/brand-logo";
 import { useAccountMenu } from "@/hooks/use-account-menu";
 import { AccountSettingsContent, type AccountTab } from "@/components/account-settings";
 import { DashboardPalette } from "@/components/dashboard-palette";
@@ -34,7 +34,7 @@ function SettingsPage() {
   const { account, toast } = useAccountMenu();
   const [paletteOpen, setPaletteOpen] = useState(false);
   return <div className="h-dvh overflow-hidden"><AppShell {...account} workspace="Dojo" sidebarWidth="18rem" showNews={false} showOnboarding={false}
-    brand={<Link to="/" aria-label="Dojo dashboard" className="flex items-center"><BrandLogo className="aspect-[2567/1211] h-6 w-auto" /></Link>}
+    brand={<CourseBrand />}
     navigation={dashboardNavigation()} navigationKey={dashboardNavigationKey} active={[]}
     onNavigate={id => { void navigate({ to: id === "explore" ? "/explore" : "/" }); }} onSearch={() => setPaletteOpen(true)}>
     <AccountSettingsContent tab={sections[section as Section]} name={account.user.name}

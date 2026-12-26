@@ -1,3 +1,4 @@
+import { courseHost } from "./course-host.ts";
 /** Resolve authored relative links through the course's existing asset boundary. */
 export function courseAssetUrl(source: string, basePath: string | null, workspaceId: string, courseId?: string): string {
   if (/^(?:https?:|mailto:|#)/iu.test(source)) return source;
@@ -8,5 +9,6 @@ export function courseAssetUrl(source: string, basePath: string | null, workspac
     else if (part && part !== ".") parts.push(part);
     return parts;
   }, []).join("/");
-  return `/api/interactive/asset?workspace=${encodeURIComponent(workspaceId)}&path=${encodeURIComponent(path)}${courseId ? `&course=${encodeURIComponent(courseId)}` : ""}`;
+  const url = `/api/interactive/asset?workspace=${encodeURIComponent(workspaceId)}&path=${encodeURIComponent(path)}${courseId ? `&course=${encodeURIComponent(courseId)}` : ""}`;
+  return courseHost ? courseHost.asset(url) : url;
 }

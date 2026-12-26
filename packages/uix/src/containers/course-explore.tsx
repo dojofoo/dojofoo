@@ -2,8 +2,8 @@ import type { CSSProperties, ReactNode } from "react";
 import { AppDirectory, type App, type AppCategory } from "../components/app-directory";
 import { Icon } from "../components/app-shell";
 import { Button } from "../components/button";
-import { CardFigure, CardMark, CardText, CardTitle, ColorCard, ColorCardButton, ColorCardTag } from "../components/color-card";
-import { CourseArt, CourseCard, type CourseInfo } from "../components/course-card";
+import { CardFigure, CardText, CardTitle, ColorCard, ColorCardButton, ColorCardTag } from "../components/color-card";
+import { CourseArt, CourseCard, CourseMark, courseColor, type CourseInfo } from "../components/course-card";
 import { TestimonialHighlight, type Testimonial } from "../components/testimonial-highlight";
 import { CommentsIcon, DoneIcon, LearnersIcon, LikesIcon } from "../lib/icons";
 
@@ -75,8 +75,9 @@ export function CourseExplore({ courses, categories = [], installed = [], busy, 
         categories: item.categories ?? [], logo: <CourseArt art={item.art} size={24} />, essential: item.rating !== undefined && item.rating >= 4.7, connected: installed.includes(item.id) }))}
       renderApps={apps => <div className="lj-grid lj-grid--cards">{apps.map(app => {
         const item = courses.find(item => item.id === app.id)!;
-        return <ColorCard key={item.id} color={`oklch(0.58 0.2 ${item.art.hue})`} aria-label={item.title}
-          header={<><CardMark>{item.mark ?? item.author}</CardMark>{item.rating !== undefined ? <CardFigure>★ {item.rating.toFixed(1)}</CardFigure> : item.version && <CardFigure>{item.version}</CardFigure>}</>}
+        return <ColorCard key={item.id} color={courseColor(item.art)} foreground={item.art.foreground} aria-label={item.title}
+          shader={item.shader ?? "topography"} seed={item.repo ?? item.title}
+          header={<><CourseMark art={item.art} fallback={item.mark ?? item.author} />{item.rating !== undefined ? <CardFigure>★ {item.rating.toFixed(1)}</CardFigure> : item.version && <CardFigure>{item.version}</CardFigure>}</>}
           main={<CardTitle>{item.title}</CardTitle>}
           footer={<><CardText label={item.updated ? "Updated" : undefined} value={item.updated} />{installed.includes(item.id) && !onOpen
             ? <ColorCardTag><Icon icon={DoneIcon} size={13} />Installed</ColorCardTag>

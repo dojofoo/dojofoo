@@ -1,6 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { CourseBrand } from "@/components/course-host";
+import { createFileRoute } from "@tanstack/react-router";
 import { AppShell, Icon } from "@dojofoo/uix/components/app-shell";
-import { BrandLogo } from "@dojofoo/uix/components/brand-logo";
 import { Breadcrumbs } from "@dojofoo/uix/components/breadcrumbs";
 import { LessonBrief } from "@dojofoo/uix/components/lesson-brief";
 import { BackIcon } from "@dojofoo/uix/icons";
@@ -35,7 +35,7 @@ function KataPage() {
   }, [name]);
 
   return <div className="h-dvh overflow-hidden"><AppShell {...account} workspace="Dojo" sidebarWidth="18rem" showNews={false} showOnboarding={false}
-    brand={<Link to="/" aria-label="Dojo dashboard" className="flex items-center"><BrandLogo className="aspect-[2567/1211] h-6 w-auto" /></Link>}
+    brand={<CourseBrand />}
     navigation={[]}>
     <div className="px-6 py-5 md:px-10">
       <Breadcrumbs items={[{ label: "Dashboard", icon: <Icon icon={BackIcon} size={14} />, onClick: () => { void navigate({ to: "/" }); } }, { label: name }]} />

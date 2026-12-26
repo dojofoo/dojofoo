@@ -1,3 +1,4 @@
+import { courseHost } from "@/components/course-host";
 import { createFileRoute, redirect, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { prepareEditor } from "@dojofoo/uix/lib/preload-editor";
@@ -33,13 +34,13 @@ export const Route = createFileRoute("/learn/$runId/{-$lessonId}")({
     });
     if (course.mode === "interactive") {
       await queryClient.ensureQueryData({ ...interactiveQuery(course.workspaceId, course.id), revalidateIfStale: true });
-      void queryClient.prefetchQuery(conversationQuery(course.workspaceId, { course: course.id }));
+      if (!courseHost) void queryClient.prefetchQuery(conversationQuery(course.workspaceId, { course: course.id }));
       return;
     }
     const lessonId = params.lessonId ?? course.kata ?? undefined;
     if (lessonId) {
       await queryClient.ensureQueryData({ ...lessonQuery(course.workspaceId, course.id, lessonId), revalidateIfStale: true });
-      void queryClient.prefetchQuery(conversationQuery(course.workspaceId, { course: course.id, lesson: lessonId }));
+      if (!courseHost) void queryClient.prefetchQuery(conversationQuery(course.workspaceId, { course: course.id, lesson: lessonId }));
       // The editor and Monaco load with the lesson's data, not when the page first needs them
       prepareEditor();
     }

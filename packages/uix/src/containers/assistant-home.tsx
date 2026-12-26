@@ -293,6 +293,9 @@ export type ComposerModel = { value?: string; name: string; effort?: string; eff
   /** The model the agent runs when none is chosen */
   isDefault?: boolean };
 export type ComposerAgent = { value: string; name: string; icon: IconGlyph; description?: string };
+
+/** Capabilities shared by the local course and authoring workspaces. */
+export const workspaceComposerOptions = { tray: false, dictation: false, plugins: false, queueing: true } as const;
 const defaultModels: ComposerModel[] = [
   { name: "Auto", description: "Picks the best model for each task", icon: AiMagicIcon },
   { name: "Claude", description: "Thoughtful writing and code", icon: AiBrain01Icon },

@@ -3,6 +3,7 @@
 @import "tw-animate-css";
 @import "../styles/fluid.css";
 @import "../styles/themes/dojofoo.css";
+@import "../styles/primitive-utilities.css";
 @import "../styles/primitives.css";
 @import "../styles/surface-tokens.css";
 @import "../styles/corners.css";

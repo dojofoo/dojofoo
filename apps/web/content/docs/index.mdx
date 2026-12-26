@@ -1,34 +1,29 @@
 ---
 title: Usage
-description: Documentation for using, authoring and understanding how dojos work.
+description: Start a course, practice with Sensei and keep your progress on your machine.
 ---
 
-Dojo.foo turns your coding agent into a teacher. You install a course into a project, and the
-agent works through it with you as your sensei: it explains, asks questions and runs the tests,
-but leaves the code to you.
+Dojo.foo turns your coding agent into a teacher. Sensei follows the course's notes,
+asks questions and runs checks while you write the code.
 
-## How it works
+## Start learning
 
-- A **course** (or *dojo*) is a Git repository of lessons. Kata courses are small exercises,
-  each with failing tests; interactive courses are guided steps.
-- The **sensei** is your agent, following the course's teaching notes. It hints and asks;
-  it doesn't hand out solutions.
-- Your work and progress stay in your project, as plain files you can commit.
-
-## Start
+Use the [Quickstart](/docs/quickstart) to launch the CLI with your preferred package
+runner. With Node.js 24 or newer, you can start with one command.
 
 ```sh
-npx dojofoo install
-npx dojofoo add dojofoo/effect-ts
 npx dojofoo
 ```
 
-Then `npx dojofoo` opens the first lesson in your browser. The [Quickstart](/docs/quickstart)
-walks through it.
+## Choose where to learn
 
-## Find your way
+- [Standalone](/docs/installation) opens Dojo in your browser and uses a local coding agent.
+- [Pi Roam](/docs/installation/pi-roam) adds Courses to Roam Home and uses your signed-in model provider.
 
-- [Installation](/docs/installation) – requirements, supported agents and local files
-- [Course marketplace](/docs/marketplace) – find a course to learn
-- [CLI](/docs/commands/install) – every `npx dojofoo` command
-- [Authoring](/authoring) – write a course of your own
+Both interfaces share courses and progress when connected to the same Dojo server.
+
+## Explore Dojo
+
+- [Marketplace](/docs/marketplace) lists interactive courses and kata exercises.
+- [CLI commands](/docs/commands/ui) let you manage the local server from a terminal.
+- [Authoring](/authoring) explains how to write a course of your own.

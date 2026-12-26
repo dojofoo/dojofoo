@@ -6,8 +6,6 @@
   overflow: visible;
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
-  background: var(--surface-muted);
-  color: var(--foreground);
   font-size: var(--text-xs);
   font-weight: 500;
 }

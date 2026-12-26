@@ -38,7 +38,7 @@ To start in the user's project:
 npx dojofoo
 \`\`\`
 
-It sets the folder up when needed (\`npx dojofoo install\`), then opens the lesson UI in the browser. Add a course with \`npx dojofoo add <owner>/<repository>\`.
+This opens the dashboard. See [Quickstart](${SITE_URL}/docs/quickstart) for other package runners. Use \`npx dojofoo install\` to set up coding agent skills or \`npx dojofoo add <owner>/<repository>\` to add a course. [Pi Roam](${SITE_URL}/docs/installation/pi-roam) uses the same local server.
 
 ## Dojos
 

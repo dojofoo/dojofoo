@@ -1,6 +1,6 @@
 import { AgentChatWorkspace } from "./learning-workspace";
 export { AgentChatWorkspace } from "./learning-workspace";
-import { learningWorkspaceCss as css } from "../lib/learning-workspace-styles";
+import "../styles/learning-workspace.css";
 import { paneViewTransition } from "../lib/view-transition";
 import { Switch } from "../components/switch";
 /*
@@ -152,9 +152,6 @@ export function AgentChatScreen(props: AgentChatScreenProps) {
 
   return (
     <AppShell active="Chat" nav={nav} groups={groups} {...props}>
-      <style href="ui-screen-agent-chat" precedence="default">
-        {css}
-      </style>
       <div ref={root} className="ui-as-chat" data-brief={briefOpen || undefined}>
         <section className="ui-as-chat__main">
           <header className="ui-as-chat__bar">
@@ -474,7 +471,7 @@ function schemeSwatches(theme: Record<string, unknown>) {
 /** The settings' color scheme choices on their own, styles included – for other screens that set the scheme; without
     notes, each is just its name and swatches */
 export function ColorSchemeChoices({ notes = true }: { notes?: boolean }) {
-  return <><style href="ui-screen-agent-chat" precedence="default">{css}</style><ColorSchemes notes={notes} /></>;
+  return <ColorSchemes notes={notes} />;
 }
 
 /** The editor's color scheme, apart from the theme: match the theme, or any scheme with any theme to compare */

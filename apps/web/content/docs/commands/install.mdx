@@ -8,6 +8,8 @@ npx dojofoo install [--claude] [--opencode] [--codex] [--agy] [--pi]
 ```
 
 Run it once in the folder you open in your agent. `setup` is an alias.
+To launch the dashboard, follow [Quickstart](/docs/quickstart). To add the Courses
+app to Roam, follow [Pi Roam installation](/docs/installation/pi-roam).
 
 ## Options
 
@@ -36,8 +38,7 @@ npx dojofoo install --agent opencode,pi  # several at once
 
 - Adds mise for your user when it's missing (not with `--skills`).
 - Creates `.dojo/config.yaml` and the `courses/` folder.
-- Writes the [deprecated](/docs/commands/kata) `/kata` and `/dojo` commands to
-  `.agents/commands/` and links them into each agent's folder, e.g. `.claude/commands/`.
+- Writes the `/dojo` command to `.agents/commands/dojo.md` and links it into each agent's folder, e.g. `.claude/commands/`.
 - Writes the dojofoo skill to `.agents/skills/dojofoo/SKILL.md`.
 - For Claude Code, adds permissions to `.claude/settings.json` so the agent may run `npx dojofoo`
   without asking. Your own settings and permission rules stay as they are.

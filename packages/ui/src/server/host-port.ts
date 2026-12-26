@@ -99,7 +99,7 @@ export async function deliverPractice(path: string, workspaceId: string, courseI
 }
 
 /** Sensei's course material: an interactive course's current lesson (without its references) and its DOJO.md. */
-async function interactiveContext(path: string, courseId: string): Promise<InteractiveContext> {
+export async function interactiveContext(path: string, courseId: string): Promise<InteractiveContext> {
   const { references: _references, ...lesson } = getInteractiveLesson(path, courseId);
   const guidance = readDojoMd(path, courseId);
   const title = readCourseManifest(path, courseId).name ?? courseId;
@@ -173,21 +173,26 @@ type FileMarker = { sha256: string; secret: string; revision: number };
 const markersKey = Symbol.for("dojofoo.host-port.file-markers");
 const markers = ((globalThis as Record<symbol, unknown>)[markersKey] ??= new Map<string, FileMarker>()) as Map<string, FileMarker>;
 
-/** Sensei's kata material: the lesson's context (file, latest check, evidence), DOJO.md, and its SENSEI.md with its fragment ids. */
-async function kataContext(path: string, workspaceId: string, record: SessionRecord, options: { instructions: boolean }): Promise<KataContext> {
-  const courseId = courseOf(record);
-  const lessonId = lessonOf(record);
+export async function kataMaterial(path: string, courseId: string, lessonId: string): Promise<KataContext> {
   const lesson = await readLesson(path, courseId, lessonId);
   if (!lesson) throw new HostPortFailure(404, "lesson_not_found", "Lesson not found.");
   const context = dojoLessonContext(lesson);
   const guidance = readDojoMd(path, courseId) ?? "";
   const source = lessonSource(path, courseId, lessonId);
-  const body: KataContext = { kind: "kata", hash: createHash("sha256").update(JSON.stringify({ context, guidance, source })).digest("hex"),
+  return { kind: "kata", hash: createHash("sha256").update(JSON.stringify({ context, guidance, source })).digest("hex"),
     course: { id: courseId, title: lesson.course?.title ?? courseId }, guidance,
     lesson: { id: lessonId, source, fragmentIds: Object.keys(lesson.fragments) }, context };
+}
+
+/** Sensei's kata material: the lesson's context (file, latest check, evidence), DOJO.md, and its SENSEI.md with its fragment ids. */
+async function kataContext(path: string, workspaceId: string, record: SessionRecord, options: { instructions: boolean }): Promise<KataContext> {
+  const courseId = courseOf(record);
+  const lessonId = lessonOf(record);
+  const body = await kataMaterial(path, courseId, lessonId);
+  const { context } = body;
   if (options.instructions) return body;
   const secret = hosts.get(hostKey(workspaceId, "sensei"))?.secret ?? "";
-  const sha256 = createHash("sha256").update(lesson.code).digest("hex");
+  const sha256 = createHash("sha256").update(context.learner.file.content).digest("hex");
   const marker = markers.get(record.id);
   const unchanged = marker?.sha256 === sha256 && marker.secret === secret && marker.revision === record.revision;
   markers.set(record.id, { sha256, secret, revision: record.revision });

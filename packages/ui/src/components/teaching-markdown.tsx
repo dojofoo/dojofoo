@@ -1,3 +1,4 @@
+import { courseHost, courseRequest } from "./course-host";
 import { ShikiMagicMovePrecompiled } from "@shikijs/magic-move/react";
 import { mermaid } from "@streamdown/mermaid";
 import { useEffect, useMemo, useState } from "react";
@@ -19,7 +20,7 @@ export function TeachingMarkdown({ source, basePath = null, workspaceId = "", co
   useEffect(() => {
     if (prepared) return;
     const controller = new AbortController();
-    fetch("/api/teaching/preview", {
+    courseRequest("/api/teaching/preview", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: request, signal: controller.signal,
     }).then(async (response) => {
@@ -47,7 +48,14 @@ export function TeachingDocument({ blocks }: { blocks: TeachingBlock[] }) {
 
 const popupOptions: HTMLReactParserOptions = {
   replace(node) {
-    if (!(node instanceof Element) || !node.attribs.class?.split(" ").includes("twoslash-hover")) return;
+    if (!(node instanceof Element)) return;
+    if (courseHost) {
+      for (const key of ["src", "href"]) {
+        const path = node.attribs[key];
+        if (path?.startsWith("/api/interactive/asset?")) node.attribs[key] = courseHost.asset(path);
+      }
+    }
+    if (!node.attribs.class?.split(" ").includes("twoslash-hover")) return;
     const popup = node.children.find((child) => child instanceof Element && child.attribs.class?.includes("twoslash-popup-container"));
     if (!(popup instanceof Element)) return;
     return <Tooltip className="teaching-markdown twoslash max-w-[min(36rem,80vw)] rounded-none border border-border bg-background p-3 text-foreground shadow-surface-4" content={domToReact(popup.children as DOMNode[])}>

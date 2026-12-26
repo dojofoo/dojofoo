@@ -1,3 +1,4 @@
+import { courseHost } from "@/components/course-host";
 /** `LAUNCH_TOKEN_HEADER` in @dojofoo/harness/api; that entry is server-side. */
 const header = "x-dojofoo-launch-token";
 
@@ -31,6 +32,7 @@ async function refusedToken(response: Response): Promise<boolean> {
 
 /** `fetch` for a token-checked route. A refused token is fetched again once and the request retried once. */
 export async function launchFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  if (courseHost) return courseHost.request(url, init);
   const send = async (refresh: boolean) => {
     const headers = new Headers(init.headers);
     headers.set(header, await token(refresh));
