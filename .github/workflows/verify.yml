@@ -53,5 +53,7 @@ jobs:
         run: |
           tarball=$(pnpm --config.ignore-scripts=true pack --json --pack-destination "$RUNNER_TEMP" | node -p "JSON.parse(require('node:fs').readFileSync(0)).filename")
           tar -xzf "$tarball" -C "$RUNNER_TEMP"
+          # Roam installs the unpacked package as the project root.
+          (cd "$RUNNER_TEMP/package" && npm install --omit dev --legacy-peer-deps --ignore-scripts --no-audit --no-fund)
           pnpm exec pi-roam plugin check "$RUNNER_TEMP/package"
           ROAM_PLUGIN="$RUNNER_TEMP/package" node --test test/access.mjs
