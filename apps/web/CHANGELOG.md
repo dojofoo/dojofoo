@@ -1,5 +1,13 @@
 # @dojofoo/web
 
+## 0.1.5
+
+### Patch Changes
+
+- 3b069cb: Install Dojo with the Pi Roam plugin and start it automatically when Courses opens. Reuse an existing compatible server.
+- Updated dependencies [3b069cb]
+  - @dojofoo/ui@0.2.12
+
 ## 0.1.4
 
 ### Patch Changes

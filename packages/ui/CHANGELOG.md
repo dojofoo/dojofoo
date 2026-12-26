@@ -1,5 +1,14 @@
 # @dojofoo/ui
 
+## 0.2.12
+
+### Patch Changes
+
+- 3b069cb: Use one course SDK for the MDX catalogue, validation, typed custom views and browser controls. Kyoshi uses the same component definitions as the course reader. Native lessons keep the shared Dojo interface.
+- Updated dependencies [3b069cb]
+  - @dojofoo/course-sdk@0.1.0
+  - @dojofoo/agents@0.2.10
+
 ## 0.2.11
 
 ### Patch Changes

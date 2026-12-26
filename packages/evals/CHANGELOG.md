@@ -1,5 +1,12 @@
 # @dojofoo/evals
 
+## 0.0.15
+
+### Patch Changes
+
+- Updated dependencies [3b069cb]
+  - @dojofoo/agents@0.2.10
+
 ## 0.0.14
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@dojofoo/course-sdk",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Author and validate Dojo.foo lessons and build interactive course views.",
   "license": "FSL-1.1-ALv2",
   "repository": {

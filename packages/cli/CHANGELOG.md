@@ -1,5 +1,14 @@
 # dojofoo
 
+## 0.8.3
+
+### Patch Changes
+
+- 3b069cb: Course authors can set `ratio` on `Course.Header` to frame an image or video. Existing headers keep their original proportions.
+- 3b069cb: Use one course SDK for the MDX catalogue, validation, typed custom views and browser controls. Kyoshi uses the same component definitions as the course reader. Native lessons keep the shared Dojo interface.
+- Updated dependencies [3b069cb]
+  - @dojofoo/agents@0.2.10
+
 ## 0.8.2
 
 ### Patch Changes
