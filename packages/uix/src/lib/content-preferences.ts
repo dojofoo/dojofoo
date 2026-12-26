@@ -1,3 +1,5 @@
+import { preferenceStore } from "./preference-store";
+import { useHostedUI } from "./hosted-ui";
 import { useSyncExternalStore } from "react";
 
 export type ContentKind = "material" | "video" | "slides" | "code";
@@ -30,22 +32,18 @@ export function parseContentPreferences(value: unknown): ContentPreferences {
     }))];
   })) as ContentPreferences;
 }
-const key = "uix:content-preferences";
-function load() {
-  try { return parseContentPreferences(JSON.parse(localStorage.getItem(key) ?? "null")); }
-  catch { return parseContentPreferences(null); }
+export function createContentPreferences(persist: boolean) {
+  const store = preferenceStore(defaultContentPreferences, parseContentPreferences, persist ? "uix:content-preferences" : undefined);
+  function set<K extends ContentKind>(section: K, patch: Partial<ContentPreferences[K]>) {
+    const current = store.snapshot();
+    store.set(parseContentPreferences({ ...current, [section]: { ...current[section], ...patch } }));
+  }
+  return { ...store, set, reset: (section: ContentKind) => set(section, defaultContentPreferences[section]) };
 }
-let state = typeof window === "undefined" ? defaultContentPreferences : load();
-const listeners = new Set<() => void>();
-export function setContentPreferences<K extends ContentKind>(section: K, patch: Partial<ContentPreferences[K]>) {
-  state = parseContentPreferences({ ...state, [section]: { ...state[section], ...patch } });
-  try { localStorage.setItem(key, JSON.stringify(state)); } catch { /* Keep choices for this visit when storage is unavailable. */ }
-  listeners.forEach(listener => listener());
-}
-export function resetContentPreferences(section: ContentKind) {
-  setContentPreferences(section, defaultContentPreferences[section]);
-}
-const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+
+const standalone = createContentPreferences(true);
+export const useContentStore = () => useHostedUI()?.preferences.content ?? standalone;
 export function useContentPreferences() {
-  return useSyncExternalStore(subscribe, () => state, () => defaultContentPreferences);
+  const store = useContentStore();
+  return useSyncExternalStore(store.subscribe, store.snapshot, () => defaultContentPreferences);
 }

@@ -1,3 +1,4 @@
+import { useShortcut } from "../lib/shortcuts";
 import "../styles/command-palette.css";
 import { useEffect, useRef, useState } from "react";
 import { CommandMenu, type CommandGroup, type CommandMenuProps } from "./command-menu";
@@ -26,8 +27,6 @@ export function CommandPalette({ open, onOpenChange, groups, onRun, placeholder,
   const dialog = useRef<HTMLDialogElement>(null);
   // The menu stays mounted through the exit fade, then leaves – its own ⌘K listener shouldn't run while closed
   const [mounted, setMounted] = useState(open);
-  const latest = useRef({ open, onOpenChange });
-  latest.current = { open, onOpenChange };
 
   useEffect(() => {
     const box = dialog.current;
@@ -42,15 +41,11 @@ export function CommandPalette({ open, onOpenChange, groups, onRun, placeholder,
     return () => window.clearTimeout(t);
   }, [open]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!isOptionK(e)) return;
-      e.preventDefault();
-      latest.current.onOpenChange(!latest.current.open);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useShortcut(e => {
+    if (!isOptionK(e)) return;
+    e.preventDefault();
+    onOpenChange(!open);
+  });
 
   return (
     <dialog
@@ -59,7 +54,7 @@ export function CommandPalette({ open, onOpenChange, groups, onRun, placeholder,
       aria-label={menu.searchLabel ?? "Command menu"}
       // Esc belongs to the menu first (it clears the search); an empty search then closes through onClose
       onCancel={(e) => e.preventDefault()}
-      onClose={() => latest.current.open && onOpenChange(false)}
+      onClose={() => open && onOpenChange(false)}
       // A click on the backdrop lands on the dialog itself
       onClick={(e) => e.target === e.currentTarget && onOpenChange(false)}
     >

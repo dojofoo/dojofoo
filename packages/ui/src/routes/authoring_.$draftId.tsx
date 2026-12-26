@@ -1,5 +1,6 @@
+import { useShortcut } from "@dojofoo/uix/lib/shortcuts";
 import { LeaveEditorDialog } from "@/components/leave-editor-dialog";
-import { CourseBrand, courseHref, courseHost, courseRequest, mentorCommands } from "@/components/course-host";
+import { useCourses, CourseBrand, CourseMentor } from "@/components/course-host";
 import { courseEvalsEnabled } from "@/lib/course-evals";
 import { courseChapters } from "@dojofoo/config/chapters";
 import { AuthoringCourseCard } from "@dojofoo/uix/components/authoring-course-card";
@@ -61,6 +62,7 @@ function AuthoringRoute() {
 }
 
 function AuthoringPage() {
+  const { host: courseHost, request: courseRequest, href: courseHref, mentorCommands, runHostCommand } = useCourses();
   const navigate = useNavigate();
   const dashboardCrumb = { label: "Dashboard", icon: <Icon icon={BackIcon} size={14} />, iconOnly: true, onClick: () => { void navigate({ to: "/" }); } };
   const { account, toast } = useAccountMenu();
@@ -88,7 +90,7 @@ function AuthoringPage() {
   };
   // A switch remounts the conversation, which finds none on the new agent and starts one there; a pick's switch opens the pick in the same update
   const [agentEpoch, setAgentEpoch] = useState(0);
-  const workspaceAgent = useWorkspaceAgent({ workspaceId: courseHost ? undefined : draftId, persona: "kyoshi", onSwitched: (_agentId, pick) => {
+  const workspaceAgent = useWorkspaceAgent({ workspaceId: draftId, persona: "kyoshi", onSwitched: (_agentId, pick) => {
     setAgentEpoch(epoch => epoch + 1);
     show(pick ? { session: pick.id, readOnly: pick.readOnly } : { readOnly: false }, !pick);
   } });
@@ -214,15 +216,11 @@ function AuthoringPage() {
     if (activeFileLessonId) setSelectedLessonId(activeFileLessonId);
   }, [activeFile?.path, activeFileLessonId]);
 
-  useEffect(() => {
-    const handleSaveShortcut = (event: KeyboardEvent) => {
-      if (!isSaveShortcut(event)) return;
-      event.preventDefault();
-      if (activeFile && dirty && !busy) void saveActiveFile(activeFile.path, draft);
-    };
-    window.addEventListener("keydown", handleSaveShortcut);
-    return () => window.removeEventListener("keydown", handleSaveShortcut);
-  }, [activeFile?.path, busy, dirty, draft]);
+  useShortcut(event => {
+    if (!isSaveShortcut(event)) return;
+    event.preventDefault();
+    if (activeFile && dirty && !busy) void saveActiveFile(activeFile.path, draft);
+  });
 
   function selectWorkspace(next: AuthoringDraft) {
     setWorkspace(next);
@@ -442,13 +440,13 @@ function AuthoringPage() {
     setDraft(file.content.replace(before, () => after), path);
     return "";
   }
-  const conversation = courseHost ? workspace && <courseHost.Mentor run={"draft:" + draftId} lesson="" review={review} /> : <><AgentChat key={`${draftId}:${agentEpoch}`} embedded workspaceId={draftId} persona="kyoshi" sessionId={chatView.session} readOnly={chatView.readOnly}
+  const conversation = <CourseMentor run={"draft:" + draftId} lesson="" review={review}><AgentChat key={`${draftId}:${agentEpoch}`} embedded workspaceId={draftId} persona="kyoshi" sessionId={chatView.session} readOnly={chatView.readOnly}
     onOpened={setOpened} onContinued={() => setChatView({ readOnly: false })}
     onSwitchRequest={agentId => { if (opened) workspaceAgent.request(agentId, { id: opened.id, readOnly: false }); }}
     agents={workspaceAgent.agents} onAgentChange={workspaceAgent.request} agentChanging={workspaceAgent.switching}
     clientContext={{ view: { scope, ...(scope === "lesson" && selectedLessonId ? { lessonId: selectedLessonId } : {}),
       ...(activeFilePath ? { file: activeFilePath, unsavedChanges: dirty } : {}),
-    } }} onSessionDropped={() => show({ readOnly: false }, true)} />{workspaceAgent.notice}{workspaceAgent.dialog}</>;
+    } }} onSessionDropped={() => show({ readOnly: false }, true)} />{workspaceAgent.notice}{workspaceAgent.dialog}</CourseMentor>;
   const history = courseHost ? null : <ConversationHistory workspaceId={draftId} persona="kyoshi" current={opened?.id} agents={workspaceAgent.list} onPick={pickConversation} />;
   if (!workspace) return <div className="h-dvh overflow-hidden"><AgentChatWorkspace {...shell} navigation={[
     { id: "files", heading: "Course", items: [], before: !error && <WorkspaceSkeleton label="Loading course files" rows={4} /> },
@@ -524,8 +522,8 @@ function AuthoringPage() {
         icon: <Icon icon={File01Icon} size={16} />, keywords: file.path,
       })) }]}
       onCommand={id => {
-        if (id === "host:inspect") courseHost?.inspect();
-        else if (id.startsWith("open:")) {
+        if (runHostCommand(id)) return;
+        if (id.startsWith("open:")) {
           const path = id.slice(5);
           const lesson = fileLessons.get(path);
           if (lesson) selectLessonFile(lesson, path);

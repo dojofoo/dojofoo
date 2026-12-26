@@ -1,4 +1,6 @@
-import { createContext, useContext, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
+import { preferenceStore } from "./preference-store";
+import { useHostedUI } from "./hosted-ui";
 import catalog from "../styles/themes/catalog.json";
 import { editorSchemes, type EditorSchemeId } from "./code-editor-theme";
 import { themeViewTransition } from "./view-transition";
@@ -6,8 +8,7 @@ import { themeViewTransition } from "./view-transition";
 /*
  * The interface's look, chosen by the person using it: a theme (its colors – styles/themes), the editor's color
  * scheme (its syntax colors, chosen apart so the two can be compared and swapped), the type density (Fluid's default
- * or compact step) and the code editor's font size. Applied as attributes on <html>, so portals
- * (dialogs, tooltips, the editor's hovers) follow; remembered in this browser.
+ * or compact step) and the code editor's font size. Standalone owns the document. An embedded app owns only its root.
  */
 /** Dojofoo, the default and the one hand-made theme, or an imported one's id (styles/themes/catalog.json) */
 export type UiThemeName = "dojofoo" | (string & {});
@@ -39,57 +40,38 @@ export function resolveEditorScheme(preferences: Pick<UiPreferences, "theme" | "
 export { editorSchemes };
 
 const defaults: UiPreferences = { theme: "dojofoo", editorScheme: "match", density: "default", editorSize: 16.5 };
-const key = "uix:preferences";
-const listeners = new Set<() => void>();
 
-function load(): UiPreferences {
-  try {
-    const saved = { ...defaults, ...(JSON.parse(localStorage.getItem(key) ?? "null") as Partial<UiPreferences> | null) };
-    // A theme or scheme saved before it was removed falls back to the default
-    if (!uiThemes.some((theme) => theme.id === saved.theme)) saved.theme = defaults.theme;
-    if (saved.editorScheme !== "match" && !editorSchemes.some((scheme) => scheme.id === saved.editorScheme)) saved.editorScheme = "match";
-    return saved;
-  } catch {
-    return defaults;
-  }
+function parsePreferences(value: unknown): UiPreferences {
+  const saved = { ...defaults, ...value as Partial<UiPreferences> };
+  if (!uiThemes.some(theme => theme.id === saved.theme)) saved.theme = defaults.theme;
+  if (saved.editorScheme !== "match" && !editorSchemes.some(scheme => scheme.id === saved.editorScheme)) saved.editorScheme = "match";
+  if (saved.density !== "compact") saved.density = defaults.density;
+  if (!editorSizes.some(size => size === saved.editorSize)) saved.editorSize = defaults.editorSize;
+  return saved;
 }
 
-let state: UiPreferences = typeof window === "undefined" ? defaults : load();
-
-function apply() {
-  if (typeof document === "undefined") return;
-  const root = document.documentElement;
-  root.dataset.uiTheme = state.theme;
-  if (imported.has(state.theme)) root.dataset.uiDerive = "";
-  else delete root.dataset.uiDerive;
-  root.dataset.uiDensity = state.density;
-}
-apply();
-
-export function setUiPreferences(patch: Partial<UiPreferences>) {
-  if (patch.theme !== undefined && patch.theme !== state.theme) {
-    themeViewTransition(() => updatePreferences(patch));
-  } else updatePreferences(patch);
+export function createUiPreferences(persist: boolean) {
+  const store = preferenceStore(defaults, parsePreferences, persist ? "uix:preferences" : undefined);
+  return {
+    ...store,
+    set(patch: Partial<UiPreferences>) {
+      const update = () => store.set({ ...store.snapshot(), ...patch });
+      if (patch.theme !== undefined && patch.theme !== store.snapshot().theme) themeViewTransition(update);
+      else update();
+    },
+  };
 }
 
-function updatePreferences(patch: Partial<UiPreferences>) {
-  state = { ...state, ...patch };
-  apply();
-  try {
-    localStorage.setItem(key, JSON.stringify(state));
-  } catch {
-    // Private windows and blocked storage keep the choice for this visit only
-  }
-  for (const listener of listeners) listener();
-}
-
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-};
-
+const standalone = createUiPreferences(true);
+const useUiStore = () => useHostedUI()?.preferences.ui ?? standalone;
+export const useSetUiPreferences = () => useUiStore().set;
 export function useUiPreferences() {
-  return useSyncExternalStore(subscribe, () => state, () => defaults);
+  const store = useUiStore();
+  return useSyncExternalStore(store.subscribe, store.snapshot, () => defaults);
+}
+
+export function themeAttributes({ theme, density }: UiPreferences) {
+  return { "data-ui-theme": theme, "data-ui-density": density, "data-ui-derive": imported.has(theme) ? "" : undefined };
 }
 
 /** The editor's color scheme as it stands: the person's choice, or the theme's match, for the page's mode */
@@ -106,13 +88,13 @@ function subscribePageMode(listener: () => void) {
   return () => observer.disconnect();
 }
 const pageMode = (): PageMode => (document.documentElement.matches('.dark, [data-theme="dark"]') ? "dark" : "light");
-export const HostedMode = createContext<{ mode: PageMode; setMode(mode: PageMode): void } | undefined>(undefined);
 export function useSetPageMode() {
-  return useContext(HostedMode)?.setMode ?? setPageMode;
+  return useHostedUI()?.setMode ?? setPageMode;
 }
+const noSubscription = () => () => {};
 export function usePageMode() {
-  const local = useSyncExternalStore(subscribePageMode, pageMode, () => "dark" as PageMode);
-  return useContext(HostedMode)?.mode ?? local;
+  const hosted = useHostedUI();
+  return useSyncExternalStore(hosted ? noSubscription : subscribePageMode, hosted ? () => hosted.mode : pageMode, () => hosted?.mode ?? "dark");
 }
 export function setPageMode(mode: PageMode) {
   if (pageMode() === mode) return;

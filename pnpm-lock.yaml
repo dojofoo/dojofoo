@@ -126,12 +126,6 @@ importers:
       '@playwright/test':
         specifier: ^1.65.1
         version: 1.65.1
-      '@tailwindcss/vite':
-        specifier: ^4.3.5
-        version: 4.3.5(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-      '@toolwind/corner-shape':
-        specifier: 0.0.8-3
-        version: 0.0.8-3
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -147,9 +141,6 @@ importers:
       react-dom:
         specifier: 19.3.0
         version: 19.3.0(react@19.3.0)
-      tailwindcss:
-        specifier: ^4.3.5
-        version: 4.3.5
       typescript:
         specifier: 6.0.3
         version: 6.0.3

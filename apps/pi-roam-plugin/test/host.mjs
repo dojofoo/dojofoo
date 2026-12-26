@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { chromium, expect } from "@playwright/test";
+import { checkMounts } from "./mounts.mjs";
 import { testProvider } from "./provider.mjs";
 
 async function port() {
@@ -159,6 +160,14 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
   expect(lesson).not.toHaveProperty("practiceToken");
   expect(lesson.availableActions).toEqual(["practice.map"]);
   await screen("conversation");
+  await page.getByRole("button", { name: "Where it works" }).click();
+  const locationPicker = page.getByRole("dialog", { name: "Search commands and places" });
+  await expect(locationPicker).toBeVisible();
+  await screen("location");
+  await page.keyboard.press("Escape");
+  await expect(locationPicker).toBeHidden();
+  await page.getByRole("textbox", { name: "Message" }).click();
+  await expect(page).toHaveURL(lessonAddress);
   // Capture writes inside the disposable browser, leaving the machine's clipboard untouched.
   await page.evaluate(() => {
     window.writes = [];
@@ -196,7 +205,10 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
   await page.getByText("Direct tools · 3", { exact: true }).waitFor();
   await page.getByText("Course context verified.", { exact: true }).filter({ visible: true }).waitFor();
   await screen("tools");
-  await page.getByRole("tab", { name: "Context" }).click();
+  await page.getByRole("textbox", { name: "Message" }).focus();
+  await page.keyboard.press("Meta+k");
+  await page.getByRole("dialog").getByText("Context", { exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Context" })).toHaveAttribute("aria-selected", "true");
   await page.getByText(/Dojofoo Sensei/).first().waitFor();
   await screen("context");
   await page.goBack();
@@ -223,6 +235,7 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
   await standalone.goto(url + "/learn/" + course.runId);
   await standalone.getByText(/wpm · 100%/).first().waitFor();
   await standalone.close();
+  await checkMounts({ cli, browser, url, env, scratch, port: await port() });
   await page.getByRole("link", { name: "Home" }).click();
   await home.click();
   const actions = page.getByRole("button", { name: "Actions for Touch typing" });
@@ -256,6 +269,7 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
   await page.getByRole("button", { name, exact: true }).click();
   await page.getByText("Settings", { exact: true }).first().click();
   await expect(settings.getByRole("radio", { name: "OpenClaw" })).toBeChecked();
+  await expect(settings.getByRole("radio", { name: "One Dark Pro Darker" })).toBeChecked();
   await settings.getByRole("link", { name: "Profile", exact: true }).click();
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await page.getByText("Photo removed").waitFor();
@@ -368,6 +382,14 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.insertText(source);
     if (enter) await cancelBack(page, screen, "lesson");
+    else {
+      // Inspecting a kata must keep the same session and still save the edit before sending.
+      await page.getByRole("textbox", { name: "Message" }).focus();
+      await page.keyboard.press("Meta+k");
+      await page.getByText("Inspect Sensei", { exact: true }).click();
+      await page.getByText("Direct tools · 5", { exact: true }).waitFor();
+      await screen("kata-tools");
+    }
     const start = provider.requests.length;
     const message = page.getByRole("textbox", { name: "Message" });
     await message.fill("Test my code.");
@@ -384,6 +406,10 @@ test("install, practice, ask Sensei, update, resume and remove in Pi Roam", { ti
     }
     else await page.getByRole("button", { name: "Send", exact: true }).click();
     await expect(page.getByText("Checked your file.", { exact: true })).toHaveCount(enter ? 1 : 2, { timeout: 20000 });
+    if (!enter) {
+      await page.getByText("Back to lesson", { exact: true }).click();
+      await editor.waitFor();
+    }
     const turns = provider.requests.slice(start);
     expect(turns).toHaveLength(3);
     expect(JSON.stringify(turns[0].messages)).toContain("L1: " + source);

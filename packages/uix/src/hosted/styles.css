@@ -1,0 +1,39 @@
+/* The host can map data-dojo-portal to its own out-of-tree controls.
+   Native content receives typography and tokens by inheritance, without a reset. */
+@scope ([data-dojo-root], [data-dojo-portal]) {
+  @layer theme, base, components, utilities;
+  @import "tailwindcss/theme.css" layer(theme);
+  @import "tailwindcss/utilities.css" layer(utilities) source(none);
+}
+
+@import "../fonts.css";
+@import "../styles/primitive-utilities.css";
+
+@scope ([data-dojo-root]) to ([data-dojo-native] > *) {
+  @import "tailwindcss/preflight.css" layer(base);
+  @layer base {
+    *, ::before, ::after { @apply corner-squircle; }
+  }
+  @import "../styles/editor.css";
+  @import "../styles/arc.css";
+  @import "../styles/learner.css";
+  @import "../styles/typography.css";
+  @import "../styles/onboarding.css";
+  :scope { @apply contents; }
+}
+
+@source "../containers";
+@source "../components";
+@source ".";
+@plugin "@toolwind/corner-shape";
+
+@scope ([data-dojo-root], [data-dojo-portal]) {
+  @import "../styles/fluid.css";
+}
+
+@scope ([data-dojo-root], [data-dojo-portal]) to ([data-dojo-native] > *) {
+  @import "../styles/surface-tokens.css";
+  @import "../styles/themes/index.css";
+  @import "../styles/corners.css";
+  @import "../styles/primitives.css";
+}

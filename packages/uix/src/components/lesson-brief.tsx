@@ -1,4 +1,4 @@
-import { useContentPreferences, setContentPreferences } from "../lib/content-preferences";
+import { useContentPreferences, useContentStore } from "../lib/content-preferences";
 import { useRef, type ReactNode, type Ref } from "react";
 import { ArrowRightUpRegular } from "@mingcute/react/core-regular";
 import { Icon } from "./app-shell";
@@ -91,6 +91,7 @@ export function LessonBrief({ title, lead, children, resources = [], facts = [] 
     out, instead of each row lighting on its own */
 function Resources({ resources }: { resources: LessonResource[] }) {
   const { material } = useContentPreferences();
+  const { set: setContentPreferences } = useContentStore();
   const list = useRef<HTMLUListElement>(null);
   const hover = useFluidHover(list, { axis: "xy", gapClick: false });
   return (

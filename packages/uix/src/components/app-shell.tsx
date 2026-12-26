@@ -1,6 +1,8 @@
+import { useHostedUI } from "../lib/hosted-ui";
+import { SearchTarget, useShortcut } from "../lib/shortcuts";
 import "../styles/app-shell.css";
 import { Icon } from "./icon";
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ReactElement, type ReactNode, type CSSProperties } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useImperativeHandle, useReducer, useRef, useState, type ReactElement, type ReactNode, type CSSProperties } from "react";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { Tooltip } from "radix-ui";
 import { spring } from "../lib/springs";
@@ -204,12 +206,13 @@ export type AppShellProps = {
 /** In the rail every row is an icon, so it names itself in a tooltip; open, the label does that */
 function RailTip({ enabled, label, note, children }: { enabled: boolean; label: string; note?: string; children: ReactElement }) {
   const [open, setOpen] = useState(false);
+  const portal = useHostedUI()?.root;
   // Opening the sidebar while a tip shows must not leave it armed for the next collapse
   if (!enabled && open) setOpen(false);
   return (
     <Tooltip.Root open={enabled && open} onOpenChange={(next) => setOpen(next && enabled)}>
       <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
-      <Tooltip.Portal>
+      <Tooltip.Portal container={portal?.current}>
         <Tooltip.Content className="ui-as-tip" side="right" sideOffset={14} collisionPadding={8}>
           {label}
           {note && <span className="ui-as-tip__note">{note}</span>}
@@ -361,6 +364,8 @@ export function AppShell({
   // Narrow (tablet, phone): the sidebar waits off screen and slides in as a drawer over the main area
   const root = useRef<HTMLDivElement>(null);
   const [layout, sendLayout] = useReducer(shellLayout, "wide");
+  const search = () => { sendLayout("close"); onSearch?.(); };
+  useImperativeHandle(useContext(SearchTarget), () => search);
   const narrow = layout !== "wide";
   const drawer = layout === "drawer";
   const [initialLayout, setInitialLayout] = useState<number[] | undefined>(() => initialPaneSizes ? [0, ...initialPaneSizes] : undefined);
@@ -445,20 +450,16 @@ export function AppShell({
     setOpenGroups((current) => ({ ...current, ...previewSiblings(id), [id]: !current[id] }));
   };
   // [ folds the sidebar to the rail and back – outside text fields, like the rail's own button
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "[" || event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
-      const target = event.target as HTMLElement | null;
-      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.closest(".monaco-editor"))) return;
-      event.preventDefault();
-      paneViewTransition(() => {
-        if (narrow) sendLayout("toggle");
-        else setCollapsed((value) => !value);
-      });
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [narrow]);
+  useShortcut(event => {
+    if (event.key !== "[" || event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
+    const target = event.target as HTMLElement | null;
+    if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.closest(".monaco-editor"))) return;
+    event.preventDefault();
+    paneViewTransition(() => {
+      if (narrow) sendLayout("toggle");
+      else setCollapsed((value) => !value);
+    });
+  });
   const go = (label: string) => {
     settingsRequest.current += 1;
     const navigate = () => {
@@ -503,19 +504,12 @@ export function AppShell({
     return () => ro.disconnect();
   }, []);
 
-  useEffect(() => {
-    if (!guideOpen || setupPinned) return;
-    const key = (e: KeyboardEvent) => e.key === "Escape" && setGuideOpen(false);
-    document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
-  }, [guideOpen, setupPinned]);
-  // Escape closes the drawer – unless the setup guide is open, then it closes the guide first
-  useEffect(() => {
-    if (!drawer || guide !== "closed") return;
-    const key = (e: KeyboardEvent) => e.key === "Escape" && paneViewTransition(() => sendLayout("close"));
-    document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
-  }, [drawer, guide]);
+  // Escape closes the setup guide before the drawer.
+  useShortcut(event => {
+    if (event.key !== "Escape") return;
+    if (guideOpen && !setupPinned) setGuideOpen(false);
+    else if (drawer && guide === "closed") paneViewTransition(() => sendLayout("close"));
+  });
   const [done, setDone] = useState(() => setup.flatMap((g) => g.tasks.filter((t) => t.done).map((t) => t.id)));
   // Tasks the app marks done later (onboarding finished, a course installed) join the ones ticked here
   const setupDone = setup.flatMap((g) => g.tasks.filter((t) => t.done).map((t) => t.id)).join(",");
@@ -557,7 +551,7 @@ export function AppShell({
           />}</span>
           <span className="ui-as-side__tools">
             <button className="ui-as-icon-btn ui-as-side__search" type="button" aria-label="Search" aria-keyshortcuts="Alt+K" tabIndex={rail ? -1 : 0}
-              onClick={onSearch && (() => { sendLayout("close"); onSearch(); })}>
+              onClick={onSearch && search}>
               <Icon icon={Search01Icon} size={16} />
             </button>
             <button
@@ -975,14 +969,12 @@ export function Popover({
       const anchor = ref.current?.parentElement;
       if (anchor && !anchor.contains(e.target as Node)) onClose();
     };
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("pointerdown", down);
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("pointerdown", down);
-      document.removeEventListener("keydown", key);
-    };
+    return () => document.removeEventListener("pointerdown", down);
   }, [open, onClose]);
+  useShortcut(event => {
+    if (event.key === "Escape") onClose();
+  }, open);
   if (!open) return null;
   return (
     <div ref={ref} className={["ui-as-popover absolute z-30 top-[calc(100%+6px)] left-0 origin-top-left animate-in fade-in-0 zoom-in-95 duration-(--motion-moderate) ease-(--ease-moderate) data-[align=end]:right-0 data-[align=end]:left-auto data-[align=end]:origin-top-right data-[side=top]:top-auto data-[side=top]:bottom-[calc(100%+6px)] data-[side=top]:origin-bottom-left data-[side=right]:top-auto data-[side=right]:bottom-0 data-[side=right]:left-[calc(100%+12px)] data-[side=right]:origin-bottom-left", className].filter(Boolean).join(" ")} data-align={place.align} data-side={place.side} role="dialog">

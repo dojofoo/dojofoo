@@ -1,4 +1,4 @@
-import { courseRequest } from "./course-host";
+import { useCourses } from "@/components/course-host";
 import { useEffect, useReducer, useState, type ReactNode } from "react";
 import { CodeEditor, Editor } from "@dojofoo/uix/containers/editor";
 import { LessonTabs, LessonTestResults } from "./lesson-test-results";
@@ -7,6 +7,7 @@ import type { TestReport } from "@/server/lesson/service";
 import { mdxEditorTransition } from "@/lib/mdx-editor-state";
 
 export function MdxEditorWindow({ endpoint, onChanged, navigation = true, children }: { endpoint: string; onChanged(): void; navigation?: boolean; children?: ReactNode }) {
+  const { request: courseRequest } = useCourses();
   const [tab, select] = useState<"code" | "tests">("code");
   const [state, send] = useReducer(mdxEditorTransition, { status: "loading" });
   useEffect(() => {

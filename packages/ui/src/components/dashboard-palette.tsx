@@ -1,4 +1,4 @@
-import { courseHost } from "./course-host";
+import { useCourses } from "@/components/course-host";
 import { useNavigate } from "@tanstack/react-router";
 import { CommandPalette } from "@dojofoo/uix/components/command-palette";
 import type { CommandGroup } from "@dojofoo/uix/components/command-menu";
@@ -15,17 +15,17 @@ export function DashboardPalette({ open, onOpenChange, groups = [], onRun, searc
   searchLabel?: string;
   placeholder?: string;
 }) {
+  const { mentorCommands, runHostCommand } = useCourses();
   const navigate = useNavigate();
   return <CommandPalette open={open} onOpenChange={onOpenChange} assistant={false} searchLabel={searchLabel} placeholder={placeholder} groups={[
     ...groups,
-    ...(courseHost ? [{ id: "host", label: "Host", commands: [{ id: "host:inspect", label: "Inspect Dojo Tools" }] }] : []),
+    ...mentorCommands("Dojo Tools"),
     { id: "dashboard", label: "Dashboard", commands: [{ id: "page:courses", label: "Courses" }, { id: "page:explore", label: "Explore courses" }] },
     { id: "help", label: "Help", commands: [{ id: "help:docs", label: "Documentation" }] },
   ]} onRun={id => {
     if (id === "page:courses") void navigate({ to: "/" });
     else if (id === "page:explore") void navigate({ to: "/explore" });
     else if (id === "help:docs") window.open("https://dojo.foo/docs", "_blank", "noopener,noreferrer");
-    else if (id === "host:inspect" && courseHost) courseHost.inspect();
-    else onRun?.(id);
+    else if (!runHostCommand(id)) onRun?.(id);
   }} />;
 }

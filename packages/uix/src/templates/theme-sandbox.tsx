@@ -5,7 +5,7 @@ import { Switch } from "../components/switch";
 import { Button } from "../components/button";
 import { CodeEditor, Editor, EditorStatus, EditorTabs } from "../containers/editor";
 import { SegmentedControl } from "../components/segmented-control";
-import { editorSchemes, setUiPreferences, uiThemes, useEditorScheme, useUiPreferences } from "../lib/ui-preferences";
+import { editorSchemes, useSetUiPreferences, uiThemes, useEditorScheme, useUiPreferences } from "../lib/ui-preferences";
 import { CheckListIcon, File01Icon, PencilEdit02Icon, PlayIcon, PlusSignIcon } from "../lib/icons";
 import { BrandLogo } from "../components/brand-logo";
 
@@ -36,6 +36,7 @@ const Tick = createContext("");
 
 export function ThemeSandbox() {
   const { theme, editorScheme } = useUiPreferences();
+  const setUiPreferences = useSetUiPreferences();
   const current = useEditorScheme();
   const [blend, setBlend] = useState(75);
   const [ladder, setLadder] = useState<Ladder>("flat");

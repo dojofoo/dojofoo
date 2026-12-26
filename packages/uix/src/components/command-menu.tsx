@@ -1,3 +1,4 @@
+import { useShortcut } from "../lib/shortcuts";
 import "../styles/command-menu.css";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
@@ -386,17 +387,13 @@ export function CommandMenu({
   }, []);
 
   // ⌘K / Ctrl K focuses the field from anywhere
-  useEffect(() => {
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        input.current?.focus();
-        input.current?.select();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useShortcut(e => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      input.current?.focus();
+      input.current?.select();
+    }
+  });
 
   useEffect(() => {
     if (autoFocus) input.current?.focus();

@@ -4,20 +4,78 @@ import { builtInKindOf } from "@earendil-works/pi-roam/v1/providers";
 import type { ModelChoiceOrNull } from "@earendil-works/pi-roam/v1/sessions";
 import {
   AddIcon, CheckIcon, ChevronRightIcon, CloseIcon, ComputerIcon, FolderIcon, FolderOpenIcon, HistoryIcon, HomeIcon, SearchIcon,
-  createPortal, useThings,
+  createPortal, useThings, useKeyMatch,
 } from "@earendil-works/pi-roam/v1/web";
 import { ProviderMark } from "@earendil-works/pi-roam/v1/web/providers";
-import type { ComposerFooterViewProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState } from "react";
+import { messages } from "../messages.ts";
+import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { SessionComposer, type SessionComposerHandle, type ComposerFooterViewProps } from "@earendil-works/pi-roam/v1/web/transcript";
+import { type RefObject, createContext, useCallback, useContext, useLayoutEffect, useRef, useState } from "react";
 import { AiBrain01Icon, Icon } from "../dist/uix.js";
 import { ArrowRight01Icon, Cancel01Icon, CommandSearchIcon, ComputerRegular, Folder01Icon, FolderOpenIcon as FolderOpenIconDojo, HistoryRegular, Home01Icon, PlusSignIcon, Tick02Icon } from "../dist/uix.js";
 
 type Chat = { session: SessionId; model: ModelChoiceOrNull };
-export const Footer = createContext<Chat & {
+const Footer = createContext<Chat & {
   setControls(node: HTMLDivElement | null): void;
   controls: HTMLElement | null;
   usage: HTMLElement | null;
 } | null>(null);
+
+export function CourseComposer({ session, conversation, model, missing, canSend, beforeSend, composer }: Chat & {
+  conversation: ConversationKey;
+  missing: boolean;
+  canSend: boolean;
+  beforeSend?: (() => Promise<boolean>) | undefined;
+  composer: RefObject<SessionComposerHandle | null>;
+}) {
+  const [controls, setControls] = useState<HTMLElement | null>(null);
+  const [usage, setUsage] = useState<HTMLElement | null>(null);
+  const card = useRef<HTMLDivElement>(null);
+  // SessionComposer owns submission. Defer just its send gesture while a kata save is outstanding.
+  const send = useKeyMatch({ id: "pi.transcript.send", title: messages.message("title") });
+  const queue = useKeyMatch({ id: "pi.transcript.queue", title: messages.message("title") });
+  const sendPhase = useRef<"idle" | "saving" | "replaying">("idle");
+  async function saveFirst(event: React.SyntheticEvent, resume: () => void) {
+    if (sendPhase.current === "replaying" || !beforeSend) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (sendPhase.current === "saving") return;
+    sendPhase.current = "saving";
+    try {
+      if (await beforeSend() && card.current) {
+        sendPhase.current = "replaying";
+        resume();
+      }
+    } finally { sendPhase.current = "idle"; }
+  }
+  return <>
+    <div ref={setUsage} className="flex items-center justify-end gap-2 px-1 text-xs text-(--muted) [&_[data-sessions-location]]:size-7! [&_[data-sessions-location]_svg]:size-4! [&_[data-sessions-location]]:corner-squircle [&_[data-sessions-location]]:rounded-[calc(6px*var(--squircle-factor))]! [&_[data-sessions-location]]:before:bg-transparent! [&_[data-sessions-location]:hover]:bg-(--hover)!" />
+    <div ref={card} data-dojo-composer="" data-await-composer={canSend || undefined} data-missing={missing || undefined}
+      onClickCapture={event => {
+        const button = (event.target as Element).closest<HTMLElement>("[data-composer-send],[data-composer-send-as]");
+        if (button) void saveFirst(event, () => button.click());
+      }}
+      onKeyDownCapture={event => {
+        const key = event.nativeEvent;
+        const field = (event.target as Element).closest<HTMLElement>("[data-message]");
+        if (!field || key.isComposing || event.defaultPrevented || field.hasAttribute("data-popup-open")) return;
+        if (queue(key) || (send(key) && !matchMedia("(pointer: coarse)").matches))
+          void saveFirst(event, () => field.dispatchEvent(new KeyboardEvent("keydown", key)));
+      }}
+      className="data-missing:[&_[data-composer-state]]:hidden! ui-as-composer__card corner-squircle px-1
+      [&_[data-composer-footer]:empty]:hidden! [&_[data-composer-send]]:order-2!
+      [&_[data-composer-field]_span:has([data-composer-send])]:order-2
+      [&_[data-composer-field]]:bg-transparent! [&_[data-composer-field]]:border-0! [&_[data-composer-field]]:shadow-none!
+      [&_[role=textbox]]:text-[length:var(--fs-subtitle)]! [&_[role=textbox]]:outline-none!
+      [&_[data-providers-model-trigger]]:font-[550]! [&_[data-providers-model-trigger]]:text-(--ink)! [&_[data-provider-mark]]:pointer-events-none [&_[data-provider-mark]]:order-first [&_[data-provider-mark]]:shrink-0
+      [&_[data-composer-attach]]:w-7! [&_[data-composer-attach]]:px-0!
+      [&_[data-composer-send]]:rounded-full! [&_[data-composer-send]]:bg-(--ink)! [&_[data-composer-send]]:text-(--page)!">
+      <Footer.Provider value={{ session, model, controls, usage, setControls }}>
+        <SessionComposer key={conversation} session={session} conversation={conversation} ref={composer} />
+      </Footer.Provider>
+    </div>
+  </>;
+}
 
 export function PickerSlot() {
   const slots = useContext(Footer);
@@ -35,7 +93,7 @@ export function PickerSlot() {
   return slots ? <div ref={mount} className="order-1 flex min-w-0 flex-1 items-center gap-0.5" /> : null;
 }
 
-export function LearnFooter(props: ComposerFooterViewProps) {
+export function CourseFooter(props: ComposerFooterViewProps) {
   const slots = useContext(Footer);
   if (!slots?.controls || !slots.usage) return <props.BuiltIn {...props} />;
   return <>
@@ -111,7 +169,7 @@ function PickerIcons({ session, model, controls }: Chat & { controls: HTMLElemen
     return () => observer.disconnect();
   }, [controls]);
   return <>
-    {effort && createPortal(<span aria-hidden="true" className="order-first flex shrink-0"><Icon icon={AiBrain01Icon} size={16} /></span>, effort)}
+    {effort && createPortal(<span aria-hidden="true" className="pointer-events-none order-first flex shrink-0"><Icon icon={AiBrain01Icon} size={16} /></span>, effort)}
     {trigger && icon && createPortal(icon, trigger)}
   </>;
 }

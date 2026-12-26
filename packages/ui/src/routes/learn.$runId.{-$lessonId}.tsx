@@ -1,4 +1,4 @@
-import { courseHost } from "@/components/course-host";
+import { useCourses } from "@/components/course-host";
 import { createFileRoute, redirect, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { prepareEditor } from "@dojofoo/uix/lib/preload-editor";
@@ -25,21 +25,21 @@ export const Route = createFileRoute("/learn/$runId/{-$lessonId}")({
     throw redirect({ to: "/learn/$runId/{-$lessonId}", params: { runId: params.runId, lessonId: params.lessonId ?? search.lesson },
       search: search.session ? { session: search.session } : {}, replace: true });
   },
-  loader: async ({ params, context: { queryClient } }) => {
+  loader: async ({ params, context: { queryClient, courseHost } }) => {
     // An id that is not a run lands on the dashboard, not an error page (D33)
     // Cached data answers at once and is refetched behind it, so a preload made when the card rendered is current by the click
-    const course = await queryClient.ensureQueryData({ ...runQuery(params.runId), revalidateIfStale: true }).catch(error => {
+    const course = await queryClient.ensureQueryData({ ...runQuery(params.runId, courseHost?.request), revalidateIfStale: true }).catch(error => {
       if (error instanceof RunNotFound) throw redirect({ to: "/", replace: true });
       throw error;
     });
     if (course.mode === "interactive") {
-      await queryClient.ensureQueryData({ ...interactiveQuery(course.workspaceId, course.id), revalidateIfStale: true });
+      await queryClient.ensureQueryData({ ...interactiveQuery(course.workspaceId, course.id, courseHost?.request), revalidateIfStale: true });
       if (!courseHost) void queryClient.prefetchQuery(conversationQuery(course.workspaceId, { course: course.id }));
       return;
     }
     const lessonId = params.lessonId ?? course.kata ?? undefined;
     if (lessonId) {
-      await queryClient.ensureQueryData({ ...lessonQuery(course.workspaceId, course.id, lessonId), revalidateIfStale: true });
+      await queryClient.ensureQueryData({ ...lessonQuery(course.workspaceId, course.id, lessonId, courseHost?.request), revalidateIfStale: true });
       if (!courseHost) void queryClient.prefetchQuery(conversationQuery(course.workspaceId, { course: course.id, lesson: lessonId }));
       // The editor and Monaco load with the lesson's data, not when the page first needs them
       prepareEditor();
@@ -53,7 +53,7 @@ export const Route = createFileRoute("/learn/$runId/{-$lessonId}")({
 function LearnPage() {
   const { runId, lessonId: requestedLesson } = Route.useParams();
   const search = Route.useSearch();
-  const { data: course } = useSuspenseQuery(runQuery(runId));
+  const { data: course } = useSuspenseQuery(runQuery(runId, useCourses().request));
   const lessonId = requestedLesson ?? course.kata ?? undefined;
   if (course.mode === "interactive") return <InteractiveLearn key={course.id} runId={runId} workspace={course.workspaceId} course={course.id} session={search.session} />;
   // A requested conversation that no longer belongs to the lesson opens the default (D29)
@@ -61,12 +61,12 @@ function LearnPage() {
 }
 
 function InteractiveLearn({ runId, workspace, course, session }: { runId: string; workspace: string; course: string; session?: string }) {
-  const { data } = useSuspenseQuery(interactiveQuery(workspace, course));
+  const { data } = useSuspenseQuery(interactiveQuery(workspace, course, useCourses().request));
   return <InteractiveCourse runId={runId} workspace={workspace} course={course} initialLesson={data} requestedSession={session} />;
 }
 
 function KataLearn({ runId, workspace, course, lessonId, session }: { runId: string; workspace: string; course: string; lessonId?: string; session?: string }) {
-  const lesson = useQuery({ ...lessonQuery(workspace, course, lessonId ?? ""), enabled: lessonId !== undefined }).data;
+  const lesson = useQuery({ ...lessonQuery(workspace, course, lessonId ?? "", useCourses().request), enabled: lessonId !== undefined }).data;
   return <LessonPage runId={runId} requestedWorkspaceId={workspace} requestedCourseId={course} requestedLessonId={lessonId}
     initialLesson={lesson?.kata === lessonId ? lesson : undefined} requestedSessionId={session} />;
 }

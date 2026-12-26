@@ -1,13 +1,13 @@
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { useLayoutEffect, useState } from "react";
 import { getRouter } from "./router";
-import { CourseHostContext, bindCourseHost, type CourseHost } from "./components/course-host";
+import { CourseHostContext, type CourseHost } from "./components/course-host";
+
+// TanStack still scrolls the window to the top by default on navigation. Leave that to the host.
+const restoreWindow = () => false;
 
 export function HostedCourses({ host }: { host: CourseHost }) {
-  const [router] = useState(() => {
-    bindCourseHost(host);
-    return getRouter(createMemoryHistory({ initialEntries: [host.route.value] }));
-  });
+  const [router] = useState(() => getRouter(createMemoryHistory({ initialEntries: [host.route.value] }), host));
   // The host owns browser history. Replay Back/Forward before subscribing so a
   // host move cannot write another entry or recreate the router and query cache.
   const { route } = host;
@@ -20,5 +20,7 @@ export function HostedCourses({ host }: { host: CourseHost }) {
       else route.replace(location.pathname);
     });
   }, [router, route]);
-  return <CourseHostContext.Provider value={host}><RouterProvider router={router} /></CourseHostContext.Provider>;
+  return <CourseHostContext.Provider value={host}>
+    <RouterProvider router={router} context={{ courseHost: host }} scrollRestoration={restoreWindow} />
+  </CourseHostContext.Provider>;
 }

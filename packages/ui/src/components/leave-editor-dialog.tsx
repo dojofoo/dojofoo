@@ -1,8 +1,7 @@
-import { useContext } from "react";
 import { useBlocker, type ShouldBlockFn } from "@tanstack/react-router";
 import { Button } from "@dojofoo/uix/components/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@dojofoo/ui/dialog";
-import { CourseHostContext } from "./course-host";
+import { useCourses } from "./course-host";
 
 export function LeaveEditorDialog({ kind, file, shouldBlockFn, enableBeforeUnload = false }: {
   kind: "lesson" | "draft";
@@ -10,7 +9,7 @@ export function LeaveEditorDialog({ kind, file, shouldBlockFn, enableBeforeUnloa
   shouldBlockFn: ShouldBlockFn;
   enableBeforeUnload?: boolean | (() => boolean);
 }) {
-  const host = useContext(CourseHostContext);
+  const { host } = useCourses();
   const leaving = useBlocker({ shouldBlockFn, enableBeforeUnload, withResolver: true });
   return <Dialog open={leaving.status === "blocked"} onOpenChange={open => {
     if (open || leaving.status !== "blocked") return;
@@ -18,7 +17,7 @@ export function LeaveEditorDialog({ kind, file, shouldBlockFn, enableBeforeUnloa
     // Browser Back already changed the host address. Cancel returns to the editor.
     if (host && host.route.value !== leaving.current.pathname) host.route.go(leaving.current.pathname);
   }}>
-    <DialogContent container={host?.container.current} className="ui-as rounded-(--box-radius) bg-(--surface-5) shadow-(--shadow-5)">
+    <DialogContent className="ui-as rounded-(--box-radius) bg-(--surface-5) shadow-(--shadow-5)">
       <DialogHeader>
         <DialogTitle>Leave this {kind}?</DialogTitle>
         <DialogDescription>Your unsaved changes{file ? " to " + file : ""} will be discarded.</DialogDescription>

@@ -1,10 +1,12 @@
 import { createLink } from "@tanstack/react-router";
-import { courseHref } from "../lib/course-host";
+import { useCourses } from "./course-host";
 import type { NavigationAnchorProps } from "@dojofoo/uix/components/navigation-link";
 
 // Keep router destinations local. Only the anchor copied or opened in another tab needs the host address.
-const Link = createLink(({ href, ...props }: NavigationAnchorProps) =>
-  <a {...props} href={href ? courseHref(href) : href} />);
+const Link = createLink(function CourseLink({ href, ...props }: NavigationAnchorProps) {
+  const { href: resolve } = useCourses();
+  return <a {...props} href={href ? resolve(href) : href} />;
+});
 
 /** UIX supplies built hrefs; TanStack owns history, preloading and view transitions. A course run is local, so its link
  *  preloads as soon as it is on screen (TanStack Router, "Preloading": viewport); other links preload on intent. */

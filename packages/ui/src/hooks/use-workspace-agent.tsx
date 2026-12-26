@@ -1,3 +1,4 @@
+import { useCourses } from "@/components/course-host";
 import { useEffect, useReducer, useState, type ReactNode } from "react";
 import type { Persona } from "@dojofoo/harness/api";
 import type { ComposerAgent } from "@dojofoo/uix/containers/assistant-home";
@@ -43,7 +44,7 @@ export async function switchWorkspaceAgent(workspaceId: string, agentId: string,
 }
 
 /** The workspace's coding agent, chosen in the composer's agent menu or by a history pick after a confirmation; both personas run on it. */
-export function useWorkspaceAgent({ workspaceId, persona, onSwitched }: {
+export function useWorkspaceAgent({ workspaceId: workspace, persona, onSwitched }: {
   workspaceId?: string;
   persona: Persona;
   /** After a switch; with the pick it was for, which the page opens in the same update (decision 17) */
@@ -61,6 +62,8 @@ export function useWorkspaceAgent({ workspaceId, persona, onSwitched }: {
   /** Why the last switch failed, with "Reload the page" when the page's launch token is out of date */
   notice: ReactNode;
 } {
+  // The host owns the model picker. Its workspace never goes to the local agent API.
+  const workspaceId = useCourses().host ? undefined : workspace;
   const [list, setList] = useState<WorkspaceAgent[]>([]);
   const [reload, setReload] = useState(0);
   const [change, send] = useReducer(switching, { status: "idle" });

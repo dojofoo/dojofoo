@@ -5,6 +5,7 @@ import {
   type ReactNode,
   type HTMLAttributes,
 } from "react";
+import { useHostedUI } from "@dojofoo/uix/lib/hosted-ui";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { motion } from "framer-motion";
 import { cn } from "../../lib/utils";
@@ -64,6 +65,8 @@ interface DialogContentProps extends HTMLAttributes<HTMLDivElement> {
 
 const DialogContent = forwardRef<HTMLDivElement, DialogContentProps>(
   ({ className, children, size = "sm", container, finalFocus, showCloseButton = true, ...props }, ref) => {
+    const hosted = useHostedUI();
+    const target = container ?? hosted?.root;
     const XIcon = useIcon("x");
     const shape = useShape();
     const substrate = useSurface();
@@ -77,7 +80,7 @@ const DialogContent = forwardRef<HTMLDivElement, DialogContentProps>(
     // tween below to finish (via `element.getAnimations()`) before unmounting.
     // Returning null early would short-circuit the closing animation.
     return (
-      <DialogPrimitive.Portal container={container ?? undefined}>
+      <DialogPrimitive.Portal container={target}>
         <DialogPrimitive.Backdrop
           render={(backdropProps, state) => {
             const exiting = state.transitionStatus === "ending";
@@ -95,7 +98,7 @@ const DialogContent = forwardRef<HTMLDivElement, DialogContentProps>(
               <motion.div
                 {...rest}
                 className={cn(
-                  container ? "absolute" : "fixed",
+                  target ? "absolute" : "fixed",
                   "inset-0 z-50 bg-black/40 dark:bg-black/80"
                 )}
                 initial={{ opacity: 0 }}
@@ -136,7 +139,7 @@ const DialogContent = forwardRef<HTMLDivElement, DialogContentProps>(
                   | "onAnimationIteration"
                 >)}
                 className={cn(
-                  container ? "absolute" : "fixed",
+                  target ? "absolute" : "fixed",
                   "left-1/2 top-1/2 z-50 w-[calc(100%-2rem)]",
                   surfaceClasses(dialogLevel),
                   "p-6 focus:outline-none",

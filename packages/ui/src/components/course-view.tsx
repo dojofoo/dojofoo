@@ -1,5 +1,5 @@
-import { courseHost, courseRequest } from "@/components/course-host";
-import { type CSSProperties, useContext, useEffect, useRef, useState } from "react";
+import { useCourses } from "@/components/course-host";
+import { type CSSProperties, type RefObject, useContext, useEffect, useRef, useState } from "react";
 import { WorkspaceSettings } from "@dojofoo/uix/containers/learning-workspace";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { spring } from "@dojofoo/uix/lib/springs";
@@ -31,7 +31,7 @@ type Props = {
 const url = (mime: string, text: string) => `data:${mime};charset=utf-8,${encodeURIComponent(text)}`;
 
 // Build only the view's utilities, in this lazy chunk. No course module is imported into Dojo.
-async function prepare(source: string, digest: string) {
+async function prepare(source: string, digest: string, external: boolean) {
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source)));
   if (Array.from(hash, b => b.toString(16).padStart(2, "0")).join("") !== digest) throw new Error("View changed");
   const utilities = await compile(base);
@@ -39,8 +39,8 @@ async function prepare(source: string, digest: string) {
   const candidates = new Set(tokens.filter(token => token.length <= 96));
   if (candidates.size > 4096) throw new Error("Too many view utilities");
   const css = utilities.build([...candidates]);
-  const document = courseHost ? undefined : activityDocument(css);
-  return { document, css: courseHost ? css : undefined, entry: url("text/javascript", source) };
+  const document = external ? undefined : activityDocument(css);
+  return { document, css: external ? css : undefined, entry: url("text/javascript", source) };
 }
 
 function theme(frame: HTMLIFrameElement) {
@@ -52,7 +52,7 @@ function theme(frame: HTMLIFrameElement) {
 
 type Prepared = Awaited<ReturnType<typeof prepare>>;
 // Reuse only the verified document. Every activity still gets a fresh sandbox and port.
-let prepared: { url: string; content: Prepared } | undefined;
+type PreparedView = { url: string; content: Prepared };
 function identity({ structure, view }: Props) {
   const { state, lesson, challenge } = structure;
   // Revisiting a challenge during its exit must not move a live iframe. Moving it reloads its document.
@@ -61,6 +61,7 @@ function identity({ structure, view }: Props) {
 }
 
 export default function CourseView(props: Props) {
+  const cache = useRef<PreparedView | undefined>(undefined);
   const [shown, show] = useState<Props>();
   const reduce = useReducedMotion();
   const switching = shown && identity(shown) !== identity(props);
@@ -73,17 +74,18 @@ export default function CourseView(props: Props) {
         return <motion.div key={identity(layer)} className="col-start-1 row-start-1 flex min-h-0 flex-col"
           inert={retiring} aria-hidden={retiring} initial={{ opacity: 0 }} animate={{ opacity: visible ? 1 : 0 }}
           exit={{ opacity: 0 }} transition={reduce ? { duration: 0 } : spring.moderate}>
-          <Activity {...layer} retiring={retiring} reveal={() => show(layer)} />
+          <Activity cache={cache} {...layer} retiring={retiring} reveal={() => show(layer)} />
         </motion.div>;
       })}
     </AnimatePresence>
   </div>;
 }
 
-function Activity({ view, props, structure, workspace, course, busy, onFinish, onSelect, onRecorded, onRefresh, onModifier, retiring, reveal }:
-  Props & { retiring: boolean; reveal(): void }) {
-  const src = courseAssetUrl(view.source, null, workspace, course) + "&v=" + view.digest;
-  const [frame, setFrame] = useState<Prepared | undefined>(() => prepared?.url === src ? prepared.content : undefined);
+function Activity({ cache, view, props, structure, workspace, course, busy, onFinish, onSelect, onRecorded, onRefresh, onModifier, retiring, reveal }:
+  Props & { cache: RefObject<PreparedView | undefined>; retiring: boolean; reveal(): void }) {
+  const { host, request: courseRequest, asset } = useCourses();
+  const src = courseAssetUrl(view.source, null, workspace, course, asset) + "&v=" + view.digest;
+  const [frame, setFrame] = useState<Prepared | undefined>(() => cache.current?.url === src ? cache.current.content : undefined);
   const [phase, setPhase] = useState<"loading" | "active" | "failed">("loading");
   const [ready, setReady] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -129,9 +131,9 @@ function Activity({ view, props, structure, workspace, course, busy, onFinish, o
     const controller = new AbortController();
     if (!frame) void courseRequest(src, { signal: controller.signal }).then(async response => {
       if (!response.ok) throw new Error("Missing view");
-      const content = await prepare(await response.text(), view.digest);
+      const content = await prepare(await response.text(), view.digest, !!host?.activity);
       if (!controller.signal.aborted) {
-        prepared = { url: src, content };
+        cache.current = { url: src, content };
         setFrame(content);
       }
     }).catch(() => { if (!controller.signal.aborted) setPhase("failed"); });
@@ -282,7 +284,7 @@ function Activity({ view, props, structure, workspace, course, busy, onFinish, o
     }}>
     <div className={`relative flex min-h-0 flex-1 flex-col justify-center gap-2 motion-safe:transition-[filter,opacity] ${blurred ? "blur-sm opacity-40" : ""}`}>
       {phase === "failed" ? <p role="alert">This activity could not load. Reopen the lesson to retry.</p> :
-        frame && <iframe ref={activity} title={lesson.title} sandbox="allow-scripts" referrerPolicy="no-referrer" src={courseHost?.activity} srcDoc={frame.document}
+        frame && <iframe ref={activity} title={lesson.title} sandbox="allow-scripts" referrerPolicy="no-referrer" src={host?.activity} srcDoc={frame.document}
           onLoad={event => connect(event.currentTarget)} className="min-h-0 w-full flex-1 border-0" />}
       {phase === "loading" && <p className="sr-only" role="status">Opening activity…</p>}
       {phase === "active" && structure.course.credit && figure !== null &&

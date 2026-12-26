@@ -1,5 +1,6 @@
 "use client";
 
+import { useHostedUI } from "./hosted-ui";
 import {
   createElement,
   createContext,
@@ -95,6 +96,7 @@ function ShapeProvider({
   children: ReactNode;
   defaultShape?: ShapeVariant;
 }) {
+  const scope = useHostedUI()?.root;
   const [shape, setShapeState] = useState<ShapeVariant>(defaultShape);
   const transitionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -102,7 +104,8 @@ function ShapeProvider({
   // first so the 180ms border-radius cross-fade applies). Clearing the previous
   // timeout first keeps a double-press from removing the class mid-fade.
   const transitionShape = useCallback((callback: () => void) => {
-    const root = document.documentElement;
+    const root = scope ? scope.current : document.documentElement;
+    if (!root) return callback();
     root.classList.add("transitioning");
     void root.offsetHeight;
     callback();
@@ -111,7 +114,7 @@ function ShapeProvider({
       () => root.classList.remove("transitioning"),
       200
     );
-  }, []);
+  }, [scope]);
 
   const setShape = useCallback(
     (next: ShapeVariant) => {
@@ -123,13 +126,14 @@ function ShapeProvider({
   // Publish the current element radius as a CSS custom property so plain-CSS
   // consumers that can't read React context stay in sync with the shape
   // system — e.g. the @layer base :focus-visible fallback ring in
-  // globals.css. Set on <html> so portalled content sees it too.
+  // globals.css. Use the same root as portalled content.
   useEffect(() => {
-    document.documentElement.style.setProperty(
+    const root = scope ? scope.current : document.documentElement;
+    root?.style.setProperty(
       "--shape-input-radius",
       `${shapeMap[shape].bgRadius}px`
     );
-  }, [shape]);
+  }, [shape, scope]);
 
   const value = useMemo(
     () => ({ shape, setShape, classes: shapeMap[shape] }),

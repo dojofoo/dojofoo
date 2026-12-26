@@ -22,6 +22,7 @@
     "node": ">=24"
   },
   "exports": {
+    "./hosted-build": "./src/hosted.ts",
     "./package.json": "./package.json",
     "./acp": {
       "types": "./src/acp.ts",

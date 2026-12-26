@@ -12,7 +12,6 @@ Courses, drafts and progress are shared with standalone Dojo on this machine.
 
 ## Install from npm
 
-Use this once both packages are published. Until then, [install from a checkout](#install-from-a-local-checkout).
 You need a running Pi Roam server, owner access and Dojo CLI 0.8.0 or later.
 
 In your learning folder, start Dojo if needed, then review the plugin prompt.
@@ -21,6 +20,14 @@ In your learning folder, start Dojo if needed, then review the plugin prompt.
 npx dojofoo@latest ui --no-portless --port 4567 --background --no-open
 pi-roam plugin install npm:@dojofoo/roam-plugin
 pi-roam plugin list
+```
+
+If Roam reports `npm isn't available to this Pi`, run these commands from a new
+folder you can keep. The system npm downloads the plugin and Roam loads that folder.
+
+```sh
+tar -xzf "$(npm pack @dojofoo/roam-plugin --silent)"
+pi-roam plugin install "$PWD/package"
 ```
 
 ## Install from a local checkout
@@ -83,7 +90,9 @@ The conflict check and write are separate. Hosted evaluations are unavailable.
 own their routes. `dojo.foo.app` mounts the shared React UI directly. An exercise
 can use Dojo’s sandboxed activity frame. Roam supplies the session, composer and
 [extension points](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/ui-extension-points.md).
-Check the Home logo, pickers and editor visually after host updates.
+[Dojo](https://github.com/dojofoo/dojofoo/blob/main/docs/architecture/hosted-courses.md)
+owns course requests, tool descriptions and scoped UIX styles. Roam binds private
+sessions and renders native chat. Check Home, the pickers and Monaco after host updates.
 
 Rebuild, run the plugin check and use `pi-roam apply`. If Roam reports **needs install**,
 repeat the workspace install and build, then restart Roam. This reconnects all clients.
@@ -98,3 +107,7 @@ pnpm --filter @dojofoo/roam-plugin test:host
 The host test uses Playwright Chromium, a local test provider and a live course download.
 Set `ROAM_BROWSER=chrome` for installed Chrome, `ROAM_SHOTS` for screenshots or
 `ROAM_PLUGIN` to the unpacked package directory to test a tarball.
+
+For an upgrade test, set `ROAM_UPGRADE_FROM` to an unpacked previous release and run
+`pnpm --filter dojofoo test:smoke`. It opens the old plugin, changes lessons in
+standalone Dojo, then restarts Pi with the new plugin and checks the lesson and chat.
