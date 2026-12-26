@@ -1,7 +1,7 @@
 {
   "name": "@dojofoo/roam-plugin",
   "keywords": ["pi-roam-plugin"],
-  "version": "0.1.1",
+  "version": "0.1.2",
   "license": "FSL-1.1-ALv2",
   "homepage": "https://dojo.foo/docs/installation/pi-roam",
   "repository": {
