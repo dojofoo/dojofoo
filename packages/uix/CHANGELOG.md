@@ -1,5 +1,11 @@
 # @dojofoo/uix
 
+## 0.2.10
+
+### Patch Changes
+
+- 2460e41: Retire the old kata chat shortcut. Running install again removes the original shortcut and preserves customized commands. Kata exercises and CLI checks continue to work.
+
 ## 0.2.9
 
 ### Patch Changes

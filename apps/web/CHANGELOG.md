@@ -1,5 +1,15 @@
 # @dojofoo/web
 
+## 0.1.4
+
+### Patch Changes
+
+- 2460e41: Choose a package runner in Quickstart and find separate installation guides for standalone Dojo and Pi Roam.
+- Updated dependencies [2460e41]
+- Updated dependencies [2460e41]
+  - @dojofoo/uix@0.2.10
+  - @dojofoo/ui@0.2.11
+
 ## 0.1.3
 
 ### Patch Changes

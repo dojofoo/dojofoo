@@ -1,5 +1,11 @@
 # @dojofoo/harness
 
+## 0.2.9
+
+### Patch Changes
+
+- 2460e41: Update the Pi agent and Roam SDK to 1.12.0, resolve dependency security advisories and prepare the Pi Roam Courses plugin for npm installation. Use dojofoo 0.8.0 or later to share course progress across hosts.
+
 ## 0.2.8
 
 ### Patch Changes

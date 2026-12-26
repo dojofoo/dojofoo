@@ -1,5 +1,19 @@
 # @dojofoo/ui
 
+## 0.2.11
+
+### Patch Changes
+
+- 2460e41: Use browser Back, Forward and refresh in Roam Courses. Links to the library, Explore, previews, course runs and drafts now use readable route names. Existing trial links still work.
+  
+  Use Roam’s Home and composer slots, keep Dojo themes inside Courses and protect unsaved edits when navigating back within the app.
+- Updated dependencies [2460e41]
+- Updated dependencies [2460e41]
+  - @dojofoo/uix@0.2.10
+  - @dojofoo/harness@0.2.9
+  - @dojofoo/agents@0.2.9
+  - @dojofoo/components@0.0.2
+
 ## 0.2.10
 
 ### Patch Changes
