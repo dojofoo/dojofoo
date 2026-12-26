@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.2]
+
+### Patch Changes
+
+- 1b64175: Fix installation through `pi-roam plugin install npm:@dojofoo/roam-plugin` by keeping private workspace packages out of the npm manifest.
+
 ## [0.1.1]
 
 ### Patch Changes
