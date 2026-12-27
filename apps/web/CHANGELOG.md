@@ -1,5 +1,14 @@
 # @dojofoo/web
 
+## 0.1.6
+
+### Patch Changes
+
+- 7d45ebb: Keep the ScrollLaunch icon and name centered and fully visible in both themes.
+- Updated dependencies [7d45ebb]
+  - @dojofoo/uix@0.2.11
+  - @dojofoo/ui@0.2.13
+
 ## 0.1.5
 
 ### Patch Changes

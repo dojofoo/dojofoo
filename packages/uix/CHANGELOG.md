@@ -1,5 +1,11 @@
 # @dojofoo/uix
 
+## 0.2.11
+
+### Patch Changes
+
+- 7d45ebb: Keep the ScrollLaunch icon and name centered and fully visible in both themes.
+
 ## 0.2.10
 
 ### Patch Changes
