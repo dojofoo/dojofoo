@@ -1,5 +1,6 @@
 import { followLink } from "../lib/link-event";
 import { lazy, Suspense, useState } from "react";
+import scrollLaunch from "../assets/brand/scrolllaunch.svg";
 import { Icon } from "../components/icon";
 import { ButtonLink } from "../components/button";
 import { TabOverload } from "../components/tab-overload";
@@ -122,10 +123,8 @@ export function LandingPage({ learning, courses, preview, backdrop, artwork = fa
               <img src="https://vibeking.fun/badge/5443.svg?style=rank" alt="Featured on VibeKing" width="250" height="60" loading="lazy" className="hidden dark:block dark:[clip-path:inset(6%_1%_round_12px)] dark:mix-blend-lighten dark:contrast-125" />
               <img src="https://vibeking.fun/badge/5443.svg?theme=light&style=rank" alt="Featured on VibeKing" width="250" height="60" loading="lazy" className="block dark:hidden" />
             </a>
-            {/* Keep the supplied badge, cropping its icon and name separately to remove the panel and center the name. */}
-            <a href="https://www.scrolllaunch.com/products/dojo-foo?ref=badge" target="_blank" rel="noopener" aria-label="ScrollLaunch" className="relative block h-[34px] w-[164px] mix-blend-multiply dark:translate-y-[5px] dark:mix-blend-lighten [&_img]:absolute [&_img]:max-w-none [&_img]:contrast-200 dark:[&_img]:invert">
-              <img src="https://www.scrolllaunch.com/api/badge/dojo-foo" alt="" width="220" height="48" loading="lazy" className="-top-[7px] -left-[14px] [clip-path:inset(10px_177px_10px_14px)]" />
-              <img src="https://www.scrolllaunch.com/api/badge/dojo-foo" alt="" width="220" height="48" loading="lazy" className="-top-[12px] -left-[20px] [clip-path:inset(22px_42px_10px_62px)]" />
+            <a href="https://www.scrolllaunch.com/products/dojo-foo?ref=badge" target="_blank" rel="noopener">
+              <img src={scrollLaunch} alt="ScrollLaunch" width="164" height="34" className="block dark:invert" />
             </a>
             <a href="https://smollaunch.com" target="_blank" rel="noopener" aria-label="Smol Launch" className="relative block h-[36px] w-[156px] mix-blend-multiply dark:translate-y-[3px] dark:mix-blend-lighten [&_img]:absolute [&_img]:max-w-none [&_img]:contrast-200 [&_img]:invert dark:[&_img]:invert-0">
               <img src="https://smollaunch.com/badges/featured-dark.svg" alt="" width="250" height="60" loading="lazy" className="-top-[13px] -left-[48px] [clip-path:inset(12px_162px_10px_48px)]" />

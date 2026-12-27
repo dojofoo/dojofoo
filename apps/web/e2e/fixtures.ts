@@ -12,10 +12,6 @@ export async function fakeThirdParties(context: BrowserContext) {
     contentType: "image/svg+xml",
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="250" height="60"/>',
   }));
-  await context.route("https://www.scrolllaunch.com/api/badge/dojo-foo", route => route.fulfill({
-    contentType: "image/svg+xml",
-    body: '<svg xmlns="http://www.w3.org/2000/svg" width="220" height="48"/>',
-  }));
   await context.route("https://smollaunch.com/badges/featured-dark.svg", route => route.fulfill({
     contentType: "image/svg+xml",
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="250" height="60"/>',
