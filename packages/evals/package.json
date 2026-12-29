@@ -26,7 +26,7 @@
     "@dojofoo/config": "workspace:*",
     "@dojofoo/harness": "workspace:*",
     "@dojofoo/protocol": "workspace:*",
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "ai": "7.0.159",
     "yaml": "^2.9.1"
   },
