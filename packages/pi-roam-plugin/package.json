@@ -56,13 +56,13 @@
     "@dojofoo/uix": "workspace:*",
     "@earendil-works/pi-roam": "1.12.0",
     "@mingcute/react": "3.1.0",
-    "@playwright/test": "^1.65.1",
-    "@types/node": "^26.6.11",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "typescript": "6.0.3",
-    "vite": "^8.4.0"
+    "vite": "^8.4.6"
   }
 }
